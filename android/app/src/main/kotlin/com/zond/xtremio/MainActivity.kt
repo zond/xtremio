@@ -263,7 +263,7 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         // The picker answers its own request code and says so, which is what
         // keeps two unrelated results from reading each other's data.
-        if (drivePicker?.onActivityResult(requestCode, data) == true) return
+        if (drivePicker?.onActivityResult(requestCode, resultCode, data) == true) return
         if (requestCode != REQUEST_TEXT_ENTRY) return
         val pending = textEntry ?: return
         textEntry = null

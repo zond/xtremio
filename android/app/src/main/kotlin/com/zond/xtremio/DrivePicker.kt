@@ -8,6 +8,8 @@ import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -53,8 +55,11 @@ class DrivePicker(
 
     private val channel = MethodChannel(messenger, CHANNEL)
 
-    /** The `pick` whose picker is on screen; at most one at a time. */
-    private var pending: MethodChannel.Result? = null
+    private val state = DrivePickerState(
+        playServicesReady = ::playServicesReady,
+        launch = ::launch,
+        parseIntent = ::parseIntent,
+    )
 
     init {
         channel.setMethodCallHandler(this)
@@ -63,28 +68,21 @@ class DrivePicker(
     /** Lets go of both halves; the activity is going away. */
     fun detach() {
         channel.setMethodCallHandler(null)
-        pending = null
+        state.detach()
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "available" -> result.success(playServicesReady())
-            "pick" -> {
-                if (!playServicesReady()) {
-                    result.error("unavailable", "Google Play services is not available.", null)
-                    return
-                }
-                if (pending != null) {
-                    result.error("busy", "A pick is already on screen.", null)
-                    return
-                }
-                try {
-                    start(result)
-                } catch (error: Throwable) {
-                    result.error("pick_failed", describe(error), null)
-                }
-            }
+            "available" -> result.success(state.available())
+            "pick" -> state.pick { reply -> send(result, reply) }
             else -> result.notImplemented()
+        }
+    }
+
+    private fun send(result: MethodChannel.Result, reply: DrivePickReply) {
+        when (reply) {
+            is DrivePickReply.Success -> result.success(reply.answer)
+            is DrivePickReply.Error -> result.error(reply.code, reply.message, null)
         }
     }
 
@@ -99,7 +97,7 @@ class DrivePicker(
         GoogleApiAvailability.getInstance()
             .isGooglePlayServicesAvailable(activity) == ConnectionResult.SUCCESS
 
-    private fun start(result: MethodChannel.Result) {
+    private fun launch(deliver: (DrivePickReply) -> Unit) {
         val request = AuthorizationRequest.builder()
             .setRequestedScopes(listOf(com.google.android.gms.common.api.Scope(DRIVE_FILE_SCOPE)))
             // Only `drive.file` comes back, whatever else this account has
@@ -120,7 +118,6 @@ class DrivePicker(
             .requestOfflineAccess(WEB_CLIENT_ID, true)
             .build()
 
-        pending = result
         Identity.getAuthorizationClient(activity)
             .authorize(request)
             .addOnSuccessListener { authorization ->
@@ -128,51 +125,37 @@ class DrivePicker(
                     // Nothing to show: this account has already granted
                     // everything asked for, which means no picker ran and
                     // nothing was chosen.
-                    finish { it.success(answerOf(authorization)) }
+                    deliver(DrivePickReply.Success(answerOf(authorization)))
                     return@addOnSuccessListener
                 }
                 val sender = authorization.pendingIntent?.intentSender
                 if (sender == null) {
-                    finish { it.error("pick_failed", "No picker to show.", null) }
+                    deliver(DrivePickReply.Error("pick_failed", "No picker to show."))
                     return@addOnSuccessListener
                 }
                 try {
                     activity.startIntentSenderForResult(sender, REQUEST_PICK, null, 0, 0, 0)
                 } catch (error: Throwable) {
-                    finish { it.error("pick_failed", describe(error), null) }
+                    deliver(DrivePickerState.errorReply(error))
                 }
             }
             .addOnFailureListener { error ->
-                finish { it.error("pick_failed", describe(error), null) }
+                deliver(DrivePickerState.errorReply(error))
             }
+    }
+
+    private fun parseIntent(data: Any?): DrivePickReply {
+        val authorization =
+            Identity.getAuthorizationClient(activity).getAuthorizationResultFromIntent(data as Intent?)
+        return DrivePickReply.Success(answerOf(authorization))
     }
 
     /**
      * The picker closed. Returns whether this was ours, so the activity can
      * pass on anything that was not.
      */
-    fun onActivityResult(requestCode: Int, data: Intent?): Boolean {
-        if (requestCode != REQUEST_PICK) return false
-        if (pending == null) return true
-        try {
-            val authorization =
-                Identity.getAuthorizationClient(activity).getAuthorizationResultFromIntent(data)
-            finish { it.success(answerOf(authorization)) }
-        } catch (error: Throwable) {
-            // A viewer who pressed Back arrives here too. Dart reads an empty
-            // answer as "cancelled", which is what it is, so this stays an
-            // error only when something was genuinely wrong. Dart treats a
-            // code-less answer as cancelled either way.
-            finish { it.error("pick_failed", describe(error), null) }
-        }
-        return true
-    }
-
-    private fun finish(answer: (MethodChannel.Result) -> Unit) {
-        val result = pending ?: return
-        pending = null
-        answer(result)
-    }
+    fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean =
+        state.onActivityResult(requestCode, resultCode, data)
 
     /**
      * What Dart is given: the ids, and the code that turns into the
@@ -196,11 +179,7 @@ class DrivePicker(
         )
     }
 
-    /** An exception as a sentence, naming no value it carried. */
-    private fun describe(error: Throwable): String =
-        "${error.javaClass.simpleName}: ${error.message ?: "no message"}"
-
-    private companion object {
+    internal companion object {
         const val CHANNEL = "xtremio/drive_picker"
         const val REQUEST_PICK = 0x0D21
         const val DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file"
@@ -213,5 +192,90 @@ class DrivePicker(
          */
         const val WEB_CLIENT_ID =
             "931205572142-d7bo9sfqr2o9aurefpk1vnbj47pheta4.apps.googleusercontent.com"
+    }
+}
+
+/** What a finished pick sends back across the method channel. */
+internal sealed class DrivePickReply {
+    data class Success(val answer: Map<String, Any?>) : DrivePickReply()
+    data class Error(val code: String, val message: String?) : DrivePickReply()
+}
+
+/**
+ * The pending-pick state and result rules of [DrivePicker], with no Android
+ * runtime calls in it. [DrivePicker] supplies the Play services calls, and
+ * plain JVM unit tests supply fakes.
+ */
+internal class DrivePickerState(
+    private val playServicesReady: () -> Boolean,
+    private val launch: (deliver: (DrivePickReply) -> Unit) -> Unit,
+    private val parseIntent: (data: Any?) -> DrivePickReply,
+) {
+    /** The `pick` whose picker is on screen; at most one at a time. */
+    private var pending: ((DrivePickReply) -> Unit)? = null
+
+    fun available(): Boolean = playServicesReady()
+
+    fun detach() {
+        pending = null
+    }
+
+    fun pick(reply: (DrivePickReply) -> Unit) {
+        if (!playServicesReady()) {
+            reply(DrivePickReply.Error("unavailable", "Google Play services is not available."))
+            return
+        }
+        if (pending != null) {
+            reply(DrivePickReply.Error("busy", "A pick is already on screen."))
+            return
+        }
+        pending = reply
+        try {
+            launch(::finish)
+        } catch (error: Throwable) {
+            finish(errorReply(error))
+        }
+    }
+
+    fun onActivityResult(requestCode: Int, resultCode: Int, data: Any?): Boolean {
+        if (requestCode != DrivePicker.REQUEST_PICK) return false
+        if (pending == null) return true
+        if (resultCode == Activity.RESULT_CANCELED) {
+            // Back or dismissal closes the picker without choosing files. Dart
+            // maps `"cancelled"` to `DriveNativePickCancelled` instead of
+            // showing an exception string.
+            finish(DrivePickReply.Error("cancelled", null))
+            return true
+        }
+        try {
+            finish(parseIntent(data))
+        } catch (error: Throwable) {
+            finish(errorReply(error))
+        }
+        return true
+    }
+
+    private fun finish(reply: DrivePickReply) {
+        val callback = pending ?: return
+        pending = null
+        callback(reply)
+    }
+
+    internal companion object {
+        /**
+         * Maps a failure to its channel error. A cancelled Play services status
+         * becomes `"cancelled"`, and any other failure becomes `"pick_failed"`
+         * naming no value it carried.
+         */
+        fun errorReply(error: Throwable): DrivePickReply.Error {
+            if (error is ApiException && error.statusCode == CommonStatusCodes.CANCELED) {
+                return DrivePickReply.Error("cancelled", null)
+            }
+            return DrivePickReply.Error("pick_failed", describe(error))
+        }
+
+        /** An exception as a sentence, naming no value it carried. */
+        fun describe(error: Throwable): String =
+            "${error.javaClass.simpleName}: ${error.message ?: "no message"}"
     }
 }
