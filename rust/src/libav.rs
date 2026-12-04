@@ -67,9 +67,9 @@ const TIME_BASE: i64 = 1_000_000;
 /// `AVERROR_EOF`: `-MKTAG('E','O','F',' ')`.
 const AVERROR_EOF: c_int = -0x2046_4F45;
 /// `AVERROR(EIO)`.
-const AVERROR_EIO: c_int = -5;
+const AVERROR_EIO: c_int = -libc::EIO;
 /// `AVERROR(EINVAL)`.
-const AVERROR_EINVAL: c_int = -22;
+const AVERROR_EINVAL: c_int = -libc::EINVAL;
 /// `AVSEEK_SIZE`: a seek callback asked for the length.
 const AVSEEK_SIZE: c_int = 0x1_0000;
 /// `AVSEEK_FORCE`, OR'd into `whence`; nothing to do with it here.
@@ -1307,7 +1307,7 @@ const AV_SAMPLE_FMT_FLT: c_int = 3;
 /// `AV_SAMPLE_FMT_FLTP`: planar float, what FFmpeg's AAC encoder takes.
 const AV_SAMPLE_FMT_FLTP: c_int = 8;
 /// `AVERROR(EAGAIN)`.
-const AVERROR_EAGAIN: c_int = -11;
+const AVERROR_EAGAIN: c_int = -libc::EAGAIN;
 /// The rate converted sound is made at: what a Cast receiver's AAC is, and
 /// what Dolby and DTS tracks are already.
 pub const SOUND_RATE: u32 = 48_000;

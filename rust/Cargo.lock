@@ -5099,6 +5099,7 @@ dependencies = [
  "fs4",
  "futures",
  "http",
+ "libc",
  "libloading",
  "librqbit",
  "log",
