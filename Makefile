@@ -96,4 +96,4 @@ check:
 	if [ "$$before" != "$$after" ]; then \
 		echo 'flutter_rust_bridge codegen drifted: regenerate and commit the bindings'; exit 1; \
 	fi
-	cd android && ./gradlew :app:testDebugUnitTest
+	cd android && ./gradlew :app:testDebugUnitTest --project-cache-dir .gradle
