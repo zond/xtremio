@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xtremio/core/core.dart';
+import 'package:xtremio/features/details/credits_row.dart';
 import 'package:xtremio/features/details/face_buttons.dart';
 import 'package:xtremio/features/details/meta_details_screen.dart';
 import 'package:xtremio/features/details/watched_button.dart';
@@ -464,7 +465,11 @@ void main() {
         'rest are a line each', (tester) async {
       await mount(tester, playedFilm());
 
-      expect(rungs(tester), [kContinueWatchingLabel, kSourcesLabel]);
+      expect(rungs(tester), [
+        kContinueWatchingLabel,
+        kSourcesLabel,
+        kCastAndCrewLabel,
+      ]);
       expect(find.byType(TvSourceGroupPill), findsNothing);
       expect(find.byType(TvSourceCard), findsOneWidget);
     });
@@ -489,12 +494,16 @@ void main() {
       await press(tester, LogicalKeyboardKey.arrowDown);
 
       expect(focusedLabel(tester), kSourcesLabel);
-      // Sources is the last rung now that a failed addon is not accounted
-      // for anywhere on the screen, so one more press down goes nowhere.
       await press(tester, LogicalKeyboardKey.arrowDown);
-      expect(focusedLabel(tester), kSourcesLabel);
+      expect(focusedLabel(tester), kCastAndCrewLabel);
+      // The cast and crew are the last rung, so one more press down goes
+      // nowhere.
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusedLabel(tester), kCastAndCrewLabel);
       // And back up the same way, into the episodes rung it came from --
       // still open, so up lands on the card rather than its header.
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(focusedLabel(tester), kSourcesLabel);
       await press(tester, LogicalKeyboardKey.arrowUp);
       expect(focusIn<TvEpisodeCard>(), isTrue);
     });
@@ -600,6 +609,7 @@ void main() {
         kEpisodesLabel,
         kContinueWatchingLabel,
         kSourcesLabel,
+        kCastAndCrewLabel,
       ], reason: 'the order they are drawn down the panel');
 
       // Down to the foot of the ladder, then up the whole of it and down
@@ -618,8 +628,8 @@ void main() {
       // The two only agree while everything drawn between two levels can
       // be stepped over or is deliberately excluded from the walk (an
       // `ExcludeFocus`). So this walks the stops rather than the headers,
-      // down and back up, with the sources rung open and nothing to walk
-      // on to below it.
+      // down and back up, with the sources rung open and one shut rung to
+      // walk on to below it.
       await mount(tester, film(), sectioned: true, walkIn: false);
       await stepDownToRung(tester, kSourcesLabel);
 
@@ -632,11 +642,12 @@ void main() {
           StreamOrder.peersPerSize.label,
           '1080p',
           'Alpha 1080p',
+          kCastAndCrewLabel,
         ],
         reason:
             'the header, its two controls, the pill, the card -- and '
-            'nothing past the card, since there is no rung below the '
-            'sources any more',
+            'past the card the one shut rung below the sources, which is '
+            'a line and nothing more',
       );
 
       final up = await walkStops(tester, LogicalKeyboardKey.arrowUp);
@@ -688,7 +699,12 @@ void main() {
         walkIn: false,
       );
       final drawn = rungs(tester);
-      expect(drawn, [kEpisodesLabel, kContinueWatchingLabel, kSourcesLabel]);
+      expect(drawn, [
+        kEpisodesLabel,
+        kContinueWatchingLabel,
+        kSourcesLabel,
+        kCastAndCrewLabel,
+      ]);
 
       // The screen opens on the plot, the header's first stop.
       expect(focusIn<TvDescription>(), isTrue, reason: 'the top of the walk');
@@ -746,7 +762,7 @@ void main() {
       final loading = film()..['streams'] = [streamGroup('slow.example', null)];
       await mount(tester, loading, sectioned: true, settle: false);
 
-      expect(rungs(tester), [kSourcesLabel]);
+      expect(rungs(tester), [kSourcesLabel, kCastAndCrewLabel]);
       expect(openRungLabel(tester), kSourcesLabel);
       expect(find.byType(TvSourceCard), findsNothing);
       expect(find.byType(TvSourceGroupPill), findsNothing);
@@ -803,7 +819,7 @@ void main() {
       // than streams, so neither of those rungs is a line on the panel.
       await mount(tester, film());
 
-      expect(rungs(tester), [kSourcesLabel]);
+      expect(rungs(tester), [kSourcesLabel, kCastAndCrewLabel]);
       expect(find.text(kEpisodesLabel), findsNothing);
     });
   });
@@ -1019,11 +1035,12 @@ void main() {
           kStreamsSectionedLabel,
           'alpha.example',
           'Alpha 1080p',
+          kCastAndCrewLabel,
         ],
         reason:
             'the plot, the trailer under it, the rung under the header, '
-            'the rung\'s own control, the one group there is and the one '
-            'source in it',
+            'the rung\'s own control, the one group there is, the one '
+            'source in it and the shut rung under them',
       );
 
       final up = await walkStops(tester, LogicalKeyboardKey.arrowUp);

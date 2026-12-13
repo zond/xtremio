@@ -698,8 +698,9 @@ void main() {
       ]),
     ];
     final core = await mount(tester, movieWith(streams()));
+    // Select on a group's pill opens its row and moves the remote into it.
     await press(tester, LogicalKeyboardKey.select);
-    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusedLabel(tester), 'Alpha 1080p');
     await press(tester, LogicalKeyboardKey.arrowRight);
     expect(focusedLabel(tester), 'Alpha 720p');
 
@@ -793,8 +794,8 @@ void main() {
     // And the row of sources it opens, which is the one with cards wide
     // enough to run off the panel.
     await press(tester, LogicalKeyboardKey.arrowLeft);
+    // Select moves the remote into the row it opened.
     await press(tester, LogicalKeyboardKey.select);
-    await press(tester, LogicalKeyboardKey.arrowDown);
     expect(focusedLabel(tester), 'Alpha 1080p a');
     await press(tester, LogicalKeyboardKey.arrowLeft);
     expect(focusedLabel(tester), 'Alpha 1080p a');

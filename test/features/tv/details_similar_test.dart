@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xtremio/core/core.dart';
 import 'package:xtremio/features/details/meta_details_screen.dart';
+import 'package:xtremio/features/details/credits_row.dart';
 import 'package:xtremio/features/details/similar_row.dart';
 import 'package:xtremio/features/details/tv_source_row.dart';
 import 'package:xtremio/features/player/playback_engine.dart';
@@ -179,7 +180,7 @@ void main() {
         'nothing is asked: the server answers only those two', (tester) async {
       await mount(tester, type: 'channel', askFor: never);
 
-      expect(rungs(tester), [kSourcesLabel]);
+      expect(rungs(tester), [kSourcesLabel, kCastAndCrewLabel]);
       expect(find.text(kMoreLikeThisLabel), findsNothing);
       expect(find.byType(SimilarTitlesRow), findsNothing);
     });
@@ -188,7 +189,11 @@ void main() {
         'panel before the answer is, and says it is looking', (tester) async {
       await mount(tester);
 
-      expect(rungs(tester), [kSourcesLabel, kMoreLikeThisLabel]);
+      expect(rungs(tester), [
+        kSourcesLabel,
+        kMoreLikeThisLabel,
+        kCastAndCrewLabel,
+      ]);
       expect(summaryOf(tester, kMoreLikeThisLabel), kLookingForSimilar);
       // The type and the id are the question, asked once.
       expect(asked, ['movie $movieId']);
@@ -211,7 +216,7 @@ void main() {
 
       await land(tester, const []);
 
-      expect(rungs(tester), [kSourcesLabel]);
+      expect(rungs(tester), [kSourcesLabel, kCastAndCrewLabel]);
       expect(find.text(kMoreLikeThisLabel), findsNothing);
     });
 
@@ -222,7 +227,8 @@ void main() {
       // arrives when a stranger's server feels like answering.
       await mount(tester, fixture: loadMetaDetailsFixture()..['streams'] = []);
 
-      expect(rungs(tester), [kMoreLikeThisLabel]);
+      // The cast and crew are a rung the screen never opens either.
+      expect(rungs(tester), [kMoreLikeThisLabel, kCastAndCrewLabel]);
       expect(openRungLabel(tester), isNull);
 
       // Not settled: the rung this press opens holds the spinner, and a

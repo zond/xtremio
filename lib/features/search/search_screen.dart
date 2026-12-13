@@ -7,6 +7,7 @@ import '../../shell/device_profile.dart';
 import '../../shell/tv_density.dart';
 import '../../widgets/content_type_label.dart';
 import '../../widgets/poster_tile.dart';
+import '../../widgets/shared_field_screen.dart';
 import '../../widgets/tv_text_field.dart';
 import '../addons/failed_addons.dart';
 import '../details/meta_details_screen.dart';
@@ -33,7 +34,15 @@ import '../discover/catalog_rows.dart';
 /// with a hardware keyboard, and both go down the same debounced path as
 /// a phone's keystrokes.
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  const SearchScreen({super.key, this.query});
+
+  /// What to search for as the screen opens; null on the tab, which waits
+  /// to be typed into.
+  ///
+  /// A screen given one is pushed over another rather than shown as the
+  /// tab: a name on a title's details opens it to find that person's other
+  /// titles, and Back returns to the title.
+  final String? query;
 
   /// Pause in typing before the query is sent to the engine.
   static const Duration debounce = Duration(milliseconds: 400);
@@ -77,6 +86,12 @@ class _SearchScreenState extends State<SearchScreen> {
   /// The query whose planned catalogs have been requested with `LoadRange`.
   String? _rangeRequestedFor;
 
+  /// Whether this screen's route is the one on top. Two of these can be on
+  /// the stack over the one `search` field (the tab, a title, a name on
+  /// it), so a screen that comes back to the top asks for its own query
+  /// again: see [SharedFieldOwnership].
+  bool _isCurrent = true;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -91,14 +106,38 @@ class _SearchScreenState extends State<SearchScreen> {
         ..addListener(_onSearchChanged);
       _lastDispatched = null;
       _rangeRequestedFor = null;
+      final query = widget.query?.trim();
+      if (query != null && query.isNotEmpty) {
+        _controller.text = query;
+        _load(query);
+      }
     }
+    // `ModalRoute.of` subscribes to the route's status, so this runs again
+    // when a route is pushed over this one and when that route pops.
+    final isCurrent = ModalRoute.of(context)?.isCurrent ?? true;
+    final query = _lastDispatched;
+    if (isCurrent && !_isCurrent && query != null) {
+      // The field is this screen's again whatever it holds. The screen
+      // that just popped may have searched for the very same words, and is
+      // still in the tree for its way out: left as the owner, it would
+      // unload this screen's results as it went.
+      SharedFieldOwnership.claim(CoreField.search, this);
+      final state = _state;
+      if (state == null || queryOf(state) != query) {
+        _lastDispatched = null;
+        _load(query);
+      }
+    }
+    _isCurrent = isCurrent;
   }
 
   @override
   void dispose() {
     _debounce?.cancel();
     _controller.dispose();
-    _client?.dispatch(CoreActions.unload(CoreField.search));
+    // Only the screen whose search the field holds unloads it. One popping
+    // off above another that has taken the field back leaves it alone.
+    SharedFieldOwnership.release(CoreField.search, this, _client);
     _search?.removeListener(_onSearchChanged);
     _search?.dispose();
     _ctx?.dispose();
@@ -176,18 +215,27 @@ class _SearchScreenState extends State<SearchScreen> {
 
   void _submit(String query) {
     if (!mounted || query == _lastDispatched) return;
+    _load(query);
+    setState(() {});
+  }
+
+  /// Asks the engine for [query]. Without a rebuild, so it can run from
+  /// `didChangeDependencies`.
+  void _load(String query) {
     _lastDispatched = query;
     _rangeRequestedFor = null;
+    SharedFieldOwnership.claim(CoreField.search, this);
     _client?.dispatch(CoreActions.loadSearch(query));
     // The engine may already hold this query's plan (a repeated search);
     // otherwise the next state will trigger the range.
     _requestRangeIfPlanned();
-    setState(() {});
   }
 
   void _clear() {
+    // Through the ownership, so the field is unloaded here and not a
+    // second time when the screen goes.
     if (_lastDispatched != null) {
-      _client?.dispatch(CoreActions.unload(CoreField.search));
+      SharedFieldOwnership.release(CoreField.search, this, _client);
     }
     _lastDispatched = null;
     _rangeRequestedFor = null;
@@ -236,7 +284,9 @@ class _SearchScreenState extends State<SearchScreen> {
             query != null &&
             (current == null ||
                 current.rows.any((row) => row.isPlanned || row.isLoading));
+        final pushed = widget.query != null;
         final field = _SearchField(
+          pushed: pushed,
           controller: _controller,
           onChanged: _onTextChanged,
           onSubmitted: _onSubmitted,
@@ -265,7 +315,7 @@ class _SearchScreenState extends State<SearchScreen> {
           // At the edge of the band the shell keeps clear, as Discover's
           // types are, and clear of the status light at the right end of
           // the field's band.
-          return Scaffold(
+          final screen = Scaffold(
             body: Column(
               children: [
                 Padding(
@@ -282,6 +332,9 @@ class _SearchScreenState extends State<SearchScreen> {
               ],
             ),
           );
+          // The shell keeps the tab off the panel's edges. A pushed screen
+          // has no shell around it.
+          return pushed ? TvSafeArea(child: screen) : screen;
         }
         return Scaffold(
           appBar: AppBar(
@@ -302,11 +355,15 @@ class _SearchScreenState extends State<SearchScreen> {
 
 class _SearchField extends StatelessWidget {
   const _SearchField({
+    required this.pushed,
     required this.controller,
     required this.onChanged,
     required this.onSubmitted,
     required this.onClear,
   });
+
+  /// Opened for a query rather than shown as the tab.
+  final bool pushed;
 
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
@@ -324,7 +381,14 @@ class _SearchField extends StatelessWidget {
       // which no other tab does; the D-pad enters the field instead. (It
       // would not open a keyboard there: on a television only select on
       // the field opens the text-entry screen.)
-      autofocus: !isTv,
+      //
+      // A pushed search is the other way round on a touchscreen. Its
+      // words are already in the field, so a keyboard coming up would only
+      // cover the results. A desktop has no such keyboard, and a field
+      // without focus there is one more press before typing. A
+      // television's pushed screen has no rail to start on, and the field
+      // is the one stop that is there before the results are.
+      autofocus: isTv ? pushed : (!pushed || !DeviceScope.of(context).hasTouch),
       textInputAction: TextInputAction.search,
       onChanged: onChanged,
       onSubmitted: onSubmitted,

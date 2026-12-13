@@ -26,6 +26,9 @@ import '../player/player_screen.dart';
 import '../ratings/xtremio_ratings.dart';
 import '../similar/similar_resolver.dart';
 import 'details_header.dart';
+import '../credits/credits.dart';
+import '../search/search_screen.dart';
+import 'credits_row.dart';
 import 'similar_row.dart';
 import 'stream_facts.dart';
 import 'stream_list.dart';
@@ -80,6 +83,11 @@ enum _DetailsRung {
   /// select on its header and at no other time.
   moreLikeThis,
 
+  /// Who made the title ([CreditsRow]). Like [moreLikeThis], it opens when
+  /// the viewer presses select on its header and at no other time: nobody
+  /// arrives at a title to read its credits.
+  castAndCrew,
+
   /// No addon had anything for this title: the notice, and a way to the
   /// addons. Drawn only then.
   addons,
@@ -123,6 +131,8 @@ const int _ladderGroups = 50;
 const int _ladderSources = 55;
 const int _ladderSimilarHeader = 60;
 const int _ladderSimilar = 65;
+const int _ladderCreditsHeader = 66;
+const int _ladderCredits = 68;
 const int _ladderAddonsHeader = 70;
 const int _ladderAddons = 75;
 
@@ -143,6 +153,8 @@ const Map<int, String> _ladderRowNames = {
   _ladderSources: 'sources',
   _ladderSimilarHeader: 'similarRung',
   _ladderSimilar: 'similar',
+  _ladderCreditsHeader: 'creditsRung',
+  _ladderCredits: 'credits',
   _ladderAddonsHeader: 'addonsRung',
   _ladderAddons: 'addons',
 };
@@ -843,6 +855,7 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
       _ladderLastUsedHeader,
       _ladderSourcesHeader,
       _ladderSimilarHeader,
+      _ladderCreditsHeader,
       _ladderAddonsHeader,
     ];
     final rung = rungs.lastWhere((r) => r <= level, orElse: () => _ladderInfo);
@@ -929,6 +942,8 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
       if (state.hasVideos) _DetailsRung.episodes,
       if (hasSources) _DetailsRung.sources,
       if (_hasSimilar) _DetailsRung.moreLikeThis,
+      if (state.meta case final meta? when creditsOf(meta).isNotEmpty)
+        _DetailsRung.castAndCrew,
       if (hasAddons) _DetailsRung.addons,
     };
     final chosen = _chosenRung;

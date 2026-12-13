@@ -1399,7 +1399,14 @@ void main() {
       final core = await mountSeries(tester);
       const fold = 800.0;
 
-      await tester.ensureVisible(find.text("Cat's in the Bag..."));
+      // Scrolled to rather than asked for: the second episode is under the
+      // fold of a phone this short, and a list builds only what is near
+      // the panel.
+      await tester.scrollUntilVisible(
+        find.text("Cat's in the Bag..."),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
       expect(
         tester.getTopLeft(find.text('Streams')).dy,

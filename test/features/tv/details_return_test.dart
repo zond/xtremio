@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xtremio/core/core.dart';
 import 'package:xtremio/features/details/meta_details_screen.dart';
+import 'package:xtremio/features/details/credits_row.dart';
 import 'package:xtremio/features/details/similar_row.dart';
 import 'package:xtremio/features/details/tv_episode_row.dart';
 import 'package:xtremio/features/details/tv_meta_header.dart';
@@ -525,6 +526,85 @@ void main() {
       await tester.pump();
       await tester.pumpAndSettle();
       expect(find.text(kMoreLikeThisLabel), findsNothing);
+      expectAtTheTop(tester);
+    });
+  });
+
+  group('a name in the cast and crew it was left on', () {
+    /// Walks down to the cast and crew, opens them and stands on the
+    /// second name.
+    Future<void> walkToTheSecondName(WidgetTester tester) async {
+      for (var i = 0; i < 8; i++) {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        if (focusedLabel(tester) == kCastAndCrewLabel) break;
+      }
+      expect(focusedLabel(tester), kCastAndCrewLabel);
+      await press(tester, LogicalKeyboardKey.select);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusedLabel(tester), "Judith O'Dea");
+    }
+
+    testWidgets('is where the screen opens the next time, with its rung '
+        'open', (tester) async {
+      final (prefs, _) = await freshPrefs();
+      await open(tester, film(), prefs: prefs);
+      await walkToTheSecondName(tester);
+      await leave(tester);
+
+      await open(tester, film(), prefs: prefs);
+
+      expect(find.byType(CreditsRow), findsOneWidget);
+      expect(focusedLabel(tester), "Judith O'Dea");
+    });
+
+    testWidgets('and when the title names nobody any more, the remote goes '
+        'to the header, not into the rung above', (tester) async {
+      final (prefs, _) = await freshPrefs();
+      await open(tester, film(), prefs: prefs);
+      await walkToTheSecondName(tester);
+      await leave(tester);
+
+      // The same title with its names gone, and a row of suggestions on
+      // the rung that was above them. That rung is somebody else's: a
+      // remote that cannot be put back goes up to the title.
+      final nameless = film();
+      final meta =
+          (((nameless['metaItems'] as List<dynamic>)[0]
+                      as Map<String, dynamic>)['content']
+                  as Map<String, dynamic>)['content']
+              as Map<String, dynamic>;
+      meta['links'] = [
+        for (final link in meta['links'] as List<dynamic>)
+          if (!const {
+            'Cast',
+            'Directors',
+            'Writers',
+          }.contains((link as Map<String, dynamic>)['category']))
+            link,
+      ];
+      await open(
+        tester,
+        nameless,
+        prefs: prefs,
+        // Tall enough that the suggestions' rung at the foot is built.
+        size: const Size(960, 900),
+        similar: (_) =>
+            ({required String type, required String id}) async => [
+              SimilarTitle(
+                item: MetaItemPreview({
+                  'id': 'tt0079944',
+                  'type': 'movie',
+                  'name': 'Stalker',
+                  'releaseInfo': '1979',
+                }),
+                why: 'the same grey and the same pace',
+              ),
+            ],
+      );
+
+      expect(find.text(kCastAndCrewLabel), findsNothing);
+      expect(find.text(kMoreLikeThisLabel), findsOneWidget);
       expectAtTheTop(tester);
     });
   });

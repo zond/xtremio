@@ -4,10 +4,13 @@ import 'package:xtremio/core/core.dart';
 import 'package:xtremio/features/addons/addon_details_screen.dart';
 import 'package:xtremio/features/details/meta_details_screen.dart';
 import 'package:xtremio/features/search/search_screen.dart';
+import 'package:xtremio/shell/device_profile.dart';
+import 'package:xtremio/shell/tv_density.dart';
 import 'package:xtremio/widgets/tv_text_field.dart';
 
 import '../support/fake_core_client.dart';
 import '../support/fixtures.dart';
+import '../support/tv.dart';
 
 void main() {
   /// The query the search fixture was recorded for.
@@ -493,5 +496,227 @@ void main() {
       CoreActions.loadMetaDetails(type: first.type, id: first.id).action,
     );
     expect(first.id, 'tt0063350');
+  });
+
+  group('opened for a name', () {
+    /// A screen to push a search over, and to come back to.
+    Widget under(FakeCoreClient core, {Widget home = const Placeholder()}) =>
+        CoreScope(
+          client: core,
+          child: MaterialApp(home: home),
+        );
+
+    /// Pushes a search for [query] over whatever is up. Not settled: a
+    /// search still out draws a progress bar, which never stops.
+    Future<void> pushSearch(WidgetTester tester, String query) async {
+      tester
+          .state<NavigatorState>(find.byType(Navigator))
+          .push(
+            MaterialPageRoute<void>(builder: (_) => SearchScreen(query: query)),
+          );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    /// Back, and the transition run to its end, where the popped screen
+    /// is taken down.
+    Future<void> pop(WidgetTester tester) async {
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+    }
+
+    String queryOfLoad(CoreAction load) =>
+        (extraOf(load).single as List<dynamic>)[1] as String;
+
+    testWidgets('it searches at once, with the words in the field', (
+      tester,
+    ) async {
+      final core = fakeCore();
+      await tester.pumpWidget(
+        CoreScope(
+          client: core,
+          child: const MaterialApp(home: SearchScreen(query: ' Duane Jones ')),
+        ),
+      );
+      await tester.pump();
+
+      expect(loads(core).map(queryOfLoad), ['Duane Jones']);
+      expect(
+        tester.widget<TvTextField>(field()).controller.text,
+        'Duane Jones',
+      );
+    });
+
+    testWidgets('a phone keeps its keyboard down, since the words are '
+        'already there', (tester) async {
+      await tester.pumpWidget(
+        CoreScope(
+          client: fakeCore(),
+          child: const MaterialApp(home: SearchScreen(query: 'Duane Jones')),
+        ),
+      );
+      await tester.pump();
+
+      expect(tester.widget<TvTextField>(field()).autofocus, isFalse);
+    });
+
+    /// Whether the remote, or the keyboard, is in the search field.
+    bool fieldHasFocus(WidgetTester tester) {
+      final focused = FocusManager.instance.primaryFocus?.context;
+      if (focused == null) return false;
+      final box = tester.element(field());
+      var inside = identical(focused, box);
+      focused.visitAncestorElements((ancestor) {
+        if (identical(ancestor, box)) inside = true;
+        return !inside;
+      });
+      return inside;
+    }
+
+    testWidgets('a desktop starts in the field: there is no keyboard to '
+        'come up over the results', (tester) async {
+      await tester.pumpWidget(
+        DeviceScope(
+          profile: const DeviceProfile(isTv: false, hasTouch: false),
+          child: CoreScope(
+            client: fakeCore(),
+            child: const MaterialApp(home: SearchScreen(query: 'Duane Jones')),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(fieldHasFocus(tester), isTrue);
+    });
+
+    testWidgets('clearing it and leaving unloads the search once', (
+      tester,
+    ) async {
+      final core = fakeCore();
+      await tester.pumpWidget(under(core));
+      await pushSearch(tester, 'Duane Jones');
+
+      await tester.tap(find.byTooltip('Clear'));
+      await tester.pump();
+      await pop(tester);
+
+      expect(find.byType(SearchScreen), findsNothing);
+      expect([
+        for (final action in searchDispatches(core))
+          if (action.action['action'] == 'Unload') action,
+      ], hasLength(1));
+    });
+
+    testWidgets('for the very words the tab searched, and left by two '
+        'quick presses of Back, it does not unload the tab\'s results on '
+        'its way out', (tester) async {
+      final core = fakeCore();
+      await tester.pumpWidget(under(core, home: const SearchScreen()));
+      await tester.pump();
+      await type(tester, fixtureQuery);
+      core.setState(CoreField.search, loadSearchFixture());
+      await tester.pump();
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      // The title the name was on.
+      navigator.push(
+        MaterialPageRoute<void>(builder: (_) => const Placeholder()),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await pushSearch(tester, fixtureQuery);
+
+      // The second press lands while the first screen is still on its
+      // way out: the tab is on top again with the popped search still in
+      // the tree, and the field holding words that are both of theirs.
+      navigator.pop();
+      await tester.pump();
+      navigator.pop();
+      await tester.pump();
+      expect(find.byType(SearchScreen, skipOffstage: false), findsNWidgets(2));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+
+      expect(find.byType(SearchScreen), findsOneWidget);
+      expect([
+        for (final action in searchDispatches(core)) action.action['action'],
+      ], isNot(contains('Unload')));
+      expect(find.text('Night of the Living Dead'), findsWidgets);
+    });
+
+    testWidgets('a television starts on the field, and keeps the screen '
+        'off the panel\'s edges', (tester) async {
+      useScreen(tester, tvSize);
+      Widget on(Widget home) => DeviceScope(
+        profile: tv,
+        child: CoreScope(
+          client: fakeCore(),
+          child: MaterialApp(home: home),
+        ),
+      );
+      await tester.pumpWidget(on(const SearchScreen(query: 'Duane Jones')));
+      await tester.pump();
+
+      expect(fieldHasFocus(tester), isTrue);
+      expect(
+        find.descendant(
+          of: find.byType(SearchScreen),
+          matching: find.byType(TvSafeArea),
+        ),
+        findsOneWidget,
+      );
+
+      // The tab is the other way round on both counts: the rail is where
+      // its remote starts, and the shell keeps it off the edges.
+      await tester.pumpWidget(on(const SearchScreen(key: Key('tab'))));
+      await tester.pump();
+      expect(fieldHasFocus(tester), isFalse);
+      expect(
+        find.descendant(
+          of: find.byType(SearchScreen),
+          matching: find.byType(TvSafeArea),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('leaving it unloads the search it made', (tester) async {
+      final core = fakeCore();
+      await tester.pumpWidget(under(core));
+      await pushSearch(tester, 'Duane Jones');
+      expect(loads(core).map(queryOfLoad), ['Duane Jones']);
+
+      await pop(tester);
+
+      expect(find.byType(SearchScreen), findsNothing);
+      expect(
+        searchDispatches(core).last.action,
+        CoreActions.unload(CoreField.search).action,
+      );
+    });
+
+    testWidgets('over a search of the tab\'s, the tab asks for its own '
+        'again on the way back, and that is not unloaded from under it', (
+      tester,
+    ) async {
+      final core = fakeCore();
+      await tester.pumpWidget(under(core, home: const SearchScreen()));
+      await tester.pump();
+      await type(tester, 'night');
+      await pushSearch(tester, 'Duane Jones');
+      expect(loads(core).map(queryOfLoad), ['night', 'Duane Jones']);
+
+      await pop(tester);
+
+      // The one field holds the name's search, so the tab loads its own
+      // back. The screen that popped no longer owns the field and leaves
+      // it alone: the last thing the engine is told is the tab's search.
+      expect(loads(core).map(queryOfLoad), ['night', 'Duane Jones', 'night']);
+      expect(
+        searchDispatches(core).last.action,
+        CoreActions.loadSearch('night').action,
+      );
+    });
   });
 }

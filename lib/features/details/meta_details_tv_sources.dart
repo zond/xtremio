@@ -122,6 +122,8 @@ extension _MetaDetailsTvSources on _MetaDetailsScreenState {
       hasAddons: nothing != null,
     );
     final sourcesOpen = rung == _DetailsRung.sources;
+    final meta = state.meta;
+    final credits = meta == null ? const <Credit>[] : creditsOf(meta);
     // What Back has to put away: the row [TvSourceRows] will actually draw,
     // rather than the label on its own (see [_openSourceRowDrawn]). It counts
     // only while the rung holding that row is the one that is open, or a shut
@@ -252,6 +254,23 @@ extension _MetaDetailsTvSources on _MetaDetailsScreenState {
           key: const ValueKey('tv-more-like-this'),
           child: _tvSimilarRung(open: rung == _DetailsRung.moreLikeThis),
         ),
+      if (credits.isNotEmpty)
+        SliverToBoxAdapter(
+          key: const ValueKey('tv-cast-and-crew'),
+          child: TvLadderRung(
+            level: _ladderCreditsHeader,
+            label: kCastAndCrewLabel,
+            summary: creditsSummary(credits),
+            open: rung == _DetailsRung.castAndCrew,
+            onSelect: () => _selectRung(_DetailsRung.castAndCrew),
+            children: [
+              TvLadderRow(
+                level: _ladderCredits,
+                child: CreditsRow(credits: credits, onOpen: _openCredit),
+              ),
+            ],
+          ),
+        ),
       if (nothing != null)
         SliverToBoxAdapter(
           key: const ValueKey('tv-nothing-found'),
@@ -322,6 +341,18 @@ extension _MetaDetailsTvSources on _MetaDetailsScreenState {
           child: SimilarTitlesRow(titles: titles, onOpen: _openSimilar),
         ),
       ],
+    );
+  }
+
+  /// A name was chosen: a search for it, over this screen.
+  ///
+  /// Pushed, so Back comes back to the title the name was on.
+  void _openCredit(Credit credit) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: 'search'),
+        builder: (_) => SearchScreen(query: credit.query),
+      ),
     );
   }
 
