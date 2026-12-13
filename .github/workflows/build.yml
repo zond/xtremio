@@ -243,6 +243,40 @@ jobs:
           cache-directories: build/windows/x64/plugins/xtremio_core/cargokit_build
           cache-on-failure: true
 
+      # flutter-action unpacks the Flutter zip with `unzip` when its cache
+      # misses. Git for Windows 2.56.1.windows.2 stopped shipping `unzip`
+      # (git-for-windows/git#6585), and image 20261207 carries that Git, so
+      # the cold setup fails with exit 127 (actions/runner-images#15504).
+      # Windows' own tar.exe reads zip archives. This puts an `unzip` on PATH
+      # that hands the action's one call to it. It is the same extraction as
+      # the open upstream fix (subosito/flutter-action#409). The step does
+      # nothing on an image that has `unzip`. Delete it once the action
+      # release in use no longer calls `unzip` on Windows.
+      - name: Give flutter-action an unzip
+        shell: bash
+        run: |
+          if command -v unzip >/dev/null; then exit 0; fi
+          shim="$RUNNER_TEMP/unzip-shim"
+          mkdir -p "$shim"
+          cat > "$shim/unzip" <<'EOF'
+          #!/usr/bin/env bash
+          # Only the form flutter-action uses: unzip -q -o ARCHIVE -d DIR.
+          set -euo pipefail
+          archive= dest=.
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              -q|-o) shift ;;
+              -d) dest=$2; shift 2 ;;
+              -*) echo "unzip shim: unsupported option $1" >&2; exit 2 ;;
+              *) archive=$1; shift ;;
+            esac
+          done
+          mkdir -p "$dest"
+          exec "$(cygpath --sysdir)/tar.exe" -xf "$archive" -C "$dest"
+          EOF
+          chmod +x "$shim/unzip"
+          cygpath -w "$shim" >> "$GITHUB_PATH"
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
