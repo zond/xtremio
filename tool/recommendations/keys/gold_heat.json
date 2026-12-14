@@ -302,6 +302,7 @@
    "title": "Infernal Affairs",
    "year": 2002,
    "match": 5,
+   "aka": "Internal Affairs",
    "what": "A police mole inside a triad and a triad mole inside the police hunt each other without knowing who they are hunting",
    "why": "The Hong Kong film that pushes Heat's symmetry to its limit: two professionals, equal weight, each defined by the discipline his role demands, meeting in the open with everything unsaid",
    "basis": "mode",
@@ -576,7 +577,8 @@
    "why": "The film does not exist, so it cannot be a recommendation. Worth recording rather than quietly dropping, because of what it shows about how it was produced: a plausible-sounding title assembled out of the target's name and a real one nearby, then justified with a line — 'modern take on cat-and-mouse with emotional depth' — general enough to fit whatever the title turned out to be. The same block produced Heat's only other two suggestions, both famous crime films with no procedural relationship to this one.",
    "basis": "subject",
    "source": "judgement",
-   "pooled": true
+   "pooled": true,
+   "invented": true
   },
   {
    "title": "The Usual Suspects",
@@ -805,6 +807,114 @@
    "basis": "lineage",
    "aka": "The Big Risk",
    "source": "https://www.imdb.com/title/tt0052698/",
+   "added": "2026-12"
+  },
+  {
+   "title": "ZeroZeroZero",
+   "year": 2020,
+   "kind": "series",
+   "match": 5,
+   "what": "A series following one cocaine shipment from Mexican sellers through American brokers to Calabrian buyers",
+   "why": "Crime as cold logistics run by professionals, with a brooding electronic score and wide, composed images. It is spread across three continents and has no cop to set against the criminals",
+   "basis": "mode",
+   "source": "https://www.imdb.com/title/tt8332438/",
+   "pooled": true,
+   "added": "2026-12"
+  },
+  {
+   "title": "Gomorrah",
+   "year": 2014,
+   "kind": "series",
+   "match": 5,
+   "what": "An Italian series about the clans of the Naples Camorra and the men rising and falling inside them",
+   "why": "Unsentimental, procedural crime with sudden, heavy violence and no one to cheer for. It is criminals only, in a harder and uglier world than Mann's Los Angeles",
+   "basis": "mode",
+   "source": "https://www.imdb.com/title/tt2049116/",
+   "pooled": true,
+   "added": "2026-12"
+  },
+  {
+   "title": "Miami Vice",
+   "year": 1984,
+   "kind": "series",
+   "match": 6,
+   "what": "The 1980s series Michael Mann produced: two undercover detectives work the Miami drug trade",
+   "why": "Where Mann's style was first worked out, with cops and criminals as mirror images, night cities and music doing the work of dialogue. It is episodic 1980s television, lighter and more dated than the film",
+   "basis": "crew",
+   "source": "https://www.imdb.com/title/tt0086759/",
+   "pooled": true,
+   "added": "2026-12"
+  },
+  {
+   "title": "Michael Clayton",
+   "year": 2007,
+   "kind": "film",
+   "match": 5,
+   "what": "A law firm's fixer is sent to manage a partner who has turned against a corporate client",
+   "why": "A tired professional who is very good at a job that has cost him everything, in a cool, nocturnal, adult film. It is a legal thriller with almost no action",
+   "basis": "mode",
+   "source": "https://www.imdb.com/title/tt0465538/",
+   "pooled": true,
+   "added": "2026-12"
+  },
+  {
+   "title": "Mindhunter",
+   "year": 2017,
+   "kind": "series",
+   "match": 4,
+   "what": "David Fincher's series about the FBI agents who began interviewing imprisoned serial killers in the 1970s",
+   "why": "Cold, precise and absorbed in method, with men consumed by the work. It is made of talk, with no heists and no gunfire",
+   "basis": "mode",
+   "source": "https://www.imdb.com/title/tt5290382/",
+   "pooled": true,
+   "added": "2026-12"
+  },
+  {
+   "title": "Narcos",
+   "year": 2015,
+   "kind": "series",
+   "match": 4,
+   "what": "A series on the hunt for Pablo Escobar, told by the American agents sent to Colombia",
+   "why": "Lawmen and the criminal they pursue, at length and with real firepower. It is narrated, fast-moving docudrama without Mann's stillness or mood",
+   "basis": "subject",
+   "source": "https://www.imdb.com/title/tt2707408/",
+   "pooled": true,
+   "added": "2026-12"
+  },
+  {
+   "title": "No Country for Old Men",
+   "year": 2007,
+   "kind": "film",
+   "match": 5,
+   "what": "The Coens' film of Cormac McCarthy's novel: a hunter takes drug money and is tracked across Texas by a killer",
+   "why": "Patient and exact about how capable men work, with violence that arrives suddenly and is over quickly. It is a rural chase with a fatalism Heat does not have",
+   "basis": "mode",
+   "source": "https://www.imdb.com/title/tt0477348/",
+   "pooled": true,
+   "added": "2026-12"
+  },
+  {
+   "title": "Southland",
+   "year": 2009,
+   "kind": "series",
+   "match": 5,
+   "what": "A series following Los Angeles patrol officers and detectives through their shifts and home lives",
+   "why": "Los Angeles police work and what it does to marriages, shot on the street. It is handheld and episodic, and has no criminal to match its cops",
+   "basis": "subject",
+   "source": "https://www.imdb.com/title/tt1299368/",
+   "pooled": true,
+   "added": "2026-12"
+  },
+  {
+   "title": "The Seven-Ups",
+   "year": 1973,
+   "kind": "film",
+   "match": 6,
+   "what": "A 1973 New York thriller: a detective running an off-the-books squad finds his own informant is kidnapping gangsters",
+   "why": "From the realistic police films of the 1970s that Heat grew out of: surveillance, a tight crew, and a long car chase staged for real. It is rougher and plainer, with no romance to it",
+   "basis": "lineage",
+   "source": "https://www.imdb.com/title/tt0070672/",
+   "pooled": true,
    "added": "2026-12"
   }
  ]

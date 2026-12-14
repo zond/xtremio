@@ -2,34 +2,45 @@
 
 The sort benchmark next door hands a model a list and asks it to order
 them. This asks the real question, "ten films like this one", and
-scores the answer against a key of 85-103 rated titles per target.
+scores the answer against a key of rated titles per target.
 
-Five numbers, because one number would hide the failures that matter:
+Several numbers, because one number would hide the failures that matter:
 
   match       how good the titles it found are to watch next (the key's
               match, 0-10, read as match/10), beside what drawing from
               the key at random would score
+  scored      how many of the targets got a match score at all. A target
+              whose answer names nothing the key rates has no score; it
+              is printed as such and named in the summary, never
+              averaged away
   in key      how much of its answer the key rates at all
-  real        how many of its ten are films that exist at all, checked
-              against TMDB -- the only failure that would embarrass the app
+  real        how many of its titles exist, over everything it named:
+              a title the key holds is known; the rest are looked up on
+              TMDB. A lookup that failed is "not checked", not "exists"
   consistent  how much a model's own repeated runs agree, which decides
               whether the row changes every time you open a title
   breadth     how many of the seven kinds of connection its answers span,
               so that reciting one director's filmography does not read as
               knowledge
+  speed, cost what an answer took and, where the provider says, cost
 
-Anything it suggests that is real but not in the key is written to a pool
+Anything it suggests that the key does not rate is merged into a pool
 file for rating and folding back in. Without that step the benchmark
 quietly rewards models that agree with our researchers.
 
+Every call is also written to `runs/` (see `run_log.py`), so the same
+answers can be scored again after the keys change:
+
   python3 recommend_bench.py [provider:model ...]
+  python3 recommend_bench.py --rescore runs/recommend-....jsonl [...]
 
 Keys come from `.env` (see `bench_env.py`). Without TMDB the `real`
-check is skipped and everything else runs.
+check covers only the titles the key holds, and says so.
 """
-import glob, json, os, re, statistics, sys, time, unicodedata, urllib.parse, urllib.request
+import glob, json, os, statistics, sys, time, urllib.parse, urllib.request
 
-import bench_env, providers
+import bench_env, providers, run_log, titles
+from titles import aliases, norm        # the names older notes use
 
 TMDB = bench_env.secret("TMDB")
 # The model the app's function asks (`MODEL` in similar.js).
@@ -43,13 +54,18 @@ POOL = os.path.join(HERE, "pool_unrated.json")
 ASK_FOR_FEEL = os.environ.get("ASK_FOR_FEEL", "1") == "1"
 # Whether to ask the question the app asks today, which admits
 # television series. 0 asks the film-only question the README's
-# numbers were taken with.
+# first numbers were taken with.
 ASK_FOR_ALSO_SERIES = os.environ.get("ASK_FOR_ALSO_SERIES", "1") == "1"
 # `SYSTEM` in xtremio-xervice/functions/similar.js, word for word: every
 # provider here is asked with the same instruction the service sends, so
 # the measurement matches what ships.
 SYSTEM = ("You recommend films and television. Real, released titles only. "
           "JSON only.")
+
+
+class Malformed(ValueError):
+    """The model answered, and the answer is not a list of titles."""
+
 
 def google_schema():
     """The `responseSchema` similar.js sends, for the question being asked.
@@ -67,81 +83,33 @@ def google_schema():
                 "required": fields}}},
             "required": [name]}
 
-def norm(text):
-    """A title reduced to what two spellings of it share, plus its year.
 
-    Accents are folded rather than deleted, so a model naming Haneke's film
-    the way Haneke spells it (`Cach\u00e9`) matches the key entry for it.
-    Eleven of the 676 entries carry an accent.
-    """
-    text = unicodedata.normalize("NFKD", str(text))
-    text = "".join(c for c in text if not unicodedata.combining(c))
-    years = re.findall(r"(1[89]\d\d|20\d\d)", text)
-    year = years[-1] if years else None
-    title = re.sub(r"\(?\b(1[89]\d\d|20\d\d)\b\)?", "", text) if year else text
-    title = re.sub(r"^(the|a|an)\b", "", title.strip().lower())
-    return re.sub(r"[^a-z0-9]", "", title), year
-
-def aliases(entry):
-    """Every name this entry should answer to.
-
-    A key entry is one film under one spelling, and a model naming that
-    film is not obliged to pick the same one. Three ways it legitimately
-    differs:
-
-      * the `aka` the key already records (17 entries carry one);
-      * the part before a colon -- `Tetsuo` for `Tetsuo: The Iron Man`,
-        `Innocence` for `Ghost in the Shell 2: Innocence` (22 entries);
-      * an accent, which [norm] folds.
-
-    The cost of a miss is not neutral: the suggestion is dropped from
-    scoring and sent to the pool to be rated a second time, so the model
-    is neither credited nor charged for an answer already in the key.
-    """
-    names = [entry["title"], *([entry["aka"]] if entry.get("aka") else [])]
-    for name in list(names):
-        head = str(name).split(":")[0].strip()
-        if head and head != name:
-            names.append(head)
-    for name in list(names):
-        # `Birdman or (The Unexpected Virtue of Ignorance)` -- a trailing
-        # alternative title, which is the other way a film carries two
-        # names and has no colon in it.
-        head = re.sub(r"\s+or\s+\(.*\)\s*$", "", str(name)).strip()
-        if head and head != name:
-            names.append(head)
-    return names
-
-def load_keys():
+def load_keys(directory=None):
     """Each key, plus what drawing from it at random would score.
 
-    The keys are not equally kind. Fifty of the 103 titles around The
-    Seventh Continent rate 6 or more, because Haneke sits at the centre of
-    a tradition defined by texture. Twenty-seven of the 97 around Wave
-    Twisters do. A high match score is therefore an easy mark on one and a
+    The keys are not equally kind. About half the titles around The
+    Seventh Continent rate 6 or more, because Haneke sits at the centre
+    of a tradition defined by texture. Far fewer around Wave Twisters
+    do. A high match score is therefore an easy mark on one and a
     remarkable one on the other, and averaging them straight would
     flatter a model for the company its targets keep. So every score is
     reported beside what chance would have got, and what is compared
     across targets is the distance between them.
     """
     keys = {}
-    for path in sorted(glob.glob(os.path.join(HERE, "keys", "gold_*.json"))):
-        data = json.load(open(path))
-        index = {}
-        for e in data["entries"]:
-            # The canonical title first, so an alias can never displace a
-            # real entry that happens to collide with one.
-            for name in aliases(e):
-                key = norm(f"{name} ({e['year']})")
-                index.setdefault(key, e)
-        # Each entry once, however many spellings index it: an entry with
-        # an `aka` and a subtitle would otherwise count three times.
+    directory = directory or os.path.join(HERE, "keys")
+    for path in sorted(glob.glob(os.path.join(directory, "gold_*.json"))):
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        index = titles.build_index(data["entries"])
+        # Each entry once, however many spellings index it.
         entries = list({id(e): e for e in index.values()}.values())
         keys[data["target"]] = {
             "index": index,
             "chance": statistics.fmean(e["match"] for e in entries) / 10,
         }
     return keys
+
 
 def prompt_for(target):
     """The app's own film question, word for word.
@@ -167,146 +135,341 @@ def prompt_for(target):
             'Answer JSON only: {"films":[{"title":"","year":0,"why":"under 12 words"}]}. '
             "Real, released films only; do not include the film itself.")
 
+
+def titles_of(answer):
+    """The list of suggestions in a parsed answer, each a dict with a title.
+
+    The list may sit under `titles` or `films` (a model that writes the
+    other question's name is answering, not failing), or be the whole
+    answer: some models drop the wrapping object. An item may be a bare
+    string, `Title (Year)`. Anything else is [Malformed], with what the
+    answer did hold, so a model that cannot follow the format is
+    reported as that and not as a crash.
+    """
+    if isinstance(answer, dict):
+        found = next((answer[k] for k in ("titles", "films") if isinstance(answer.get(k), list)),
+                     None)
+        if found is None:
+            raise Malformed("no list of titles; the answer holds "
+                            + (", ".join(sorted(map(str, answer))[:6]) or "nothing"))
+    elif isinstance(answer, list):
+        found = answer
+    else:
+        raise Malformed(f"the answer is a {type(answer).__name__}, not a list of titles")
+    out = []
+    for item in found:
+        if isinstance(item, str) and item.strip():
+            title, year = item.strip(), titles.norm(item)[1]
+            out.append({"title": title, "year": int(year) if year else None})
+        elif isinstance(item, dict) and str(item.get("title") or "").strip():
+            out.append(item)
+    if not out:
+        raise Malformed("the list has no titles in it")
+    return out
+
+
 def ask(spec, target):
-    """One answer from [spec], and how long it took.
+    """One answer from [spec] about [target], as a record for the run log.
 
     Every provider is asked the same question with the same system
     instruction (`providers.py` says how each one is asked). Gemini also
-    gets similar.js's `responseSchema`.
+    gets similar.js's `responseSchema`. A call that fails, and an answer
+    that is not a list of titles, come back as a record with `error`
+    set and no `suggestions`, never as an exception.
     """
+    record = {"script": "recommend_bench.py", "model": spec, "target": target,
+              "suggestions": None, "seconds": None, "input_tokens": None,
+              "output_tokens": None, "cost": None, "error": None,
+              "asked": {"wanted": WANTED, "feel": ASK_FOR_FEEL,
+                        "series": ASK_FOR_ALSO_SERIES,
+                        "temperature": bench_env.temperature()}}
     start = time.monotonic()
-    answer = providers.complete(spec, prompt_for(target), SYSTEM, google_schema())
-    # Either the current question's key or the film-only question's; a
-    # model that writes the other one is answering, not failing.
-    films = answer.get("titles") if "titles" in answer else answer["films"]
-    return films, time.monotonic() - start
+    try:
+        reply = providers.ask(spec, prompt_for(target), SYSTEM, google_schema())
+        record.update({k: reply.get(k) for k in ("input_tokens", "output_tokens", "cost")})
+        record["suggestions"] = titles_of(reply["json"])
+    except Malformed as e:
+        record["error"] = f"malformed answer: {e}"
+    except ValueError as e:
+        # JSON that does not parse. The text may quote anything, so only
+        # the kind of failure is kept.
+        record["error"] = f"malformed answer: not JSON ({type(e).__name__})"
+    except Exception as e:
+        record["error"] = bench_env.describe(e, 200)
+    record["seconds"] = time.monotonic() - start
+    return record
+
+
+def tmdb_search(kind, title, year):
+    """TMDB's results for [title], or raise. Split out so a test can stub it."""
+    url = f"https://api.themoviedb.org/3/search/{kind}?" + urllib.parse.urlencode(
+        {"query": title, "year": year} if year else {"query": title})
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {TMDB}"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.load(r).get("results", [])
+
 
 def exists_on_tmdb(title, year):
-    """Whether TMDB has a film *or* a television series by this name.
+    """True, False, or None when the lookup itself failed.
 
-    Both, since the app's question admits series: searching only
-    /search/movie would score every correct series as an invented title.
+    TMDB is asked for a film *and* a television series by this name,
+    since the app's question admits series: searching only /search/movie
+    would score every correct series as an invented title. A failed
+    lookup is None. It used to count as "exists", which let a network
+    fault raise a model's score.
     """
+    year = titles.year_of(year)
     for kind, dated in (("movie", "release_date"), ("tv", "first_air_date")):
-        url = f"https://api.themoviedb.org/3/search/{kind}?" + urllib.parse.urlencode(
-            {"query": title, "year": year} if year else {"query": title})
-        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {TMDB}"})
         try:
-            with urllib.request.urlopen(req, timeout=20) as r:
-                results = json.load(r).get("results", [])
+            results = tmdb_search(kind, title, year)
         except Exception:
-            return True      # the benefit of the doubt: our lookup failed, not the model
+            return None
         for m in results[:5]:
             got = (m.get(dated) or "")[:4]
             if not year or (got.isdigit() and abs(int(got) - int(year)) <= 1):
                 return True
     return False
 
-def judge(spec, target, key):
-    runs, pool, times = [], [], []
-    for _ in range(RUNS):
-        try:
-            films, elapsed = ask(spec, target)
-        except Exception as e:
-            print(f"    {target}: {bench_env.describe(e, 70)}")
-            continue
-        times.append(elapsed)
-        seen = []
-        for f in films:
-            title, year = norm(f"{f.get('title','')} ({f.get('year','')})")
-            entry = key.get((title, year))
-            if entry is None and year:       # tolerate a year a season out
-                entry = next((v for (t, y), v in key.items()
-                              if t == title and y and abs(int(y) - int(year)) <= 1), None)
-            if entry is None and year and len(title) >= 8:
-                # A film the world shortens: nobody types "Jeanne Dielman, 23,
-                # quai du Commerce, 1080 Bruxelles". Accept a prefix, but only
-                # within the same year, so this cannot quietly merge two films.
-                entry = next((v for (t, y), v in key.items()
-                              if y and abs(int(y) - int(year)) <= 1
-                              and (t.startswith(title) or title.startswith(t))), None)
-            seen.append((f.get("title"), f.get("year"), entry))
-            if entry is None:
-                # Which model said it, so a failure mode can be attributed
-                # rather than blamed on whoever was tested first.
-                pool.append({"target": target, "title": f.get("title"),
-                             "year": f.get("year"), "why": f.get("why", ""),
-                             "model": spec})
-        runs.append(seen)
-        time.sleep(1)
-    return runs, pool, times
 
-def report(model, keys):
-    all_pool, lift, cov, cons, breadth, slowest = [], [], [], [], [], 0.0
-    per_target = []
+class Reality:
+    """Whether each suggested title exists, asked once per title.
+
+    A title the key holds is known without asking, unless the entry is
+    marked `invented` (a title a model made up, kept in the key so the
+    next model to make it up is charged for it) or `unverified`.
+    """
+
+    def __init__(self, check=None, pause=0.12):
+        self.check, self.pause, self.seen = check, pause, {}
+
+    def of(self, title, year, entry):
+        if entry is not None and entry.get("invented"):
+            return False
+        if entry is not None and not entry.get("unverified"):
+            return True
+        if self.check is None:
+            return None
+        signature = titles.key_of(title, year)
+        if signature not in self.seen:
+            self.seen[signature] = self.check(title, year)
+            if self.pause:
+                time.sleep(self.pause)
+        return self.seen[signature]
+
+
+def score(model, records, keys, reality):
+    """Everything the table says about [model], from its [records].
+
+    A record is one call (see [ask]). Scoring is separate from asking so
+    saved records can be scored again against a changed key.
+    """
+    result = {"model": model, "targets": {}, "pool": [], "unreal": [], "records": records}
+    lift, cov, cons, breadth = [], [], [], []
+    real = {"yes": 0, "no": 0, "unchecked": 0}
     for target, key_data in keys.items():
-        key = key_data["index"]
-        runs, pool, times = judge(model, target, key)
-        if not runs:
-            continue
-        slowest = max([slowest] + times)
-        all_pool += pool
-        target_match = []
-        for seen in runs:
-            found = [e for _t, _y, e in seen if e]
-            cov.append(len(found) / max(1, len(seen)))
+        mine = [r for r in records if r["target"] == target]
+        answers = [r for r in mine if r.get("suggestions")]
+        row = {"chance": key_data["chance"], "asked": len(mine), "answered": len(answers),
+               "unrated_runs": 0, "match": None,
+               "errors": [r["error"] for r in mine if r.get("error")]}
+        result["targets"][target] = row
+        matches, sets = [], []
+        for r in answers:
+            found = []
+            for s in r["suggestions"]:
+                entry = titles.lookup(key_data["index"], s.get("title"), s.get("year"))
+                if entry is None:
+                    result["pool"].append(
+                        {"target": target, "title": s.get("title"), "year": s.get("year"),
+                         "kind": s.get("kind", ""), "why": s.get("why", ""), "models": [model]})
+                else:
+                    found.append(entry)
+                exists = reality.of(s.get("title"), s.get("year"), entry)
+                real["yes" if exists else "unchecked" if exists is None else "no"] += 1
+                if exists is False:
+                    result["unreal"].append(f"{s.get('title')} ({s.get('year')})")
+            cov.append(len(found) / len(r["suggestions"]))
+            sets.append({titles.key_of(s.get("title"), s.get("year")) for s in r["suggestions"]})
             if found:
-                target_match.append(statistics.fmean(e["match"] for e in found) / 10)
+                matches.append(statistics.fmean(e["match"] for e in found) / 10)
                 breadth.append(len({e["basis"] for e in found}) / 7)
-        if target_match:
-            got = statistics.fmean(target_match)
-            lift.append(got - key_data["chance"])
-            per_target.append((target, got, key_data["chance"]))
+            else:
+                row["unrated_runs"] += 1
+        if matches:
+            row["match"] = statistics.fmean(matches)
+            lift.append(row["match"] - row["chance"])
+        row["state"] = ("scored" if matches else "no rated titles" if answers
+                        else "malformed answer" if any(str(e).startswith("malformed")
+                                                       for e in row["errors"])
+                        else "no answer")
         # Two runs agree on how much? Titles only; the key is not involved.
-        if len(runs) > 1:
-            sets = [{norm(f"{t} ({y})") for t, y, _e in r} for r in runs]
-            pairs = [(a, b) for i, a in enumerate(sets) for b in sets[i + 1:]]
-            cons += [len(a & b) / max(1, len(a | b)) for a, b in pairs]
-    # Only the suggestions nobody has rated need a TMDB lookup.
-    checked, unreal = {}, 0
-    for item in (all_pool if TMDB else []):
-        signature = (item["title"], item["year"])
-        if signature not in checked:
-            checked[signature] = exists_on_tmdb(item["title"], item["year"])
-            time.sleep(0.12)
-        if not checked[signature]:
-            unreal += 1
-    print(f"\n{model}")
-    if not per_target:
-        print("  answered nothing -- see the errors above")
-        return all_pool
-    print(f"  {'target':30} {'match':>18}")
-    for target, got, chance in per_target:
-        print(f"  {target:30} {got:.2f} vs {chance:.2f} chance")
-    print(f"  {'':30} {'':>7}{statistics.fmean(lift):+.2f} lift")
-    print(f"  in the key  {statistics.fmean(cov):.2f}   the rest are pooled for rating")
-    if TMDB:
-        print(f"  real        {1 - unreal / max(1, len(all_pool)):.2f}   of the unrated ones, "
-              f"{unreal} of {len(all_pool)} are not films")
-    else:
-        print("  real        --     no TMDB key, not checked")
-    print(f"  consistent  {statistics.fmean(cons):.2f}   agreement between its own runs"
-          if cons else "  consistent  --")
-    print(f"  breadth     {statistics.fmean(breadth):.2f}   of the seven kinds of connection")
-    print(f"  slowest     {slowest:.1f}s")
-    return all_pool
+        pairs = [(a, b) for i, a in enumerate(sets) for b in sets[i + 1:]]
+        cons += [len(a & b) / max(1, len(a | b)) for a, b in pairs]
+    result.update(
+        lift=statistics.fmean(lift) if lift else None,
+        scored=len(lift), of=len(keys),
+        missing=[(t, row["state"]) for t, row in result["targets"].items()
+                 if row["state"] != "scored"],
+        in_key=statistics.fmean(cov) if cov else None,
+        real=real,
+        consistent=statistics.fmean(cons) if cons else None,
+        breadth=statistics.fmean(breadth) if breadth else None)
+    return result
 
-keys = load_keys()
-# Loudly: a glob that matches nothing is not an empty measurement, it is no
-# measurement at all, and printing "answered nothing" for every model would
-# read like a result.
-if not keys:
-    sys.exit(f"no answer keys found in {os.path.join(HERE, 'keys')}")
-print(f"{len(keys)} answer keys: " + ", ".join(keys))
-print(f"{RUNS} runs of {WANTED} each; asking for feel: {ASK_FOR_FEEL}; "
-      f"series admitted: {ASK_FOR_ALSO_SERIES}; temperature: "
-      f"{bench_env.temperature() if bench_env.temperature() is not None else 'none sent'}")
-if not TMDB:
-    print("TMDB is not set: the real column is skipped")
-pool = []
-for model in bench_env.models(sys.argv[1:], DEFAULT_MODELS):
-    pool += report(model, keys)
-if pool:
-    json.dump(pool, open(POOL, "w"), indent=1)
-    print(f"\n{len(pool)} suggestions not in any key, written to {os.path.basename(POOL)} "
-          f"for rating")
+
+def summary(result):
+    """The lift line. It never shows a mean over fewer than all the
+    targets without saying so and naming the ones left out: a model that
+    misses a target entirely would otherwise score better than one that
+    half-hits it."""
+    if result["lift"] is None:
+        return "no target scored"
+    if not result["missing"]:
+        return f"{result['lift']:+.2f} lift over all {result['of']} targets"
+    missing = "; ".join(f"{t}: {why}" for t, why in result["missing"])
+    return (f"{result['lift']:+.2f} lift over {result['scored']} of {result['of']} targets "
+            f"ONLY, not comparable with a full row. Missing: {missing}")
+
+
+def render(result):
+    """The printed block for one model, as lines."""
+    lines = [f"\n{result['model']}"]
+    if not any(row["answered"] for row in result["targets"].values()):
+        lines.append("  answered nothing")
+        for target, row in result["targets"].items():
+            for error in row["errors"][:1]:
+                lines.append(f"    {target}: {error}")
+        return lines
+    lines.append(f"  {'target':30} {'match':>18}")
+    for target, row in result["targets"].items():
+        if row["state"] == "scored":
+            note = (f"   ({row['unrated_runs']} of {row['answered']} answers had no rated titles)"
+                    if row["unrated_runs"] else "")
+            failed = row["asked"] - row["answered"]
+            note += f"   ({failed} of {row['asked']} calls failed)" if failed else ""
+            lines.append(f"  {target:30} {row['match']:.2f} vs {row['chance']:.2f} chance{note}")
+        else:
+            detail = f": {row['errors'][0]}" if row["errors"] and row["state"] != "no rated titles" else ""
+            lines.append(f"  {target:30} {row['state']}{detail}")
+    lines.append(f"  {'':30} {summary(result)}")
+    lines.append(f"  scored      {result['scored']} of {result['of']} targets")
+    lines.append(f"  in the key  {result['in_key']:.2f}   the rest are pooled for rating")
+    real, total = result["real"], sum(result["real"].values())
+    known = real["yes"] + real["no"]
+    if known:
+        line = f"  real        {real['yes'] / known:.2f}   {real['no']} of {known} checked titles do not exist"
+        if real["unchecked"]:
+            line += f"; {real['unchecked']} of {total} not checked"
+        lines.append(line)
+        if result["unreal"]:
+            lines.append("              " + "; ".join(sorted(set(result["unreal"]))[:8]))
+    else:
+        lines.append(f"  real        --     none of {total} titles could be checked")
+    lines.append(f"  consistent  {result['consistent']:.2f}   agreement between its own runs"
+                 if result["consistent"] is not None else "  consistent  --     one run")
+    lines.append(f"  breadth     {result['breadth']:.2f}   of the seven kinds of connection"
+                 if result["breadth"] is not None else "  breadth     --")
+    lines.append("  " + run_log.spend_line(result["records"]))
+    return lines
+
+
+def merge_pool(existing, new, today=None):
+    """[existing] pool entries with [new] ones merged in.
+
+    One entry per target, normalised title and year. Each keeps every
+    model that suggested it, and the first reason given. An old-format
+    entry (`model`, one string) is read as one suggestion. A run
+    therefore adds to the pool; it used to replace it, which threw away
+    every earlier model's unrated suggestions.
+    """
+    merged, order = {}, []
+    for item in list(existing) + list(new):
+        key = (item.get("target"), *titles.key_of(item.get("title"), item.get("year")))
+        models = list(item.get("models") or ([item["model"]] if item.get("model") else []))
+        if key not in merged:
+            entry = {k: v for k, v in item.items() if k not in ("model", "models")}
+            entry["models"] = []
+            if today and "from" not in entry:
+                entry["from"] = today
+            merged[key] = entry
+            order.append(key)
+        entry = merged[key]
+        for field in ("kind", "why"):
+            if not entry.get(field) and item.get(field):
+                entry[field] = item[field]
+        entry["models"] += [m for m in models if m not in entry["models"]]
+    return [merged[k] for k in order]
+
+
+def write_pool(new, path=None, today=None):
+    """Merge [new] into the pool file. Answers how many entries it now has."""
+    path = path or POOL
+    try:
+        with open(path, encoding="utf-8") as f:
+            existing = json.load(f)
+    except FileNotFoundError:
+        existing = []
+    pool = merge_pool(existing, new, today or time.strftime("%Y-%m-%d"))
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(pool, f, indent=1, ensure_ascii=False)
+    return len(pool)
+
+
+def collect(model, keys, log, runs=None):
+    """Ask [model] about every target, [runs] times, logging each call."""
+    records = []
+    for target in keys:
+        for run in range(RUNS if runs is None else runs):
+            record = {**ask(model, target), "run": run}
+            log.write(record)
+            records.append(record)
+            if record["error"]:
+                print(f"    {target}: {record['error'][:90]}")
+            time.sleep(1)
+    return records
+
+
+def main(argv):
+    keys = load_keys()
+    # Loudly: a glob that matches nothing is not an empty measurement, it is
+    # no measurement at all.
+    if not keys:
+        sys.exit(f"no answer keys found in {os.path.join(HERE, 'keys')}")
+    print(f"{len(keys)} answer keys: " + ", ".join(keys))
+    reality = Reality(exists_on_tmdb if TMDB else None)
+    if not TMDB:
+        print("TMDB is not set: only titles the key holds count towards the real column")
+    by_model = {}
+    if argv and argv[0] == "--rescore":
+        if len(argv) < 2:
+            sys.exit("--rescore needs at least one runs/*.jsonl file")
+        for path in argv[1:]:
+            for record in run_log.read(path):
+                if "suggestions" in record and "target" in record:
+                    by_model.setdefault(record["model"], []).append(record)
+        print(f"scoring saved answers again; nothing is asked: {', '.join(argv[1:])}")
+    else:
+        print(f"{RUNS} runs of {WANTED} each; asking for feel: {ASK_FOR_FEEL}; "
+              f"series admitted: {ASK_FOR_ALSO_SERIES}; temperature: "
+              f"{bench_env.temperature() if bench_env.temperature() is not None else 'none sent'}")
+        log = run_log.RunLog("recommend")
+        for model in bench_env.models(argv, DEFAULT_MODELS):
+            by_model[model] = collect(model, keys, log)
+        if by_model:
+            print(f"every call is in {os.path.relpath(log.path, HERE)}")
+    pool = []
+    for model, records in by_model.items():
+        result = score(model, records, keys, reality)
+        print("\n".join(render(result)))
+        pool += result["pool"]
+    if pool and argv and argv[0] == "--rescore":
+        print(f"\n{len(pool)} suggestions not in any key; a rescore leaves "
+              f"{os.path.basename(POOL)} alone")
+    elif pool:
+        size = write_pool(pool)
+        print(f"\n{len(pool)} suggestions not in any key, merged into "
+              f"{os.path.basename(POOL)} for rating; it now holds {size}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

@@ -104,16 +104,67 @@ def text_of(provider, answer):
     return answer["choices"][0]["message"]["content"]
 
 
-def complete(spec, prompt, system=None, google_schema=None, timeout=180):
-    """Ask [spec] and answer the JSON object in its reply.
+def parse_json(text):
+    """The JSON value in a model's reply: an object or an array.
 
-    The object is cut out between the outermost braces, which survives a
-    model that wraps its JSON in prose.
+    The whole reply is tried first. Failing that, the value is cut out
+    from its first opening bracket to the last matching closing one,
+    which survives a model that wraps its JSON in prose or a code fence.
+    A bare array is an answer too: some models drop the wrapping object.
+    """
+    text = str(text or "")
+    try:
+        return json.loads(text)
+    except ValueError:
+        pass
+    starts = [i for i in (text.find("{"), text.find("[")) if i >= 0]
+    if not starts:
+        raise ValueError("no JSON in the answer")
+    start = min(starts)
+    end = text.rfind("}" if text[start] == "{" else "]")
+    return json.loads(text[start:end + 1])
+
+
+def usage_of(provider, answer):
+    """Token counts and cost from a provider's decoded answer, where it
+    gives them: `input_tokens`, `output_tokens`, `cost` (US dollars).
+
+    Only OpenRouter reports a cost. The rest are None, not zero.
+    """
+    def number(value):
+        return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+    if provider == "google":
+        u = answer.get("usageMetadata") or {}
+        out = [number(u.get(k)) for k in ("candidatesTokenCount", "thoughtsTokenCount")]
+        return {"input_tokens": number(u.get("promptTokenCount")),
+                "output_tokens": sum(o for o in out if o) if any(o is not None for o in out) else None,
+                "cost": None}
+    u = answer.get("usage") or {}
+    if provider in ("anthropic", "openai"):
+        return {"input_tokens": number(u.get("input_tokens")),
+                "output_tokens": number(u.get("output_tokens")), "cost": None}
+    return {"input_tokens": number(u.get("prompt_tokens")),
+            "output_tokens": number(u.get("completion_tokens")),
+            "cost": number(u.get("cost"))}
+
+
+def ask(spec, prompt, system=None, google_schema=None, timeout=180):
+    """Ask [spec] and answer what came back, as a dict.
+
+    `json` is the parsed JSON value, `text` the model's own text, and
+    `input_tokens`, `output_tokens` and `cost` are as [usage_of] gives
+    them. Nothing in it comes from the request, so no key can be in it.
     """
     url, payload, headers = request(spec, prompt, system, google_schema)
     req = urllib.request.Request(url, json.dumps(payload).encode(),
                                  {"Content-Type": "application/json", **headers})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         answer = json.load(r)
-    text = text_of(spec.partition(":")[0], answer)
-    return json.loads(text[text.find("{"):text.rfind("}") + 1])
+    provider = spec.partition(":")[0]
+    text = text_of(provider, answer)
+    return {"json": parse_json(text), "text": text, **usage_of(provider, answer)}
+
+
+def complete(spec, prompt, system=None, google_schema=None, timeout=180):
+    """Ask [spec] and answer the JSON value in its reply (see [parse_json])."""
+    return ask(spec, prompt, system, google_schema, timeout)["json"]

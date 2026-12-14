@@ -39,33 +39,36 @@ def check(title, year):
                     return m, None
     return None, "no match; TMDB offers " + (", ".join(seen[:4]) or "nothing")
 
-path = sys.argv[1]
-data = json.load(open(path))
-entries = data["entries"]
-print(f"{data['target']}: {len(entries)} entries\n")
-if not TOKEN:
-    print("TMDB is not set: checking fields only, not whether the titles exist\n")
-missing = fields = 0
-for e in entries:
-    for required in ("title", "year", "match", "why", "basis", "what"):
-        if required not in e or not str(e.get(required)).strip():
-            print(f"  FIELD  {e.get('title','?')}: no {required}")
-            fields += 1
-    if not isinstance(e.get("match"), int) or not 0 <= e["match"] <= 10:
-        print(f"  FIELD  {e.get('title','?')}: match is not a whole number 0-10")
-        fields += 1
+def main(path):
+    data = json.load(open(path))
+    entries = data["entries"]
+    print(f"{data['target']}: {len(entries)} entries\n")
     if not TOKEN:
-        continue
-    hit, problem = check(e["title"], int(e["year"]))
-    if problem:
-        missing += 1
-        print(f"  CHECK  {e['title']} ({e['year']}) - {problem}")
-    time.sleep(0.15)
-matches = {}
-for e in entries:
-    matches[e.get("match")] = matches.get(e.get("match"), 0) + 1
-histogram = dict(sorted(matches.items(), reverse=True,
-                        key=lambda kv: kv[0] if isinstance(kv[0], int) else -1))
-verified = (f"{len(entries) - missing}/{len(entries)} verified on TMDB"
-            if TOKEN else "TMDB check skipped")
-print(f"\n{verified}; {fields} field problems; match {histogram}")
+        print("TMDB is not set: checking fields only, not whether the titles exist\n")
+    missing = fields = 0
+    for e in entries:
+        for required in ("title", "year", "match", "why", "basis", "what"):
+            if required not in e or not str(e.get(required)).strip():
+                print(f"  FIELD  {e.get('title','?')}: no {required}")
+                fields += 1
+        if not isinstance(e.get("match"), int) or not 0 <= e["match"] <= 10:
+            print(f"  FIELD  {e.get('title','?')}: match is not a whole number 0-10")
+            fields += 1
+        if not TOKEN:
+            continue
+        hit, problem = check(e["title"], int(e["year"]))
+        if problem:
+            missing += 1
+            print(f"  CHECK  {e['title']} ({e['year']}) - {problem}")
+        time.sleep(0.15)
+    matches = {}
+    for e in entries:
+        matches[e.get("match")] = matches.get(e.get("match"), 0) + 1
+    histogram = dict(sorted(matches.items(), reverse=True,
+                            key=lambda kv: kv[0] if isinstance(kv[0], int) else -1))
+    verified = (f"{len(entries) - missing}/{len(entries)} verified on TMDB"
+                if TOKEN else "TMDB check skipped")
+    print(f"\n{verified}; {fields} field problems; match {histogram}")
+
+if __name__ == "__main__":
+    main(sys.argv[1])
