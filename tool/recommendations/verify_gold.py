@@ -1,7 +1,15 @@
-"""Check an answer key against TMDB: does every film exist, with that year?"""
+"""Check an answer key against TMDB: does every film exist, with that year?
+
+  python3 verify_gold.py keys/gold_avalon.json
+
+TMDB comes from `.env` (see `bench_env.py`). Without it only the fields
+are checked, and the script says the TMDB check was skipped.
+"""
 import json, os, sys, time, urllib.parse, urllib.request
 
-TOKEN = os.environ["TMDB"]
+import bench_env
+
+TOKEN = bench_env.secret("TMDB")
 
 def tmdb(path, **params):
     url = f"https://api.themoviedb.org/3/{path}?" + urllib.parse.urlencode(params)
@@ -23,7 +31,7 @@ def check(title, year):
             try:
                 results = tmdb(f"search/{kind}", **params).get("results", [])
             except Exception as e:
-                return None, f"search failed: {str(e)[:40]}"
+                return None, f"search failed: {bench_env.describe(e, 40)}"
             for m in results[:8]:
                 got = (m.get(dated) or "")[:4]
                 seen.append(f"{m.get(titled)} ({got or '?'})")
@@ -35,6 +43,8 @@ path = sys.argv[1]
 data = json.load(open(path))
 entries = data["entries"]
 print(f"{data['target']}: {len(entries)} entries\n")
+if not TOKEN:
+    print("TMDB is not set: checking fields only, not whether the titles exist\n")
 missing = fields = 0
 for e in entries:
     for required in ("title", "year", "match", "why", "basis", "what"):
@@ -44,6 +54,8 @@ for e in entries:
     if not isinstance(e.get("match"), int) or not 0 <= e["match"] <= 10:
         print(f"  FIELD  {e.get('title','?')}: match is not a whole number 0-10")
         fields += 1
+    if not TOKEN:
+        continue
     hit, problem = check(e["title"], int(e["year"]))
     if problem:
         missing += 1
@@ -54,5 +66,6 @@ for e in entries:
     matches[e.get("match")] = matches.get(e.get("match"), 0) + 1
 histogram = dict(sorted(matches.items(), reverse=True,
                         key=lambda kv: kv[0] if isinstance(kv[0], int) else -1))
-print(f"\n{len(entries) - missing}/{len(entries)} verified on TMDB; "
-      f"{fields} field problems; match {histogram}")
+verified = (f"{len(entries) - missing}/{len(entries)} verified on TMDB"
+            if TOKEN else "TMDB check skipped")
+print(f"\n{verified}; {fields} field problems; match {histogram}")

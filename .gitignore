@@ -56,6 +56,9 @@ rust/target/
 # The bench writes it; it is an input to rating, not a result.
 tool/recommendations/pool_unrated.json
 
+# The bench's API keys. .env.example next to it is the committed template.
+tool/recommendations/.env
+
 # The rated pool is an intermediate: fold_pool.py copies it into the keys,
 # which are what the benchmark and the shipped asset are built from.
 tool/recommendations/pool_rated.json

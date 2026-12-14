@@ -19,13 +19,19 @@ waiting, so the budget is enforced here the way the app will enforce it.
 How far past the budget a model went is still reported, because "six
 seconds" and "a minute" are different kinds of no.
 
-  G_KEY=... python3 model_bench.py [model ...]
-  BUDGET_S=5 CEILING_S=25 WORKERS=5 THINKING=0 G_KEY=... python3 model_bench.py
+  python3 model_bench.py [model ...]
+  BUDGET_S=5 CEILING_S=25 WORKERS=5 THINKING=0 python3 model_bench.py
+
+G_KEY comes from `.env` (see `bench_env.py`). It goes in the
+`x-goog-api-key` header, never in a URL.
 """
-import json, os, random, re, statistics, sys, time, urllib.error, urllib.request
+import json, os, random, re, statistics, sys, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-KEY = os.environ["G_KEY"]
+import bench_env
+
+KEY = bench_env.require("G_KEY", "model_bench.py")
+HEADERS = {"x-goog-api-key": KEY}
 BUDGET_S = float(os.environ.get("BUDGET_S", "5"))
 CEILING_S = float(os.environ.get("CEILING_S", "25"))
 WORKERS = int(os.environ.get("WORKERS", "5"))
@@ -186,8 +192,8 @@ def ask(model, question, seed):
         cfg["thinkingConfig"] = {"thinkingBudget": THINKING}
     payload = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": cfg}
     req = urllib.request.Request(
-        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={KEY}",
-        json.dumps(payload).encode(), {"Content-Type": "application/json"})
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        json.dumps(payload).encode(), {"Content-Type": "application/json", **HEADERS})
     start = time.monotonic()
     with urllib.request.urlopen(req, timeout=CEILING_S) as r:
         d = json.load(r)
@@ -244,7 +250,7 @@ def classify(err):
         return str(err.code)
     if isinstance(err, TimeoutError) or "timed out" in str(err):
         return f"no answer in {CEILING_S:.0f}s"
-    return f"error: {str(err)[:40]}"
+    return f"error: {bench_env.describe(err, 40)}"
 
 def measure(model):
     """Every question in every order, or an early exit when too slow."""
@@ -265,9 +271,29 @@ def measure(model):
             pairs += total
     return model, statistics.fmean(cells.values()), slowest, None, cells, pairs
 
-with urllib.request.urlopen(f"https://generativelanguage.googleapis.com/v1beta/models?key={KEY}",
-                            timeout=40) as r:
-    listed = json.load(r)["models"]
+def list_models():
+    """Every model the key can see, page by page.
+
+    A page holds 50 models unless `pageSize` asks for more, up to 1000
+    (https://aistudio.google.com/api-reference/models/list-models, read
+    2026-12-14). Before 2026-12-14 this script read only the first 50.
+    """
+    listed, token = [], None
+    while True:
+        query = {"pageSize": 1000, **({"pageToken": token} if token else {})}
+        req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models?"
+                                     + urllib.parse.urlencode(query), headers=HEADERS)
+        try:
+            with urllib.request.urlopen(req, timeout=40) as r:
+                page = json.load(r)
+        except Exception as e:
+            sys.exit(f"could not list the models: {bench_env.describe(e)}")
+        listed += page.get("models", [])
+        token = page.get("nextPageToken")
+        if not token:
+            return listed
+
+listed = list_models()
 SKIP = ("tts", "image", "embedding", "aqa", "learnlm", "veo", "imagen", "lyria",
         "transcribe", "robotics", "banana", "computer-use", "antigravity", "deep-research")
 names = sys.argv[1:] or [m["name"].split("/")[-1] for m in listed

@@ -22,12 +22,15 @@ computed from the same lists and printed beside it: a random order, and an
 order that puts every relatedness-basis film first. So the trap is
 measured rather than asserted.
 
-  G_KEY=... python3 vibe_sort.py [model ...]
-"""
-import glob, json, os, random, re, statistics, sys, time, urllib.error, urllib.request
+  python3 vibe_sort.py [provider:model ...]
 
-KEYS = {"google": os.environ.get("G_KEY"), "anthropic": os.environ.get("A_KEY"),
-        "mistral": os.environ.get("M_KEY"), "openrouter": os.environ.get("OR_KEY")}
+Keys come from `.env` (see `bench_env.py`).
+"""
+import glob, json, os, random, re, statistics, sys, time
+
+import bench_env, providers
+
+DEFAULT_MODELS = ["google:gemini-3.1-flash-lite"]
 HERE = os.path.dirname(os.path.abspath(__file__))
 PER_TIER = int(os.environ.get("PER_TIER", "4"))
 # What a relatedness sort would lift. `mode` and `form` are about how a
@@ -71,38 +74,11 @@ def ask(spec, question, seed):
               f"in subject, director or genre. Most alike in feel first: "
               f"{'; '.join(shuffled)}. "
               'Answer JSON only: {"order":["Title (Year)", ...]} with every film once.')
-    provider, _, model = spec.partition(":")
     start = time.monotonic()
-    def post(url, payload, headers):
-        req = urllib.request.Request(url, json.dumps(payload).encode(),
-                                     {"Content-Type": "application/json", **headers})
-        with urllib.request.urlopen(req, timeout=180) as r:
-            return json.load(r)
-    if provider == "google":
-        d = post(f"https://generativelanguage.googleapis.com/v1beta/models/"
-                 f"{model}:generateContent?key={KEYS['google']}",
-                 {"contents": [{"parts": [{"text": prompt}]}],
-                  "generationConfig": {"temperature": 0.3,
-                                       "responseMimeType": "application/json"}}, {})
-        text = "".join(p.get("text", "") for p in d["candidates"][0]["content"]["parts"])
-    elif provider == "anthropic":
-        payload = {"model": model, "max_tokens": 2048, "system": "JSON only.",
-                   "messages": [{"role": "user", "content": prompt}]}
-        if "-5" not in model:
-            payload["temperature"] = 0.3
-        d = post("https://api.anthropic.com/v1/messages", payload,
-                 {"x-api-key": KEYS["anthropic"], "anthropic-version": "2023-06-01"})
-        text = "".join(b.get("text", "") for b in d["content"] if b["type"] == "text")
-    else:
-        host = ("https://api.mistral.ai/v1/chat/completions" if provider == "mistral"
-                else "https://openrouter.ai/api/v1/chat/completions")
-        d = post(host, {"model": model, "temperature": 0.3,
-                        "response_format": {"type": "json_object"},
-                        "messages": [{"role": "system", "content": "JSON only."},
-                                     {"role": "user", "content": prompt}]},
-                 {"Authorization": f"Bearer {KEYS[provider]}"})
-        text = d["choices"][0]["message"]["content"]
-    order = json.loads(text[text.find("{"):text.rfind("}") + 1])["order"]
+    # Gemini has always been asked this one with no system instruction and
+    # the rest with "JSON only.". Kept, so new numbers compare with old.
+    system = None if spec.startswith("google:") else "JSON only."
+    order = providers.complete(spec, prompt, system)["order"]
     return order, time.monotonic() - start
 
 def score(question, order):
@@ -155,13 +131,15 @@ chance = statistics.fmean(baseline(q, False) for q in QUESTIONS)
 trap = statistics.fmean(baseline(q, True) for q in QUESTIONS)
 print(f"{len(QUESTIONS)} targets; answering by relatedness alone would score {trap:.2f}; "
       f"chance is {chance:.2f}\n")
-for spec in (sys.argv[1:] or ["google:gemini-3.1-flash-lite"]):
+temperature = bench_env.temperature()
+print(f"temperature: {temperature if temperature is not None else 'none sent'}")
+for spec in bench_env.models(sys.argv[1:], DEFAULT_MODELS):
     scores, slowest = [], 0.0
     for q in QUESTIONS:
         try:
             order, elapsed = ask(spec, q, 0)
         except Exception as e:
-            print(f"  {spec}: {q['target']}: {str(e)[:60]}")
+            print(f"  {spec}: {q['target']}: {bench_env.describe(e, 60)}")
             continue
         scores.append(score(q, order))
         slowest = max(slowest, elapsed)

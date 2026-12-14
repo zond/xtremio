@@ -22,13 +22,18 @@ Anything it suggests that is real but not in the key is written to a pool
 file for rating and folding back in. Without that step the benchmark
 quietly rewards models that agree with our researchers.
 
-  G_KEY=... TMDB=... python3 recommend_bench.py [model ...]
-"""
-import glob, json, os, re, statistics, sys, time, unicodedata, urllib.error, urllib.parse, urllib.request
+  python3 recommend_bench.py [provider:model ...]
 
-TMDB = os.environ["TMDB"]
-KEYS = {"google": os.environ.get("G_KEY"), "anthropic": os.environ.get("A_KEY"),
-        "mistral": os.environ.get("M_KEY"), "openrouter": os.environ.get("OR_KEY")}
+Keys come from `.env` (see `bench_env.py`). Without TMDB the `real`
+check is skipped and everything else runs.
+"""
+import glob, json, os, re, statistics, sys, time, unicodedata, urllib.parse, urllib.request
+
+import bench_env, providers
+
+TMDB = bench_env.secret("TMDB")
+# The model the app's function asks (`MODEL` in similar.js).
+DEFAULT_MODELS = ["google:gemini-3.1-flash-lite"]
 RUNS = int(os.environ.get("RUNS", "3"))
 WANTED = int(os.environ.get("WANTED", "10"))
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -45,6 +50,22 @@ ASK_FOR_ALSO_SERIES = os.environ.get("ASK_FOR_ALSO_SERIES", "1") == "1"
 # the measurement matches what ships.
 SYSTEM = ("You recommend films and television. Real, released titles only. "
           "JSON only.")
+
+def google_schema():
+    """The `responseSchema` similar.js sends, for the question being asked.
+
+    The film-only question names its list `films` and has no `kind`, so
+    its schema says so too.
+    """
+    fields = ["title", "year", "kind", "why"] if ASK_FOR_ALSO_SERIES else ["title", "year", "why"]
+    types = {"title": "STRING", "year": "INTEGER", "kind": "STRING", "why": "STRING"}
+    name = "titles" if ASK_FOR_ALSO_SERIES else "films"
+    return {"type": "OBJECT",
+            "properties": {name: {"type": "ARRAY", "items": {
+                "type": "OBJECT",
+                "properties": {f: {"type": types[f]} for f in fields},
+                "required": fields}}},
+            "required": [name]}
 
 def norm(text):
     """A title reduced to what two spellings of it share, plus its year.
@@ -146,54 +167,15 @@ def prompt_for(target):
             'Answer JSON only: {"films":[{"title":"","year":0,"why":"under 12 words"}]}. '
             "Real, released films only; do not include the film itself.")
 
-def post(url, payload, headers, timeout=180):
-    req = urllib.request.Request(url, json.dumps(payload).encode(),
-                                 {"Content-Type": "application/json", **headers})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.load(r)
-
 def ask(spec, target):
-    """One provider per prefix; the answer shape is the same everywhere.
+    """One answer from [spec], and how long it took.
 
-    Every provider is asked exactly the same question, in JSON mode where
-    it has one, and the reply is parsed by finding the outermost braces --
-    which is what survives a model that wraps its JSON in prose.
+    Every provider is asked the same question with the same system
+    instruction (`providers.py` says how each one is asked). Gemini also
+    gets similar.js's `responseSchema`.
     """
-    provider, _, model = spec.partition(":")
-    prompt = prompt_for(target)
     start = time.monotonic()
-    if provider == "google":
-        d = post(f"https://generativelanguage.googleapis.com/v1beta/models/"
-                 f"{model}:generateContent?key={KEYS['google']}",
-                 {"system_instruction": {"parts": [{"text": SYSTEM}]},
-                  "contents": [{"parts": [{"text": prompt}]}],
-                  "generationConfig": {"temperature": 0.7,
-                                       "responseMimeType": "application/json"}}, {})
-        text = "".join(p.get("text", "")
-                       for p in d["candidates"][0]["content"]["parts"])
-    elif provider == "anthropic":
-        payload = {"model": model, "max_tokens": 2048,
-                   "system": SYSTEM,
-                   "messages": [{"role": "user", "content": prompt}]}
-        if "-5" not in model:                 # newer models retired the parameter
-            payload["temperature"] = 0.7
-        d = post("https://api.anthropic.com/v1/messages", payload,
-                 {"x-api-key": KEYS["anthropic"], "anthropic-version": "2023-06-01"})
-        text = "".join(b.get("text", "") for b in d["content"] if b["type"] == "text")
-    elif provider in ("mistral", "openrouter"):
-        host = ("https://api.mistral.ai/v1/chat/completions" if provider == "mistral"
-                else "https://openrouter.ai/api/v1/chat/completions")
-        d = post(host, {"model": model, "temperature": 0.7,
-                        "response_format": {"type": "json_object"},
-                        "messages": [
-                            {"role": "system",
-                             "content": SYSTEM},
-                            {"role": "user", "content": prompt}]},
-                 {"Authorization": f"Bearer {KEYS[provider]}"})
-        text = d["choices"][0]["message"]["content"]
-    else:
-        raise ValueError(f"unknown provider in {spec!r}")
-    answer = json.loads(text[text.find("{"):text.rfind("}") + 1])
+    answer = providers.complete(spec, prompt_for(target), SYSTEM, google_schema())
     # Either the current question's key or the film-only question's; a
     # model that writes the other one is answering, not failing.
     films = answer.get("titles") if "titles" in answer else answer["films"]
@@ -226,7 +208,7 @@ def judge(spec, target, key):
         try:
             films, elapsed = ask(spec, target)
         except Exception as e:
-            print(f"    {target}: {str(e)[:70]}")
+            print(f"    {target}: {bench_env.describe(e, 70)}")
             continue
         times.append(elapsed)
         seen = []
@@ -282,7 +264,7 @@ def report(model, keys):
             cons += [len(a & b) / max(1, len(a | b)) for a, b in pairs]
     # Only the suggestions nobody has rated need a TMDB lookup.
     checked, unreal = {}, 0
-    for item in all_pool:
+    for item in (all_pool if TMDB else []):
         signature = (item["title"], item["year"])
         if signature not in checked:
             checked[signature] = exists_on_tmdb(item["title"], item["year"])
@@ -298,8 +280,11 @@ def report(model, keys):
         print(f"  {target:30} {got:.2f} vs {chance:.2f} chance")
     print(f"  {'':30} {'':>7}{statistics.fmean(lift):+.2f} lift")
     print(f"  in the key  {statistics.fmean(cov):.2f}   the rest are pooled for rating")
-    print(f"  real        {1 - unreal / max(1, len(all_pool)):.2f}   of the unrated ones, "
-          f"{unreal} of {len(all_pool)} are not films")
+    if TMDB:
+        print(f"  real        {1 - unreal / max(1, len(all_pool)):.2f}   of the unrated ones, "
+              f"{unreal} of {len(all_pool)} are not films")
+    else:
+        print("  real        --     no TMDB key, not checked")
     print(f"  consistent  {statistics.fmean(cons):.2f}   agreement between its own runs"
           if cons else "  consistent  --")
     print(f"  breadth     {statistics.fmean(breadth):.2f}   of the seven kinds of connection")
@@ -314,9 +299,12 @@ if not keys:
     sys.exit(f"no answer keys found in {os.path.join(HERE, 'keys')}")
 print(f"{len(keys)} answer keys: " + ", ".join(keys))
 print(f"{RUNS} runs of {WANTED} each; asking for feel: {ASK_FOR_FEEL}; "
-      f"series admitted: {ASK_FOR_ALSO_SERIES}")
+      f"series admitted: {ASK_FOR_ALSO_SERIES}; temperature: "
+      f"{bench_env.temperature() if bench_env.temperature() is not None else 'none sent'}")
+if not TMDB:
+    print("TMDB is not set: the real column is skipped")
 pool = []
-for model in (sys.argv[1:] or ["gemini-3.1-flash-lite"]):
+for model in bench_env.models(sys.argv[1:], DEFAULT_MODELS):
     pool += report(model, keys)
 if pool:
     json.dump(pool, open(POOL, "w"), indent=1)

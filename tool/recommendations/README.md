@@ -12,6 +12,52 @@ comes up again, because the model catalogues move: a model can go *404, no
 longer available to new users*, a parameter can become deprecated overnight,
 and models appear and disappear from the paid tier without warning.
 
+## Keys
+
+The scripts read their keys from `tool/recommendations/.env`. Copy
+`.env.example` to `.env` and fill in the keys you have. Git ignores
+`.env`. A variable set in the shell wins over the file.
+
+| variable | key | used for |
+|---|---|---|
+| `G_KEY` | Google AI Studio | `google:` models and `model_bench.py` |
+| `A_KEY` | Anthropic | `anthropic:` models |
+| `O_KEY` | OpenAI | `openai:` models |
+| `M_KEY` | Mistral | `mistral:` models |
+| `OR_KEY` | OpenRouter | `openrouter:` models |
+| `TMDB` | TMDB read access token | the `real` check and `verify_gold.py` |
+
+The scripts never print a key. Each key goes in a request header, never
+in a URL. Error messages are cleaned of keys before they are shown
+(`bench_env.describe`). Without `TMDB`, `recommend_bench.py` skips the
+`real` check and `verify_gold.py` checks only the fields.
+
+## Choosing the models
+
+`python3 list_models.py` prints what each provider offers, for every
+provider whose key is set. OpenRouter's list needs no key and is always
+shown. Only OpenRouter's list carries prices. The others leave the price
+columns empty.
+
+```bash
+python3 list_models.py --provider openrouter --max-output-price 1
+```
+
+`MODELS` names the models to run, as comma-separated `provider:model`
+pairs. The providers are `google`, `anthropic`, `openai`, `mistral` and
+`openrouter`. Models named on the command line win over `MODELS`.
+Without either, the scripts run `google:gemini-3.1-flash-lite`, the
+model the app's function asks. A model whose key is missing is skipped
+with a one-line notice.
+
+```bash
+MODELS=google:gemini-3.1-flash-lite,openai:gpt-6.3-astra python3 vibe_sort.py
+```
+
+The bench sends no temperature, because the function sends none.
+`TEMPERATURE=0.7` sends one, for an experiment. Gemini ignores it on
+3.6 Flash and newer models.
+
 ## The answer keys
 
 `keys/gold_*.json` holds 676 titles around seven target titles. Each title
@@ -248,9 +294,11 @@ otherwise pass as a real result:
 * **Nothing has been measured on `match` yet.** Every table above was
   taken on the old scales. The model choice rests on them until a new run
   replaces them.
-* **The bench and the app do not ask in quite the same way.** The bench
-  sends temperature 0.7, and the function sends no sampling parameters.
-  Settle this before the next measurement.
+* **The bench now asks as the app does.** Since 2026-12-14 it sends no
+  sampling parameters, and Gemini gets the function's `responseSchema`.
+  The tables above were taken at temperature 0.7. The vibe sort was
+  taken at 0.3. The Claude models named `-5` got none. The next run is
+  the first at the function's settings.
 * The **series question** has never been measured. Every target is a film,
   and rating a key for a series target is the work that would fix it.
 * 8 suggestions are left in the unrated pool (`pool_unrated.json`, which
