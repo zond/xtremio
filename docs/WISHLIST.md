@@ -383,6 +383,73 @@ narrow too fast onto a few titles. A per-title answer cannot correct that,
 and a co-rating model can. The faces it would need as input are already
 collected.
 
+## Full cast and crew, and a person's titles -- planned, waiting on a key
+
+The details screen lists a title's cast and crew since v0.1.40, and the
+list is short. A title's own metadata names three actors, the director and
+up to three writers. Phoebe Waller-Bridge is the fourth writer of *No Time
+to Die*, so a search for her finds the film and the film does not show her.
+A press on a name is also only a text search, which returns documentaries
+about the person beside their work.
+
+The plan is a caching proxy in front of TMDB, built like `ratings`: the
+key is a server secret, the answer is stored per title and shared by every
+app, and nothing is asked twice.
+
+**Server** (`xtremio-xervice/functions`):
+
+* A new `credits.js` beside `ratings.js`, with two routes.
+  `/credits/{movie|series}/{tt…}` answers a title's whole cast and crew:
+  the TMDB person id, the name, the character or job, the photo path and
+  the billing order. A series uses TMDB's roll-up across all its episodes,
+  so it lists the regulars and not one episode's guests.
+  `/person/{tmdb id}` answers the person's name, photo and titles.
+* TMDB lists a person's titles by its own ids and the app opens a title by
+  its IMDb id. The server translates each one and stores the pair per
+  title, so two actors who share a film pay for it once. The first look at
+  somebody with a hundred credits is a hundred requests. After that it is
+  stored.
+* An entry with no IMDb id is dropped: the app could not open it.
+* `index.js` and `firebase.json` register the function and its two paths.
+  The key is a new secret, `TMDB_API_KEY`.
+* Tests in `functions/test/credits.test.js`, as the ratings ones are.
+
+**App** (`lib`):
+
+* `features/credits/` gets a client for the two routes, as
+  `features/ratings/xtremio_ratings.dart` is for ratings. `Credit` already
+  has the fields: `id`, `character` and `photo`.
+* The card in `features/details/credits_row.dart` gains a face and shows
+  the character or the job. The screen asks the server as the title opens
+  and swaps the short list for the full one when it lands. The short list
+  stays as what is shown for a title with no IMDb id or no answer.
+* A new person screen: the photo and the name, then their titles as rows
+  of posters, acting apart from crew work. The server sends the IMDb id,
+  name, year and poster of each, so a tile opens the ordinary details
+  screen. A card with a person id opens this screen. A card without one
+  keeps the text search.
+* The person screen needs the remote handled, as Search and Discover have
+  it.
+* A line crediting TMDB, which its terms ask for.
+
+Nothing changes in the Rust core, stream-server or rqbit.
+
+**What it needs from zond:** a TMDB API key, and a deploy of xervice.
+
+**Not yet known:**
+
+* TMDB's current terms on how long an answer may be stored and how fast
+  it may be asked. Read them before the storage time is chosen.
+* How often TMDB knows a title that Cinemeta does not. Such a tile opens a
+  details screen that fails to load. Measure it before shipping.
+* Posters on the person screen come from TMDB and not from the catalogue
+  the rest of the app draws from. The same title may look slightly
+  different there.
+
+**Size:** about as much as ratings and "More like this" together. The
+person screen is most of the app's share. It can be built in two steps:
+the fuller row first, the person screen second.
+
 ## Closed, and staying closed
 
 * **iOS.** No forks are carried for it.
