@@ -6,18 +6,21 @@ a couple of seconds. It exists because the application needs a check it can
 run when you paste an API key, and because a fast test that predicts the
 slow one is worth having.
 
-What makes it hard is the salting. Each list carries films the key rates as
-*highly relevant and tonally opposite* (Watchmen for Glass: the same
-argument about comic books, none of the quiet) and films rated *barely
-relevant and tonally identical* (Bug for Glass: one room, no spectacle, an
-escalation you cannot look away from). A model that sorts by how related
-the films are will put the first group top and score below chance. Only
+What makes it hard is the salting. Each list holds two groups of films
+from the key. The right answers are rated `match` 8 or more: strong
+matches in feel and substance. The decoys are rated `match` 3 or less,
+and each is in the key for a reason a relatedness sort rewards: its
+`basis` is the same subject, lineage, crew, influence or director. A
+model that sorts by how related the films are will lift the decoys. Only
 attention to what a film is like to sit through scores well.
 
-Scored by pairwise tone accuracy: over every pair from different tone
-tiers, how often the model put the one that feels nearer first. The score
-a relevance-sorted answer would get is printed beside it, so the trap is
-visible rather than asserted.
+Series are left out, because the question asks about films.
+
+Scored by pairwise accuracy: over every pair of one right answer and one
+decoy, how often the model put the right answer first. Two baselines are
+computed from the same lists and printed beside it: a random order, and an
+order that puts every relatedness-basis film first. So the trap is
+measured rather than asserted.
 
   G_KEY=... python3 vibe_sort.py [model ...]
 """
@@ -27,6 +30,9 @@ KEYS = {"google": os.environ.get("G_KEY"), "anthropic": os.environ.get("A_KEY"),
         "mistral": os.environ.get("M_KEY"), "openrouter": os.environ.get("OR_KEY")}
 HERE = os.path.dirname(os.path.abspath(__file__))
 PER_TIER = int(os.environ.get("PER_TIER", "4"))
+# What a relatedness sort would lift. `mode` and `form` are about how a
+# film plays, so they are the two bases left out.
+RELATED = {"subject", "lineage", "crew", "influence", "director"}
 
 def split_title(text):
     years = re.findall(r"(1[89]\d\d|20\d\d)", str(text))
@@ -35,22 +41,22 @@ def split_title(text):
     return re.sub(r"[^a-z0-9]", "", title.lower()), year
 
 def questions():
-    """One list per target: four films per tone tier, the divergent ones first.
+    """One list per target: up to PER_TIER right answers, then as many decoys.
 
-    Sorting each tier by how far it pulls against tone means the hardest
-    available films are chosen -- the relevant-but-cold and the
-    thin-but-warm -- rather than whatever the key happens to list first.
+    The hardest right answers are chosen first: those whose basis is not a
+    relatedness kind, which a relatedness sort would bury. Then the higher
+    match. Decoys are taken highest match first, the ones nearest to
+    passing. Ties keep the key's order, so the lists are stable.
     """
     out = []
     for path in sorted(glob.glob(os.path.join(HERE, "keys", "gold_*.json"))):
         data = json.load(open(path))
-        tiers = []
-        for tone in (2, 1, 0):
-            pool = [e for e in data["entries"] if e.get("tone") == tone]
-            # For tone 2 the awkward ones are the least relevant; for tone 0,
-            # the most. Tone 1 is ordered arbitrarily but stably.
-            pool.sort(key=lambda e: e["grade"] if tone == 2 else -e["grade"])
-            tiers.append(pool[:PER_TIER])
+        films = [e for e in data["entries"] if e.get("kind") != "series"]
+        right = sorted((e for e in films if e["match"] >= 8),
+                       key=lambda e: (e["basis"] in RELATED, -e["match"]))
+        decoys = sorted((e for e in films if e["match"] <= 3 and e["basis"] in RELATED),
+                        key=lambda e: -e["match"])
+        tiers = [right[:PER_TIER], decoys[:PER_TIER]]
         if all(tiers):
             out.append({"target": data["target"], "tiers": tiers})
     return out
@@ -100,11 +106,11 @@ def ask(spec, question, seed):
     return order, time.monotonic() - start
 
 def score(question, order):
-    """Pairwise tone accuracy, weighted by how much of the list came back."""
+    """Pairwise accuracy, weighted by how much of the list came back."""
     want, place = {}, {}
-    for tone_rank, tier in enumerate(question["tiers"]):     # 0 = feels most alike
+    for rank, tier in enumerate(question["tiers"]):     # 0 = the right answers
         for e in tier:
-            want[split_title(f"{e['title']} ({e['year']})")] = tone_rank
+            want[split_title(f"{e['title']} ({e['year']})")] = rank
     for i, answer in enumerate(order):
         key = split_title(answer)
         hit = key if key in want else next(
@@ -120,17 +126,35 @@ def score(question, order):
                 right += place[a] < place[b]
     return (right / total if total else 0.0) * (len(place) / len(want))
 
-def relevance_sorted_score(question):
-    """What answering by relatedness alone would score -- the trap, measured."""
-    ranked = sorted(((e, rank) for rank, tier in enumerate(question["tiers"]) for e in tier),
-                    key=lambda pair: -pair[0]["grade"])
-    order = [f"{e['title']} ({e['year']})" for e, _rank in ranked]
-    return score(question, order)
+BASELINE_DRAWS = 2000
+
+def baseline(question, related_first):
+    """The mean score of seeded random orders over this question's list.
+
+    With `related_first`, every relatedness-basis film goes ahead of the
+    rest and only the order inside each half is random: the trap, measured.
+    Without it, the whole order is random: chance, measured on the same
+    list rather than assumed.
+    """
+    films = [e for tier in question["tiers"] for e in tier]
+    rng, scores = random.Random(0), []
+    for _ in range(BASELINE_DRAWS):
+        order = films[:]
+        rng.shuffle(order)
+        if related_first:
+            order.sort(key=lambda e: e["basis"] not in RELATED)     # stable
+        scores.append(score(question, [f"{e['title']} ({e['year']})" for e in order]))
+    return statistics.fmean(scores)
 
 QUESTIONS = questions()
-print(f"{len(QUESTIONS)} targets, {PER_TIER} films per tone tier")
-trap = statistics.fmean(relevance_sorted_score(q) for q in QUESTIONS)
-print(f"answering by relatedness alone would score {trap:.2f}; chance is 0.50\n")
+if not QUESTIONS:
+    sys.exit(f"no target in {os.path.join(HERE, 'keys')} has both right answers and decoys")
+for q in QUESTIONS:
+    print(f"  {q['target']:30} {len(q['tiers'][0])} right answers, {len(q['tiers'][1])} decoys")
+chance = statistics.fmean(baseline(q, False) for q in QUESTIONS)
+trap = statistics.fmean(baseline(q, True) for q in QUESTIONS)
+print(f"{len(QUESTIONS)} targets; answering by relatedness alone would score {trap:.2f}; "
+      f"chance is {chance:.2f}\n")
 for spec in (sys.argv[1:] or ["google:gemini-3.1-flash-lite"]):
     scores, slowest = [], 0.0
     for q in QUESTIONS:

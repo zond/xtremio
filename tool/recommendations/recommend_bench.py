@@ -2,14 +2,14 @@
 
 The sort benchmark next door hands a model a list and asks it to order
 them. This asks the real question, "ten films like this one", and
-scores the answer against a researched key of 45-60 graded films per
-target.
+scores the answer against a key of 85-103 rated titles per target.
 
 Five numbers, because one number would hide the failures that matter:
 
-  relevance   how good the films it found are (the key's grade, 1-3)
-  tone        whether they *feel* like the target (the key's tone, 0-2),
-              which is a different question and, I expect, a harder one
+  match       how good the titles it found are to watch next (the key's
+              match, 0-10, read as match/10), beside what drawing from
+              the key at random would score
+  in key      how much of its answer the key rates at all
   real        how many of its ten are films that exist at all, checked
               against TMDB -- the only failure that would embarrass the app
   consistent  how much a model's own repeated runs agree, which decides
@@ -51,7 +51,7 @@ def norm(text):
 
     Accents are folded rather than deleted, so a model naming Haneke's film
     the way Haneke spells it (`Cach\u00e9`) matches the key entry for it.
-    Ten of the 568 entries carry an accent.
+    Eleven of the 676 entries carry an accent.
     """
     text = unicodedata.normalize("NFKD", str(text))
     text = "".join(c for c in text if not unicodedata.combining(c))
@@ -94,11 +94,11 @@ def aliases(entry):
 def load_keys():
     """Each key, plus what drawing from it at random would score.
 
-    The keys are not equally kind. Forty of the sixty films around The
-    Seventh Continent share its texture, because Haneke sits at the centre
-    of a tradition defined by texture; seven of the fifty-nine around Wave
-    Twisters do. A tone score of 0.85 is therefore an easy mark on one and
-    a remarkable one on the other, and averaging them straight would
+    The keys are not equally kind. Fifty of the 103 titles around The
+    Seventh Continent rate 6 or more, because Haneke sits at the centre of
+    a tradition defined by texture. Twenty-seven of the 97 around Wave
+    Twisters do. A high match score is therefore an easy mark on one and a
+    remarkable one on the other, and averaging them straight would
     flatter a model for the company its targets keep. So every score is
     reported beside what chance would have got, and what is compared
     across targets is the distance between them.
@@ -113,11 +113,12 @@ def load_keys():
             for name in aliases(e):
                 key = norm(f"{name} ({e['year']})")
                 index.setdefault(key, e)
-        entries = list(index.values())
+        # Each entry once, however many spellings index it: an entry with
+        # an `aka` and a subtitle would otherwise count three times.
+        entries = list({id(e): e for e in index.values()}.values())
         keys[data["target"]] = {
             "index": index,
-            "chance_relevance": statistics.fmean(e["grade"] for e in entries) / 3,
-            "chance_tone": statistics.fmean(e.get("tone", 0) for e in entries) / 2,
+            "chance": statistics.fmean(e["match"] for e in entries) / 10,
         }
     return keys
 
@@ -254,7 +255,7 @@ def judge(spec, target, key):
     return runs, pool, times
 
 def report(model, keys):
-    all_pool, lift_rel, lift_ton, cov, cons, breadth, slowest = [], [], [], [], [], [], 0.0
+    all_pool, lift, cov, cons, breadth, slowest = [], [], [], [], [], 0.0
     per_target = []
     for target, key_data in keys.items():
         key = key_data["index"]
@@ -263,20 +264,17 @@ def report(model, keys):
             continue
         slowest = max([slowest] + times)
         all_pool += pool
-        target_rel, target_ton = [], []
+        target_match = []
         for seen in runs:
             found = [e for _t, _y, e in seen if e]
             cov.append(len(found) / max(1, len(seen)))
             if found:
-                target_rel.append(statistics.fmean(e["grade"] for e in found) / 3)
-                target_ton.append(statistics.fmean(e.get("tone", 0) for e in found) / 2)
+                target_match.append(statistics.fmean(e["match"] for e in found) / 10)
                 breadth.append(len({e["basis"] for e in found}) / 7)
-        if target_rel:
-            got_rel, got_ton = statistics.fmean(target_rel), statistics.fmean(target_ton)
-            lift_rel.append(got_rel - key_data["chance_relevance"])
-            lift_ton.append(got_ton - key_data["chance_tone"])
-            per_target.append((target, got_rel, key_data["chance_relevance"],
-                               got_ton, key_data["chance_tone"]))
+        if target_match:
+            got = statistics.fmean(target_match)
+            lift.append(got - key_data["chance"])
+            per_target.append((target, got, key_data["chance"]))
         # Two runs agree on how much? Titles only; the key is not involved.
         if len(runs) > 1:
             sets = [{norm(f"{t} ({y})") for t, y, _e in r} for r in runs]
@@ -295,12 +293,10 @@ def report(model, keys):
     if not per_target:
         print("  answered nothing -- see the errors above")
         return all_pool
-    print(f"  {'target':30} {'relevance':>18}   {'tone':>18}")
-    for target, got_r, chance_r, got_t, chance_t in per_target:
-        print(f"  {target:30} {got_r:.2f} vs {chance_r:.2f} chance   "
-              f"{got_t:.2f} vs {chance_t:.2f} chance")
-    print(f"  {'':30} {'':>7}{statistics.fmean(lift_rel):+.2f} lift   "
-          f"{'':>7}{statistics.fmean(lift_ton):+.2f} lift")
+    print(f"  {'target':30} {'match':>18}")
+    for target, got, chance in per_target:
+        print(f"  {target:30} {got:.2f} vs {chance:.2f} chance")
+    print(f"  {'':30} {'':>7}{statistics.fmean(lift):+.2f} lift")
     print(f"  in the key  {statistics.fmean(cov):.2f}   the rest are pooled for rating")
     print(f"  real        {1 - unreal / max(1, len(all_pool)):.2f}   of the unrated ones, "
           f"{unreal} of {len(all_pool)} are not films")

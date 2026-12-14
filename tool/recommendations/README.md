@@ -14,34 +14,48 @@ and models appear and disappear from the paid tier without warning.
 
 ## The answer keys
 
-`keys/gold_*.json` -- 568 titles across seven target titles, each rated on
-two axes that are deliberately **not** averaged together:
+`keys/gold_*.json` holds 676 titles around seven target titles. Each title
+is rated on one scale, **`match`**, a whole number from 0 to 10. It says
+how good the title is to watch next for someone who loved the target.
+What the title is like to sit through weighs most: pace, palette, humour,
+loudness, how much it explains. Shared substance comes second.
 
-* **`grade`** 3 essential / 2 strong / 1 defensible / 0 not a reasonable
-  recommendation -- how relevant the connection is.
-* **`tone`** 2 feels like it / 1 partly / 0 a different register -- what
-  the film is like *to sit through*: pace, palette, humour, loudness, how
-  much it explains.
+* **10** is the nearest thing to watching the target again.
+* **8-9** is a strong match in feel and in substance.
+* **6-7** is a good recommendation with one clear difference.
+* **4-5** is defensible. It shares something real, but it is a different
+  experience.
+* **2-3** is related on paper only.
+* **0-1** is not a reasonable recommendation.
 
-The two come apart constantly, and that is the point. *eXistenZ* shares
-Avalon's premise and none of its temperature; *Watchmen* makes the same
-argument about comic books as *Glass* and feels nothing like it; Melville's
-*Le Samouraï* has the thinnest possible connection to Avalon and is the
-closest thing on the list to sitting through it. A key that graded
-relevance alone would recommend the first two warmly and bury the third.
+Feel and substance come apart constantly, and the scale is built for that.
+*Ring* shares Avalon's composer and rates 3. Mann's own *Ali* rates 2 for
+*Heat*. The series *Serial Experiments Lain* shares nobody with Avalon. It
+rates 9 for how it plays and what it asks. A scale that rated the connection alone
+would recommend the first two warmly and bury the third.
 
-Four of the seven targets are obscure on purpose -- *Avalon*, *The American
-Astronaut*, *Wave Twisters*, *The Call of Cthulhu*. The other three are
-controls. Every model scores well on the controls; the obscure four are
-where they separate, and where one of them is no better than chance.
+Until 2026-12 the keys used two scales instead. `grade` (0-3) rated the
+connection and `tone` (0-2) rated the feel. They were dropped for two
+reasons. The connection scale rewarded trivia: a film the target samples
+was "essential" however little it felt like the target. And the app never
+used the connection at all, since it asks for titles that feel alike.
+Git history keeps the old ratings.
 
-Each entry carries `what` (what the film is, for a reader who has not seen
-it), `why` (the connection, and a clause stating the tension outright when
-grade and tone disagree), `basis` (director, crew, influence, mode,
-subject, form, lineage) and a source URL for every factual claim.
+Four of the seven targets are obscure on purpose: *Avalon*, *The American
+Astronaut*, *Wave Twisters* and *The Call of Cthulhu*. The other three are
+controls. Every model scores well on the controls. The obscure four are
+where models separate, and where one of them is no better than chance.
 
-Entries marked `"pooled": true` came from a model rather than from the
-research: see **Pooling** below.
+Each entry carries `what`, which says what the title is for a reader who
+has not seen it. `why` gives the connection. `basis` names its kind:
+director, crew, influence, mode, subject, form or lineage. `source` is a
+URL for the factual claims. A series carries `"kind": "series"`.
+
+Two markers say where an entry came from. `"pooled": true` means a model
+suggested it: see **Pooling** below. `"added": "2026-12"` means it was
+added by hand when the keys moved to `match`. Its `source` is the title's
+IMDb page, checked against Cinemeta. Entries with neither marker come from
+the original research.
 
 ## The tests
 
@@ -55,33 +69,44 @@ quietly stops describing the app.
 `ASK_FOR_ALSO_SERIES=0` asks the old film-only question instead, so the
 cost of admitting series can be measured rather than argued about. The
 app's *series* question is still unmeasured, and cannot be measured
-against these keys: every one of the seven **targets** is a film. (Some
-answers in the keys are series now -- pooling added them, and they are
-rated like anything else. It is the target that is never a series.)
+against these keys: every one of the seven **targets** is a film. Some
+answers in the keys are series. Pooling and the hand additions put them
+there, and they are rated like anything else. It is the target that is
+never a series.
 
-**`recommend_bench.py`** -- the honest one. Asks for ten films, scores the
-answer against the key, and reports five things, because one number hides
-the failures that matter: how good the films it found are, whether they
-*feel* like the target, how many are films that exist at all, how much a
-model's own repeated runs agree, and how many of the seven kinds of
-connection its answers span. Every score is printed beside what drawing at
-random from that key would have got, because the keys are not equally
-kind -- 40 of the 60 films around *The Seventh Continent* share its
-texture, against 7 of the 59 around *Wave Twisters*.
+**`recommend_bench.py`** is the honest one. It asks for ten titles and
+scores the answer against the key. It reports five things, because one
+number hides the failures that matter:
 
-**`vibe_sort.py`** -- the fast one, about a second per target. Hands over a
-list and asks which films *feel* most like the target. The lists are salted
-with films the key rates highly relevant and tonally opposite, and films
-rated barely relevant and tonally identical, so that **answering by
-relatedness scores 0.41 where chance is 0.50**. It cannot be gamed by
-knowing what is related, only by attending to what a film is like.
+* `match`: how good the titles it found are, as their mean `match` / 10.
+* in key: how much of the answer the key rates at all.
+* real: how many are titles that exist at all.
+* consistent: how much a model's own repeated runs agree.
+* breadth: how many of the seven kinds of connection its answers span.
+
+The match score is printed beside what drawing at random from that key
+would get, and lift is the difference. The keys are not equally kind.
+Drawing at random scores 0.52 around *The Seventh Continent* and 0.42
+around *Wave Twisters*.
+
+**`vibe_sort.py`** is the fast one, about a second per target. It hands
+over a list of films and asks which *feel* most like the target. The list
+holds up to four right answers, films rated `match` 8 or more. It holds
+up to four decoys, films rated 3 or less whose `basis` is a relatedness
+kind: subject, lineage, crew, influence or director. Series are left out,
+because the question asks about films. The script computes both baselines
+from the lists it builds. On the keys as of 2026-12, **answering by
+relatedness scores 0.21 where chance is 0.50**. Knowing what is related
+does not help. Only attending to what a film is like does.
 
 **`model_bench.py`** -- the older sort, kept because it ranks every model a
 Google key can reach and reports why the rest failed (gone, not in tier,
 too slow, other API).
 
-`verify_gold.py` checks every film in a key exists with that year on TMDB.
-`fold_pool.py` merges rated suggestions back into the keys.
+`verify_gold.py` checks that every title in a key exists with that year
+on TMDB, and that every entry has a whole-number `match` from 0 to 10.
+`fold_pool.py` merges rated suggestions back into the keys. Each one must
+carry `match`, or nothing is written.
 
 ## Pooling, and why it is not optional
 
@@ -90,8 +115,8 @@ misses would punish a model for knowing something the researchers did not,
 so they are collected, rated by the same rubric, and folded back in.
 
 This is not a nicety. Before folding, `ministral-8b` scored +0.01 relevance
-lift; after its own suggestions were rated and counted, **-0.22** -- below
-chance. Its misses had simply been invisible. The same effect flatters any
+lift on the old scale. After its own suggestions were rated and counted,
+it scored **-0.22**, below chance. Its misses had simply been invisible. The same effect flatters any
 model that has not been pooled yet, which is why a ranking must pool every
 model *first* and only then compare.
 
@@ -106,6 +131,12 @@ chosen here and named in `xtremio-xervice/functions/similar.js`, and these
 numbers are what that choice rests on.
 
 ## What was measured, 2026-09-22
+
+Every number from here down was measured on the old `grade` and `tone`
+scales, with the old vibe-sort lists. None of it has been re-measured on
+`match` yet. It is kept as history until it is. The relevance column read
+`grade` and the tone column read `tone`. Neither maps onto `match`, so do
+not compare these numbers with a new run.
 
 Six models, seven targets, on identical keys after pooling every one of
 them. Lift is over that key's own chance line.
@@ -191,7 +222,7 @@ Three cautions, none of them about series:
   1920s pastiche". The obscure targets are where this model fails, and
   admitting series does not change that either way.
 
-Four invariants these scripts hold now, each guarding a failure that would
+Five invariants these scripts hold now, each guarding a failure that would
 otherwise pass as a real result:
 
 * `recommend_bench.py` and `vibe_sort.py` glob `gold_*.json` from `keys/`;
@@ -208,9 +239,18 @@ otherwise pass as a real result:
 * **`fold_pool.py` dedupes on every spelling too**, so a rated suggestion
   under a variant name is never appended beside the entry it duplicates and
   counted twice.
+* **The chance line counts each entry once**, however many spellings
+  index it. Before 2026-12 an entry with an `aka` and a subtitle counted
+  three times.
 
 ## Still open
 
+* **Nothing has been measured on `match` yet.** Every table above was
+  taken on the old scales. The model choice rests on them until a new run
+  replaces them.
+* **The bench and the app do not ask in quite the same way.** The bench
+  sends temperature 0.7, and the function sends no sampling parameters.
+  Settle this before the next measurement.
 * The **series question** has never been measured. Every target is a film,
   and rating a key for a series target is the work that would fix it.
 * 8 suggestions are left in the unrated pool (`pool_unrated.json`, which

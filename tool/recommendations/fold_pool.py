@@ -9,10 +9,14 @@ Two things this changes, and both are intended:
 
   * a suggestion nobody had listed stops counting as a miss, so a model
     that knows something we did not is no longer punished for it;
-  * the keys gain entries graded 0 -- films that were suggested and do not
-    belong -- which the research would never have produced, since nobody
-    lists what does not fit. A model that suggests one now scores zero for
-    it rather than nothing at all.
+  * the keys gain entries rated 0 or 1 -- films that were suggested and do
+    not belong -- which the research would never have produced, since
+    nobody lists what does not fit. A model that suggests one now scores
+    low for it rather than nothing at all.
+
+Each rated entry carries `match`, a whole number 0-10, on the same scale
+as the keys. An entry without one, or still carrying the old `grade` or
+`tone`, stops the fold before anything is written.
 
 The second has a cost worth stating: the keys drift towards what models
 suggest, and the chance baseline moves with them. That is the standard
@@ -55,6 +59,14 @@ files = {json.load(open(os.path.join(KEYS, f)))["target"]: os.path.join(KEYS, f)
          for f in os.listdir(KEYS) if f.startswith("gold_") and f.endswith(".json")}
 if not files:
     sys.exit(f"no answer keys found in {KEYS}")
+
+for target, entries in rated.items():
+    for entry in entries:
+        match = entry.get("match")
+        if (not isinstance(match, int) or isinstance(match, bool)
+                or not 0 <= match <= 10 or "grade" in entry or "tone" in entry):
+            sys.exit(f"{target}: {entry.get('title')!r} needs a whole-number `match` "
+                     f"0-10 and no `grade` or `tone`")
 
 added = skipped = 0
 for target, entries in rated.items():

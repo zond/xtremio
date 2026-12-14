@@ -37,17 +37,22 @@ entries = data["entries"]
 print(f"{data['target']}: {len(entries)} entries\n")
 missing = fields = 0
 for e in entries:
-    for required in ("title", "year", "grade", "why", "basis", "what"):
+    for required in ("title", "year", "match", "why", "basis", "what"):
         if required not in e or not str(e.get(required)).strip():
             print(f"  FIELD  {e.get('title','?')}: no {required}")
             fields += 1
+    if not isinstance(e.get("match"), int) or not 0 <= e["match"] <= 10:
+        print(f"  FIELD  {e.get('title','?')}: match is not a whole number 0-10")
+        fields += 1
     hit, problem = check(e["title"], int(e["year"]))
     if problem:
         missing += 1
         print(f"  CHECK  {e['title']} ({e['year']}) - {problem}")
     time.sleep(0.15)
-grades = {}
+matches = {}
 for e in entries:
-    grades[e["grade"]] = grades.get(e["grade"], 0) + 1
+    matches[e.get("match")] = matches.get(e.get("match"), 0) + 1
+histogram = dict(sorted(matches.items(), reverse=True,
+                        key=lambda kv: kv[0] if isinstance(kv[0], int) else -1))
 print(f"\n{len(entries) - missing}/{len(entries)} verified on TMDB; "
-      f"{fields} missing fields; grades {dict(sorted(grades.items(), reverse=True))}")
+      f"{fields} field problems; match {histogram}")
