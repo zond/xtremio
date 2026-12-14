@@ -1,0 +1,79 @@
+[
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "The Mighty Boosh",
+  "year": 2004,
+  "why": "Theatrical, cardboard-prop surrealism punctuated by eccentric genre-hopping musical numbers.",
+  "model": "openrouter:google/gemini-4-carbon"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "Tales from the Gimli Hospital",
+  "year": 1988,
+  "why": "Lo-fi, shadowy black-and-white fever dream steeped in deadpan frontier absurdity.",
+  "model": "openrouter:google/gemini-4-carbon"
+ },
+ {
+  "target": "Avalon (2001)",
+  "title": "Nineteen Eighty-Four",
+  "year": 1984,
+  "why": "Bleach-bypassed desaturation, crumbling retro-industrial grit, and oppressive quietude.",
+  "model": "openrouter:google/gemini-4-carbon"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "A Cure for Wellness",
+  "year": 2016,
+  "why": "Sterile institutional dread, gaslighting, and operatic pulp self-seriousness.",
+  "model": "openrouter:google/gemini-4-carbon"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "The Outsider",
+  "year": 2020,
+  "why": "Dread-soaked, methodical investigation colliding forensic skepticism with uncanny myth.",
+  "model": "openrouter:google/gemini-4-carbon"
+ },
+ {
+  "target": "Heat (1995)",
+  "title": "Michael Clayton",
+  "year": 2007,
+  "why": "Nocturnal, sleekly melancholic portrait of exhausted, high-stakes professionals.",
+  "model": "openrouter:google/gemini-4-carbon"
+ },
+ {
+  "target": "Heat (1995)",
+  "title": "ZeroZeroZero",
+  "year": 2020,
+  "why": "Cold, sprawling global crime logistics with a hypnotic, brooding pulse.",
+  "model": "openrouter:google/gemini-4-carbon"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "Cure",
+  "year": 1997,
+  "why": "Static wide shots and eerie quiet infuse everyday spaces with dread.",
+  "model": "openrouter:google/gemini-4-carbon"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Superjail!",
+  "year": 2007,
+  "why": "Psychedelic, fast-morphing animation packed with dense visual chaos.",
+  "model": "openrouter:google/gemini-4-carbon"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Xavier: Renegade Angel",
+  "year": 2007,
+  "why": "Uncanny early CGI fever dream with breathless surrealist pacing.",
+  "model": "openrouter:google/gemini-4-carbon"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Speed Racer",
+  "year": 2008,
+  "why": "Candy-colored digital collage moving at relentless audiovisual speed.",
+  "model": "openrouter:google/gemini-4-carbon"
+ }
+]

@@ -1,0 +1,58 @@
+[
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "The Lure",
+  "year": 2015,
+  "why": "Genre-bending musical horror with a dark, off-kilter sensibility.",
+  "model": "google:gemini-3.1-flash-lite"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "The Lure",
+  "year": 2015,
+  "why": "A bizarre, musical, and darkly textured genre-bending experience.",
+  "model": "google:gemini-3.1-flash-lite"
+ },
+ {
+  "target": "The Call of Cthulhu (2005)",
+  "title": "Angel Heart",
+  "year": 1987,
+  "why": "Atmospheric, slow-burn investigation into dark, occult secrets.",
+  "model": "google:gemini-3.1-flash-lite"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "Fat Girl",
+  "year": 2001,
+  "why": "Raw, unflinching look at domestic disillusionment and sudden, jarring trauma.",
+  "model": "google:gemini-3.1-flash-lite"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Kaiba",
+  "year": 2008,
+  "why": "Retro-futuristic aesthetic with bold, unconventional character designs.",
+  "model": "google:gemini-3.1-flash-lite"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Mutant Aliens",
+  "year": 2001,
+  "why": "Gritty, offbeat, and intentionally jarring independent animation style.",
+  "model": "google:gemini-3.1-flash-lite"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Liquid Sky",
+  "year": 1982,
+  "why": "Low-budget, neon-drenched cult aesthetic with a heavy electronic pulse.",
+  "model": "google:gemini-3.1-flash-lite"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Streetwise",
+  "year": 1984,
+  "why": "Captures a gritty, authentic urban texture similar to DJ culture roots.",
+  "model": "google:gemini-3.1-flash-lite"
+ }
+]

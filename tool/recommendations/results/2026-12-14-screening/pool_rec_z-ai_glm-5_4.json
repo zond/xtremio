@@ -1,0 +1,93 @@
+[
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "Gentlemen Broncos",
+  "year": 2009,
+  "why": "Quirky DIY sci-fi fantasy; deadpan oddballs, homespun genre pastiche",
+  "model": "openrouter:z-ai/glm-5.4"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "The Adventures of Pete & Pete",
+  "year": 1992,
+  "why": "Deadpan surreal small-town Americana; whimsical lo-fi texture",
+  "model": "openrouter:z-ai/glm-5.4"
+ },
+ {
+  "target": "Avalon (2001)",
+  "title": "Beyond the Black Rainbow",
+  "year": 2010,
+  "why": "Hypnotic, sepia-tinged trance sci-fi of pure atmosphere",
+  "model": "openrouter:z-ai/glm-5.4"
+ },
+ {
+  "target": "The Call of Cthulhu (2005)",
+  "title": "Kwaidan",
+  "year": 1964,
+  "why": "Literary ghost tales, stately dread, theatrical texture",
+  "model": "openrouter:z-ai/glm-5.4"
+ },
+ {
+  "target": "The Call of Cthulhu (2005)",
+  "title": "The Twilight Zone",
+  "year": 1959,
+  "why": "Vintage parable-horror told with eerie restraint",
+  "model": "openrouter:z-ai/glm-5.4"
+ },
+ {
+  "target": "The Call of Cthulhu (2005)",
+  "title": "Whistle and I'll Come to You",
+  "year": 1968,
+  "why": "Understated BBC ghost story, hushed suggestion over show",
+  "model": "openrouter:z-ai/glm-5.4"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "Side Effects",
+  "year": 2013,
+  "why": "Clinical psychiatry, muted palette, coolly twisting psychology",
+  "model": "openrouter:z-ai/glm-5.4"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "The Man from Earth",
+  "year": 2007,
+  "why": "Chamber drama debating an impossible extraordinary claim",
+  "model": "openrouter:z-ai/glm-5.4"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "The Invitation",
+  "year": 2015,
+  "why": "Slow-burn paranoia, single location, mounting dread",
+  "model": "openrouter:z-ai/glm-5.4"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "Mindhunter",
+  "year": 2017,
+  "why": "Measured, clinical interviews echoing Dr. Staple's sessions",
+  "model": "openrouter:z-ai/glm-5.4"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "Homecoming",
+  "year": 8,
+  "why": "Institutional therapy, disquieting ambiguity, deliberate pacing",
+  "model": "openrouter:z-ai/glm-5.4"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Pink Floyd: The Wall",
+  "year": 1982,
+  "why": "Surreal animated sequences cut hard to album beats",
+  "model": "openrouter:z-ai/glm-5.4"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Off the Air",
+  "year": 2011,
+  "why": "Found-footage collage episodes mixing sound and image",
+  "model": "openrouter:z-ai/glm-5.4"
+ }
+]

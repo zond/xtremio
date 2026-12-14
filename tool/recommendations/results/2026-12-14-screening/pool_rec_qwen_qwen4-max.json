@@ -1,0 +1,79 @@
+[
+ {
+  "target": "Avalon (2001)",
+  "title": "Last and First Men",
+  "year": 2020,
+  "why": "Grainy monochrome monuments, narrated reverie, droning choral score",
+  "model": "openrouter:qwen/qwen4-max"
+ },
+ {
+  "target": "Avalon (2001)",
+  "title": "Damnation",
+  "year": 1988,
+  "why": "Rain, mud, monochrome Eastern Europe; hypnotic Tarr long takes",
+  "model": "openrouter:qwen/qwen4-max"
+ },
+ {
+  "target": "The Call of Cthulhu (2005)",
+  "title": "Whistle and I'll Come to You",
+  "year": 1968,
+  "why": "Near-silent monochrome; fussy scholar unearths something unspeakable.",
+  "model": "openrouter:qwen/qwen4-max"
+ },
+ {
+  "target": "The Call of Cthulhu (2005)",
+  "title": "Night of the Demon",
+  "year": 1957,
+  "why": "Antiquarian skeptic, cursed parchment, restrained monster; grainy monochrome unease.",
+  "model": "openrouter:qwen/qwen4-max"
+ },
+ {
+  "target": "The Call of Cthulhu (2005)",
+  "title": "Guillermo del Toro's Cabinet of Curiosities",
+  "year": 2022,
+  "why": "Anthology includes two Lovecraft tales; practical creatures, patient period atmosphere.",
+  "model": "openrouter:qwen/qwen4-max"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "10 Cloverfield Lane",
+  "year": 2016,
+  "why": "Sealed-room chamber piece, captive uncertainty, controlled slow escalation",
+  "model": "openrouter:qwen/qwen4-max"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "Homecoming",
+  "year": 2018,
+  "why": "Clinical facility, memory manipulation, patient conspiratorial tempo and flat frames",
+  "model": "openrouter:qwen/qwen4-max"
+ },
+ {
+  "target": "Heat (1995)",
+  "title": "No Country for Old Men",
+  "year": 2007,
+  "why": "Sparse, patient, ambient dread; violence arrives without warning",
+  "model": "openrouter:qwen/qwen4-max"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "Twentynine Palms",
+  "year": 2003,
+  "why": "Blank repetition, wide static landscapes, sudden unexplained brutality.",
+  "model": "openrouter:qwen/qwen4-max"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "What Time Is It There?",
+  "year": 2001,
+  "why": "Long static takes, apartment grief, family members never touching.",
+  "model": "openrouter:qwen/qwen4-max"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Sound of Noise",
+  "year": 2010,
+  "why": "Rhythm as weapon; playful percussive heists, deadpan absurdity.",
+  "model": "openrouter:qwen/qwen4-max"
+ }
+]

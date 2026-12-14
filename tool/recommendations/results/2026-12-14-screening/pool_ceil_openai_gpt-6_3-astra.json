@@ -1,0 +1,23 @@
+[
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Sturgill Simpson Presents Sound & Fury",
+  "year": 2019,
+  "why": "Album-length animated fever dream with relentless audiovisual synchronization.",
+  "model": "openrouter:openai/gpt-6.3-astra"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Aachi & Ssipak",
+  "year": 2006,
+  "why": "Crude futuristic absurdity delivered through hyperkinetic underground comic-book animation.",
+  "model": "openrouter:openai/gpt-6.3-astra"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Off the Air",
+  "year": 2011,
+  "why": "Surreal audiovisual sampling that feels like a DJ mixing images.",
+  "model": "openrouter:openai/gpt-6.3-astra"
+ }
+]

@@ -1,0 +1,100 @@
+[
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "The 5,000 Fingers of Dr. T.",
+  "year": 1953,
+  "why": "Oddball musical nightmare with theatrical sets and bizarre masculine rituals.",
+  "model": "openrouter:openai/gpt-6.3-astra"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "The Twentieth Century",
+  "year": 2019,
+  "why": "Artificial landscapes, deadpan grotesquerie, and gloriously peculiar masculine anxieties.",
+  "model": "openrouter:openai/gpt-6.3-astra"
+ },
+ {
+  "target": "Avalon (2001)",
+  "title": "The Element of Crime",
+  "year": 1984,
+  "why": "Sepia-drenched urban decay unfolds with the logic of a nightmare.",
+  "model": "openrouter:openai/gpt-6.3-astra"
+ },
+ {
+  "target": "Avalon (2001)",
+  "title": "The Whispering Star",
+  "year": 2015,
+  "why": "Monochrome industrial spaces and mundane routines evoke profound existential loneliness.",
+  "model": "openrouter:openai/gpt-6.3-astra"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "The Mothman Prophecies",
+  "year": 2002,
+  "why": "Muted visuals and mounting dread surrounding seemingly impossible events.",
+  "model": "openrouter:openai/gpt-6.3-astra"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "The Dead Zone",
+  "year": 1983,
+  "why": "Somber supernatural drama grounded in isolation and moral responsibility.",
+  "model": "openrouter:openai/gpt-6.3-astra"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "The Invitation",
+  "year": 2015,
+  "why": "Measured pacing, uncomfortable conversations, and steadily intensifying psychological suspicion.",
+  "model": "openrouter:openai/gpt-6.3-astra"
+ },
+ {
+  "target": "Heat (1995)",
+  "title": "ZeroZeroZero",
+  "year": 2020,
+  "why": "Expansive crime storytelling, meticulous logistics, and cold, atmospheric dread.",
+  "model": "openrouter:openai/gpt-6.3-astra"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "The Match Factory Girl",
+  "year": 1990,
+  "why": "Mechanical routines, sparse dialogue, and despair rendered without sentimentality.",
+  "model": "openrouter:openai/gpt-6.3-astra"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "Places in Cities",
+  "year": 1998,
+  "why": "Elliptical editing and withheld psychology create quietly suffocating emotional distance.",
+  "model": "openrouter:openai/gpt-6.3-astra"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "A Gentle Woman",
+  "year": 1969,
+  "why": "Domestic estrangement conveyed through objects, restrained performances, and fragmented gestures.",
+  "model": "openrouter:openai/gpt-6.3-astra"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Kung Faux",
+  "year": 2003,
+  "why": "Hip-hop sampling logic applied to deliriously remixed martial arts footage.",
+  "model": "openrouter:openai/gpt-6.3-astra"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Sturgill Simpson Presents Sound & Fury",
+  "year": 2019,
+  "why": "Album-length animated spectacle driven by rhythm and psychedelic imagery.",
+  "model": "openrouter:openai/gpt-6.3-astra"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Superjail!",
+  "year": 2007,
+  "why": "Dense, grotesque cartoon chaos with astonishingly intricate visual choreography.",
+  "model": "openrouter:openai/gpt-6.3-astra"
+ }
+]

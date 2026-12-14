@@ -1,0 +1,135 @@
+[
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "Liquid Sky",
+  "year": 1982,
+  "why": "Cold, arty alien-visit cult film with hypnotic synth texture",
+  "model": "openrouter:z-ai/glm-5.3-flash"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "Space Station 76",
+  "year": 2014,
+  "why": "Retro-fitted spacecraft interiors, mournful deadpan domestic sci-fi",
+  "model": "openrouter:z-ai/glm-5.3-flash"
+ },
+ {
+  "target": "Avalon (2001)",
+  "title": "Devs",
+  "year": 2020,
+  "why": "Glacial, mournful tech-determinism in hushed, frieze-like frames.",
+  "model": "openrouter:z-ai/glm-5.3-flash"
+ },
+ {
+  "target": "Avalon (2001)",
+  "title": "The Returned (Les Revenants)",
+  "year": 2012,
+  "why": "Misty, understated existential mystery; hushed pacing, muted palette.",
+  "model": "openrouter:z-ai/glm-5.3-flash"
+ },
+ {
+  "target": "The Call of Cthulhu (2005)",
+  "title": "Night Tide",
+  "year": 1961,
+  "why": "Black-and-white seaside mystery with Lovecraftian undercurrents.",
+  "model": "openrouter:z-ai/glm-5.3-flash"
+ },
+ {
+  "target": "The Call of Cthulhu (2005)",
+  "title": "The Seventh Victim",
+  "year": 1943,
+  "why": "Val Lewton restraint: shadows, cults, unshown horror.",
+  "model": "openrouter:z-ai/glm-5.3-flash"
+ },
+ {
+  "target": "The Call of Cthulhu (2005)",
+  "title": "The Haunting",
+  "year": 1963,
+  "why": "Immaculate slow-burn dread, atmosphere over monsters.",
+  "model": "openrouter:z-ai/glm-5.3-flash"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "Spider",
+  "year": 2002,
+  "why": "Cronenberg's muted portrait of a mind inventing itself.",
+  "model": "openrouter:z-ai/glm-5.3-flash"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "Hannibal",
+  "year": 2013,
+  "why": "Clinical interviews, elegant horror, killer-versus-profiler chess match.",
+  "model": "openrouter:z-ai/glm-5.3-flash"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "Mr. Robot",
+  "year": 2015,
+  "why": "Unreliable narrator, identity splits, cold institutional calm.",
+  "model": "openrouter:z-ai/glm-5.3-flash"
+ },
+ {
+  "target": "Heat (1995)",
+  "title": "Gomorrah",
+  "year": 2014,
+  "why": "Unsentimental criminal logistics, tactile violence, no heroes",
+  "model": "openrouter:z-ai/glm-5.3-flash"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "Funeral Parade of Roses",
+  "year": 1969,
+  "why": "Fragmented, cold avant-garde portrait of alienation and doomed identity",
+  "model": "openrouter:z-ai/glm-5.3-flash"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "Vortex",
+  "year": 2021,
+  "why": "Fixed-frame domestic decay, frailty, and death in clinical long takes",
+  "model": "openrouter:z-ai/glm-5.3-flash"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "A Pigeon Sat on a Branch Reflecting on Existence",
+  "year": 2014,
+  "why": "Deadpan, methodical tableaux of banal misery and quiet despair",
+  "model": "openrouter:z-ai/glm-5.3-flash"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "C.writerow",
+  "year": 0,
+  "why": "",
+  "model": "openrouter:z-ai/glm-5.3-flash"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Freestyle: The Art of Rhyme",
+  "year": 2000,
+  "why": "Obsessive dive into an unheralded underground artform",
+  "model": "openrouter:z-ai/glm-5.3-flash"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Rize",
+  "year": 2005,
+  "why": "Raw, music-driven bodies-as-instruments documentary; hypnotic and propulsive",
+  "model": "openrouter:z-ai/glm-5.3-flash"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Awesome; I Fuckin' Shot That",
+  "year": 2006,
+  "why": "Chaotic crowd-filmed concert; pure experimental hip-hop texture",
+  "model": "openrouter:z-ai/glm-5.3-flash"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Hip-Hop Evolution",
+  "year": 2016,
+  "why": "Deep-dive series into the culture Wave Twisters grew from",
+  "model": "openrouter:z-ai/glm-5.3-flash"
+ }
+]

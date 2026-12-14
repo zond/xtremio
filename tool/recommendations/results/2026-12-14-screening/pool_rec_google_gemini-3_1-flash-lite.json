@@ -1,0 +1,30 @@
+[
+ {
+  "target": "The Call of Cthulhu (2005)",
+  "title": "The Head of Medusa",
+  "year": 2023,
+  "why": "Experimental horror that leans into surrealist, tactile imagery.",
+  "model": "openrouter:google/gemini-3.1-flash-lite"
+ },
+ {
+  "target": "The Call of Cthulhu (2005)",
+  "title": "Uzumaki",
+  "year": 2000,
+  "why": "A slow, hypnotic descent into unavoidable cosmic obsession and decay.",
+  "model": "openrouter:google/gemini-3.1-flash-lite"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "Mute",
+  "year": 2018,
+  "why": "Moody, character-driven storytelling with a similar slow-burn pacing.",
+  "model": "openrouter:google/gemini-3.1-flash-lite"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Superjail!",
+  "year": 2007,
+  "why": "Chaos-filled, fast-paced animation with an intense, aggressive visual style.",
+  "model": "openrouter:google/gemini-3.1-flash-lite"
+ }
+]

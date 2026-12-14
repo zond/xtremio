@@ -1,0 +1,65 @@
+[
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "Straight to Hell",
+  "year": 1987,
+  "why": "Loose, punk-infused spaghetti western satire anchored by deadpan musicians playing cowboys.",
+  "model": "openrouter:google/gemini-3.8-flash"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "Tales from the Gimli Hospital",
+  "year": 1988,
+  "why": "Grainy, antique-style dreamscape featuring deadpan oddities and theatrical folk sensibilities.",
+  "model": "openrouter:google/gemini-3.8-flash"
+ },
+ {
+  "target": "Avalon (2001)",
+  "title": "The Element of Crime",
+  "year": 1984,
+  "why": "Hypnotic amber tones, alienated European decay, and dreamlike, slow-burn pacing.",
+  "model": "openrouter:google/gemini-3.8-flash"
+ },
+ {
+  "target": "Avalon (2001)",
+  "title": "Visitor to a Museum",
+  "year": 1989,
+  "why": "Suffocating sepia atmosphere and a liturgical, meditative trek through ruins.",
+  "model": "openrouter:google/gemini-3.8-flash"
+ },
+ {
+  "target": "Avalon (2001)",
+  "title": "Last and First Men",
+  "year": 2020,
+  "why": "Hypnotic monumentality, stark monochrome visuals, and an elegiac symphonic score.",
+  "model": "openrouter:google/gemini-3.8-flash"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "A Cure for Wellness",
+  "year": 2016,
+  "why": "Shares the sterile institutional aesthetic and slow-burn conspiratorial dread.",
+  "model": "openrouter:google/gemini-3.8-flash"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "The Dead Zone",
+  "year": 1983,
+  "why": "Melancholy, measured story treating supernatural burdens with subdued, grounded tragedy.",
+  "model": "openrouter:google/gemini-3.8-flash"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "Play",
+  "year": 2011,
+  "why": "Clinical, static sociological observation of apathy and pervasive modern detachment.",
+  "model": "openrouter:google/gemini-3.8-flash"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Trava: Fist Planet",
+  "year": 2003,
+  "why": "Quirky, funky sci-fi aesthetic blending graffiti styles and manic energy.",
+  "model": "openrouter:google/gemini-3.8-flash"
+ }
+]

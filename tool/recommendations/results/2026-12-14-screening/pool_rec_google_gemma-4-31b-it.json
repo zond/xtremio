@@ -1,0 +1,219 @@
+[
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "Brazil",
+  "year": 1985,
+  "why": "Absurdist bureaucracy and tactile, retro-futurist production design.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "The Lobster",
+  "year": 2015,
+  "why": "Deadpan tone and surreal, restrictive societal rules.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "Under the Skin",
+  "year": 2013,
+  "why": "Dreamlike pacing and cold, alien atmospheric texture.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "Swiss Army Man",
+  "year": 2016,
+  "why": "Lo-fi absurdity and unconventional, heartfelt eccentricity.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "Holy Motors",
+  "year": 2012,
+  "why": "Fragmented narrative and surrealist explorations of identity.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": " Primer",
+  "year": 2004,
+  "why": "Low-budget grit and complex, grounded intellectual puzzle.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "Avalon (2001)",
+  "title": "Eraserhead",
+  "year": 1977,
+  "why": "Industrial dread and surrealist pacing.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "The Call of Cthulhu (2005)",
+  "title": " Possession",
+  "year": 1981,
+  "why": "Psychological fragmentation and visceral, surrealist dread.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "The Call of Cthulhu (2005)",
+  "title": "atmospheric",
+  "year": 2018,
+  "why": "Slow-burn focus on isolated environments and psychological decay.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "A Cure for Wellness",
+  "year": 2016,
+  "why": "Similar aesthetic of antiseptic hallways and medical mystery.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "The Menu",
+  "year": 2022,
+  "why": "Precise pacing and a claustrophobic, highly controlled environment.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "Legion",
+  "year": 2019,
+  "why": "Abstract visual style exploring fragmented identity and perception.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "Ex Machina",
+  "year": 2014,
+  "why": "Minimalist setting with a high-tension psychological power struggle.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "Heat (1995)",
+  "title": "Michael Mann New Mexico",
+  "year": 2014,
+  "why": "Similar visceral style and professional obsession from the same director.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "Heat (1995)",
+  "title": "Mindhunter",
+  "year": 2017,
+  "why": "Cold, precise texture and focus on professional methodology.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "Winter Sleep",
+  "year": 2014,
+  "why": "Stagnant atmosphere and heavy existential weight",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "Satoshis's Story",
+  "year": 2017,
+  "why": "Clinical observation of a psychological breakdown",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "The Square",
+  "year": 2017,
+  "why": "Sterile environments and detached social observation",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "Dogville",
+  "year": 2003,
+  "why": "Starkly conceptual setting and oppressive social dynamics",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "Last Year at Marienbad",
+  "year": 1961,
+  "why": "Formalist rigor and hypnotic, drifting pacing",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "Synecdoche, New York",
+  "year": 2008,
+  "why": "Existential dread and methodical architectural decay",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Twister",
+  "year": 1996,
+  "why": "High-energy storm chasing and similar disaster pacing.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "The Core",
+  "year": 2003,
+  "why": "Campy sci-fi logic and urgent global stakes.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Deep Blue Sea",
+  "year": 1999,
+  "why": "Fast-paced creature chaos and late-90s visual texture.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Super Mario Bros.",
+  "year": 1993,
+  "why": "Surreal, colorful world-building and eccentric energy.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Speed",
+  "year": 1994,
+  "why": "Constant momentum and high-stakes tension.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Armageddon",
+  "year": 1998,
+  "why": "Over-the-top spectacle and loud, fast pacing.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Small Soldiers",
+  "year": 1998,
+  "why": "Wild CGI action and playful, chaotic tone.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Godzilla",
+  "year": 1998,
+  "why": "Urban destruction with early CGI flair.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "The Mummy",
+  "year": 1999,
+  "why": "Adventure-driven plot with a similar pulp energy.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Anaconda",
+  "year": 1997,
+  "why": "B-movie thrill ride with high-tension creature encounters.",
+  "model": "openrouter:google/gemma-4-31b-it"
+ }
+]

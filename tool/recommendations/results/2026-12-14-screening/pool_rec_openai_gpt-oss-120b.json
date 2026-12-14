@@ -1,0 +1,205 @@
+[
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "Repo! The Genetic Opera",
+  "year": 2008,
+  "why": "Gothic musical sci\u2011fi with deadpan absurdity.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "A Scanner Darkly",
+  "year": 2006,
+  "why": "Rotoscoped noir sci\u2011fi dripping with psychedelic dread.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "The Greasy Strangler",
+  "year": 2016,
+  "why": "Surreal slapstick horror with off\u2011kilter indie charm.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "Primer",
+  "year": 2004,
+  "why": "Low\u2011budget mind\u2011bending time travel with dry humor.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "Southland Tales",
+  "year": 2006,
+  "why": "Epic genre mash\u2011up drenched in cult\u2011oddness.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "Legion",
+  "year": 2017,
+  "why": "Visually wild, psychedelic superhero drama, absurdly heartfelt.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "Maniac",
+  "year": 2018,
+  "why": "Twisted, stylized dramedy exploring reality\u2019s glitches.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "The Lobster",
+  "year": 2015,
+  "why": "Deadpan dystopian romance with absurdist tone.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "Twin Peaks: The Return",
+  "year": 2017,
+  "why": "Mystical, eerie, experimental storytelling with quirky pacing.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "Avalon (2001)",
+  "title": "The OA",
+  "year": 2016,
+  "why": "Mystical narrative, atmospheric pacing, dreamlike visuals.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "Avalon (2001)",
+  "title": "Dune",
+  "year": 2021,
+  "why": "Epic world\u2011building, deliberate pacing, visual grandeur.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "Avalon (2001)",
+  "title": "Westworld",
+  "year": 2016,
+  "why": "Artificial consciousness, layered mystery, measured storytelling.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "The Call of Cthulhu (2005)",
+  "title": "True Detective",
+  "year": 2014,
+  "why": "Slow-burning noir with existential dread.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "The Call of Cthulhu (2005)",
+  "title": "The Innkeepers",
+  "year": 2011,
+  "why": "Subtle hauntings echo lingering, hopeless melancholy.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "The Call of Cthulhu (2005)",
+  "title": "The Others",
+  "year": 2001,
+  "why": "Silent house conceals lingering, spectral terror.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "The Call of Cthulhu (2005)",
+  "title": "The Haunting of Hill House",
+  "year": 2018,
+  "why": "Family trauma spirals into haunting, otherworldly dread.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "The Call of Cthulhu (2005)",
+  "title": "The Beyond",
+  "year": 1981,
+  "why": "Dreamlike nightmare invokes ancient, indifferent gods.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "Se7en",
+  "year": 1995,
+  "why": "Gritty homicide hunt, oppressive atmosphere, relentless suspense.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "Black Swan",
+  "year": 2010,
+  "why": "Balletic obsession, hallucinatory dread, stark cinematography.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "The Machinist",
+  "year": 2004,
+  "why": "Sleep\u2011deprived nightmare, stark shadows, relentless paranoia.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "True Detective",
+  "year": 2014,
+  "why": "Southern noir, existential dread, methodical investigation.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "Hannibal",
+  "year": 2013,
+  "why": "Elegant horror, culinary metaphors, mind\u2011bending cat\u2011and\u2011mouse.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "Heat (1995)",
+  "title": "Narcos",
+  "year": 2015,
+  "why": "Drug cartel chase, gritty realism, law enforcement focus.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "The Return",
+  "year": 2003,
+  "why": "Russian father\u2011son odyssey, silence, eerie atmosphere.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "La Jet\u00e9e",
+  "year": 1962,
+  "why": "Sparse narration, existential time travel, haunting stills.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "A Man Escaped",
+  "year": 1956,
+  "why": "Methodical escape, tension through minimal dialogue.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "Solaris",
+  "year": 1972,
+  "why": "Philosophical isolation, slow\u2011burn introspection.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "The Leftovers",
+  "year": 2014,
+  "why": "Apocalyptic silence, existential grief, measured pacing.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "Twin Peaks: The Return",
+  "year": 2017,
+  "why": "Surreal mystery, subdued mood, deliberate narrative.",
+  "model": "openrouter:openai/gpt-oss-120b"
+ }
+]

@@ -1,0 +1,212 @@
+[
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "Paterson",
+  "year": 2016,
+  "why": "Quiet daily-routine poetry, calm and meditative pace.",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "Wendy and Lucy",
+  "year": 2008,
+  "why": "Sparse minimalism, wandering loneliness, slow realism.",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "Meek's Cutoff",
+  "year": 2010,
+  "why": "Slow-burn historical western, desolate and quiet.",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "Buffalo '66",
+  "year": 1998,
+  "why": "Indie deadpan melancholy with quirky romance and B&W texture.",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "Safety Not Guaranteed",
+  "year": 2012,
+  "why": "Low-key indie sci-fi with deadpan humor and awkwardness.",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "The American Astronaut (2001)",
+  "title": "Joe Pera Talks With You",
+  "year": 2019,
+  "why": "Ultra-slow gentle deadpan, midwestern melancholy, quiet absurdity.",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "Avalon (2001)",
+  "title": "Under the Skin",
+  "year": 2013,
+  "why": "Glazer's hypnotic alien perspective has same cold detached register.",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "Avalon (2001)",
+  "title": "A Ghost Story",
+  "year": 2017,
+  "why": "Lowery's minimalist meditation on time uses same dreamlike deliberate pacing.",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "Avalon (2001)",
+  "title": "Devs",
+  "year": 2020,
+  "why": "Garland's deterministic miniseries offers same sterile philosophical sci-fi slow burn.",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "Avalon (2001)",
+  "title": "Werckmeister Harmonies",
+  "year": 2000,
+  "why": "Tarr's apocalyptic fable matches Avalon's hypnotic dread-soaked long takes.",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "Avalon (2001)",
+  "title": "Tales from the Loop",
+  "year": 2020,
+  "why": "Swedish sci-fi loops share Avalon's cold isolated tech melancholy.",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "The Call of Cthulhu (2005)",
+  "title": "The Innocents",
+  "year": 1961,
+  "why": "Black-and-white gothic psychological ambiguity",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "The Call of Cthulhu (2005)",
+  "title": "Onibaba",
+  "year": 1964,
+  "why": "Monochrome feudal folk horror",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "The Leftovers",
+  "year": 2014,
+  "why": "Slow-burn grief and mystery with existential dread",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "Prisoners",
+  "year": 2013,
+  "why": "Dread-soaked slow burn on morality and desperation",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "Devs",
+  "year": 2020,
+  "why": "Minimalist philosophical thriller on fate and determinism",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "Watchmen",
+  "year": 2019,
+  "why": "Trauma-driven superhero deconstruction with slow-burn mythology",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "Glass (2019)",
+  "title": "Hereditary",
+  "year": 2018,
+  "why": "Family grief and dread unfolding with agonizing slowness",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "Heat (1995)",
+  "title": "Miami Vice",
+  "year": 1984,
+  "why": "Mann's iconic 80s series; neon, style, undercover cops vs criminals.",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "Heat (1995)",
+  "title": "Southland",
+  "year": 2009,
+  "why": "Gritty LA police procedural; street-level realism, ensemble, moral ambiguity.",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "The Seventh Continent (1989)",
+  "title": "Leviathan",
+  "year": 2014,
+  "why": "Systemic bleakness, static long takes",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Stalker",
+  "year": 1979,
+  "why": "Slow, philosophical journey into surreal, textural zone.",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Solaris",
+  "year": 1972,
+  "why": "Water-bound station, memory, slow dreamlike meditation.",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "The Color of Pomegranates",
+  "year": 1969,
+  "why": "Poetic tableaux, surreal, no plot, pure visual texture.",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Last Year at Marienbad",
+  "year": 1961,
+  "why": "Labyrinthine memory, slow, repetitive, surreal black-and-white.",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Upstream Color",
+  "year": 2013,
+  "why": "Hypnotic identity/water surrealism, low-fi textural.",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "A Ghost Story",
+  "year": 2017,
+  "why": "Meditative, slow, existential time-bending ghost.",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Anomalisa",
+  "year": 2015,
+  "why": "Stop-motion surreal loneliness, philosophical puppets.",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Devs",
+  "year": 2020,
+  "why": "Deterministic tech, slow, water imagery, philosophical.",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ },
+ {
+  "target": "Wave Twisters (2001)",
+  "title": "Twin Peaks: The Return",
+  "year": 2017,
+  "why": "Surreal, abstract, slow-burn dream logic.",
+  "model": "openrouter:mistralai/mistral-large-4-0"
+ }
+]
