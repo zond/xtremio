@@ -15,6 +15,7 @@ import '../shell/device_profile.dart';
 import 'back_rung.dart';
 import 'focusable_tile.dart';
 import 'tv_ladder.dart';
+import 'tv_row_ends.dart';
 
 /// One selectable entry of a filter: what to show, whether the engine flags
 /// it as the current one, and the request to dispatch to select it.
@@ -312,8 +313,9 @@ class _FilterMenuButtonState<R> extends State<_FilterMenuButton<R>> {
         // button while the menu is shut, which move focus by geometry
         // before any row this button sits in can answer the press. So an
         // up or down made on the shut button is offered to the enclosing
-        // ladder row first ([TvLadderRow.moveFrom]); left and right, and
-        // every press while the menu is open, are left to the anchor.
+        // ladder row first ([TvLadderRow.moveFrom]), and a left or right to
+        // the row's ends ([TvRowEnds.endFrom]). Every press while the menu
+        // is open is left to the anchor.
         builder: (context, controller, _) => Focus(
           canRequestFocus: false,
           skipTraversal: true,
@@ -322,8 +324,15 @@ class _FilterMenuButtonState<R> extends State<_FilterMenuButton<R>> {
             if (event is! KeyDownEvent || controller.isOpen) {
               return KeyEventResult.ignored;
             }
-            final up = event.logicalKey == LogicalKeyboardKey.arrowUp;
-            if (!up && event.logicalKey != LogicalKeyboardKey.arrowDown) {
+            final key = event.logicalKey;
+            final left = key == LogicalKeyboardKey.arrowLeft;
+            if (left || key == LogicalKeyboardKey.arrowRight) {
+              return TvRowEnds.endFrom(context, left: left)
+                  ? KeyEventResult.handled
+                  : KeyEventResult.ignored;
+            }
+            final up = key == LogicalKeyboardKey.arrowUp;
+            if (!up && key != LogicalKeyboardKey.arrowDown) {
               return KeyEventResult.ignored;
             }
             return TvLadderRow.moveFrom(context, up: up)

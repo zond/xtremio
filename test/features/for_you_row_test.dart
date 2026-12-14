@@ -506,6 +506,102 @@ void main() {
     );
   });
 
+  testWidgets('on a television the focused poster stays on the panel when '
+      'For you arrives above its row', (tester) async {
+    fake
+      ..knows('Pick', 'tt200')
+      ..suggests('tt-saved', ['Pick'])
+      ..gate = Completer<void>();
+    await mount(
+      tester,
+      device: tv,
+      library: [libraryItemJson('tt-saved', name: 'Saved')],
+      settle: false,
+    );
+    await tester.pump();
+    await tester.pump();
+    // The third catalog row: one more row above it puts it off the panel.
+    for (var i = 0; i < 2; i++) {
+      await press(tester, LogicalKeyboardKey.arrowDown);
+    }
+    final poster = focusedTileName(tester);
+
+    fake.gate!.complete();
+    fake.gate = null;
+    await tester.pumpAndSettle();
+    expect(focusedTileName(tester), poster);
+    final after = FocusManager.instance.primaryFocus!.rect;
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusedTileName(tester), poster);
+    expect(
+      after.top,
+      closeTo(FocusManager.instance.primaryFocus!.rect.top, 1),
+      reason: 'scrolled to where landing on the poster puts it',
+    );
+    // The row is there, a row further up than anything was.
+    for (var i = 0; i < 3; i++) {
+      await press(tester, LogicalKeyboardKey.arrowUp);
+    }
+    expect(focusedTileName(tester), 'Pick');
+  });
+
+  testWidgets('on a television the focused poster stays on the panel when '
+      'Continue watching and For you arrive above its row together', (
+    tester,
+  ) async {
+    fake
+      ..knows('Pick', 'tt200')
+      ..suggests('tt-saved', ['Pick'])
+      ..gate = Completer<void>();
+    await mount(
+      tester,
+      device: tv,
+      library: [libraryItemJson('tt-saved', name: 'Saved')],
+      settle: false,
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.text(CatalogRows.forYouTitle), findsNothing);
+    // The second catalog row, the lower of the two on the panel.
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    for (var i = 0; i < 3; i++) {
+      await press(tester, LogicalKeyboardKey.arrowRight);
+    }
+    final poster = focusedTileName(tester);
+
+    core.setState(
+      CoreField.continueWatchingPreview,
+      loadContinueWatchingFixture(),
+    );
+    fake.gate!.complete();
+    fake.gate = null;
+    await tester.pumpAndSettle();
+
+    expect(focusedTileName(tester), poster);
+    final after = FocusManager.instance.primaryFocus!.rect;
+    expect(after.bottom, lessThanOrEqualTo(tvSize.height));
+    // Scrolled to where landing on the poster puts it.
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusedTileName(tester), poster);
+    final landed = FocusManager.instance.primaryFocus!.rect;
+    expect(after.top, closeTo(landed.top, 1));
+    // Both rows are there, two rows further up than anything was.
+    for (var i = 0; i < 2; i++) {
+      await press(tester, LogicalKeyboardKey.arrowUp);
+    }
+    expect(focusedTileName(tester), 'Pick');
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(
+      focusedTileName(tester),
+      ContinueWatchingState.fromJson(loadContinueWatchingFixture())
+          .items
+          .first
+          .name,
+    );
+  });
+
   testWidgets('a film\'s sheet offers Mark as watched and a series\' does '
       'not', (tester) async {
     fake

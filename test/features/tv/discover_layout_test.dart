@@ -325,6 +325,10 @@ void main() {
       expect(focusIn<SegmentedButton<int>>(), isTrue, reason: 'back');
       await press(tester, LogicalKeyboardKey.arrowRight);
       expect(focusedTooltip(), startsWith('Catalog:'));
+      // The menu is the band's last control, and right of it is nothing
+      // of the band's: the press stays, with rows of posters below it.
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusedTooltip(), startsWith('Catalog:'), reason: 'right stays');
       await press(tester, LogicalKeyboardKey.arrowUp);
       expect(focusedTooltip(), startsWith('Catalog:'), reason: 'up stays');
       // Down is the first row, Continue watching, though its one tile is
@@ -367,6 +371,27 @@ void main() {
         at.right,
         lessThanOrEqualTo(logical.width * 0.95 - TvDensity.minTarget),
       );
+    });
+
+    testWidgets('down from the band over an open catalog is its grid, not '
+        'the rows kept under it', (tester) async {
+      useTv(tester);
+      final core = await pumpApp(tester);
+      core.setState(CoreField.discover, loadDiscoverFixture());
+      await chooseMovies(tester);
+      for (var i = 0; i < 6 && focusedTooltip() == null; i++) {
+        await press(tester, LogicalKeyboardKey.arrowRight);
+      }
+      await press(tester, LogicalKeyboardKey.select);
+      await tester.tap(find.widgetWithText(MenuItemButton, 'Popular').first);
+      await tester.pumpAndSettle();
+      expect(inDiscover(find.byType(GridView)), findsOneWidget);
+      expect(focusIn<GridView>(), isFalse);
+      expect(focusIn<DiscoverScreen>(), isTrue, reason: 'on the band');
+
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusIn<GridView>(), isTrue);
+      expect(focusIn<CatalogRows>(), isFalse);
     });
 
     testWidgets('its menu checks the catalog in force', (tester) async {

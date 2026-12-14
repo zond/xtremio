@@ -1,14 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 
 import '../../core/core.dart';
-import '../../shell/device_profile.dart';
 import '../../shell/tv_density.dart';
 import '../../widgets/download_badge.dart';
 import '../../widgets/focusable_tile.dart';
 import '../../widgets/tv_ladder.dart';
+import '../../widgets/tv_row_ends.dart';
 
 /// The sources of the selected video on a television: a row of group
 /// pills, and beneath it the sources of whichever group is chosen.
@@ -294,9 +293,10 @@ class TvSourceRow extends StatelessWidget {
 /// "nearest" is not confined to the row. A press past the last card found the
 /// layout toggle in the header above and left the sources altogether, several
 /// rows from where the remote was, with no press that obviously undoes it. So
-/// the two keys that run along the row are swallowed at its ends. The shell's
-/// rail does the same with up and down at its own ends, for the same reason.
-/// Every other key passes, so up and down still leave the row.
+/// the two keys that run along the row are swallowed at its ends
+/// ([TvRowEnds]). The shell's rail does the same with up and down at its own
+/// ends, for the same reason. Every other key passes, so up and down still
+/// leave the row.
 ///
 /// Public because it is the shape of a row on this screen rather than of
 /// a source: the suggestions row ([SimilarTitlesRow]) is the same strip
@@ -321,25 +321,6 @@ class TvCardStrip extends StatelessWidget {
   /// reconcile.
   final bool equalHeights;
 
-  /// Left at the first card and right at the last stay where they are.
-  /// The cards a source cannot be played from are not focus stops and so
-  /// are not in this list, which is what makes the ends the ends.
-  static KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent) return KeyEventResult.ignored;
-    final key = event.logicalKey;
-    final back = key == LogicalKeyboardKey.arrowLeft;
-    if (!back && key != LogicalKeyboardKey.arrowRight) {
-      return KeyEventResult.ignored;
-    }
-    final focused = FocusManager.instance.primaryFocus;
-    if (focused == null) return KeyEventResult.ignored;
-    final cards = node.traversalDescendants.toList();
-    final index = cards.indexOf(focused);
-    if (index < 0) return KeyEventResult.ignored;
-    final atEnd = back ? index == 0 : index == cards.length - 1;
-    return atEnd ? KeyEventResult.handled : KeyEventResult.ignored;
-  }
-
   @override
   Widget build(BuildContext context) {
     final row = Row(
@@ -360,14 +341,10 @@ class TvCardStrip extends StatelessWidget {
       // asks the cards how tall the tallest of them is.
       child: equalHeights ? IntrinsicHeight(child: row) : row,
     );
-    if (!DeviceScope.isTv(context)) return strip;
-    return Focus(
-      canRequestFocus: false,
-      skipTraversal: true,
-      includeSemantics: false,
-      onKeyEvent: _onKey,
-      child: strip,
-    );
+    // Left at the first card and right at the last stay where they are.
+    // The cards a source cannot be played from are not focus stops, which
+    // is what makes the ends the ends.
+    return TvRowEnds(child: strip);
   }
 }
 

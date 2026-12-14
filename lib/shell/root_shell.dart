@@ -10,6 +10,7 @@ import '../features/settings/settings_screen.dart';
 import '../features/sharing/sharing_light.dart';
 import '../widgets/back_rung.dart';
 import '../widgets/focusable_tile.dart';
+import '../widgets/tv_row_ends.dart';
 import 'device_profile.dart';
 import 'tv_density.dart';
 
@@ -246,6 +247,11 @@ class _RootShellState extends State<RootShell> {
   /// tab's body with one left press, and the light is out of the traversal
   /// altogether. So this is the whole of the path to it, and it costs the
   /// walk nothing when the light is not there.
+  ///
+  /// **Right goes back into the tab, to where the remote left it**
+  /// ([_enterTab]). Directional focus took the poster level with the menu
+  /// item instead: a row the viewer had not been on, and a different one
+  /// from each item. Left stays on the rail.
   KeyEventResult _onRailKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final focused = FocusManager.instance.primaryFocus;
@@ -261,8 +267,36 @@ class _RootShellState extends State<RootShell> {
       _lightNode.requestFocus();
       return KeyEventResult.handled;
     }
+    if (key == LogicalKeyboardKey.arrowRight && _enterTab()) {
+      return KeyEventResult.handled;
+    }
+    // Nothing is left of the rail. Directional focus, finding nothing that
+    // way, went looking the other way and put the remote on a poster.
+    if (key == LogicalKeyboardKey.arrowLeft) return KeyEventResult.handled;
     return atEdge ? KeyEventResult.handled : KeyEventResult.ignored;
   }
+
+  /// Puts the remote in the tab that is showing: on the stop it was last on
+  /// there, else on the tab's first. False when the tab has no stop at all,
+  /// and the press is left to directional focus.
+  ///
+  /// The tab's scope keeps the stops the remote has been on, latest first,
+  /// and forgets one as it leaves the tree. So "last on" is a stop that
+  /// still exists, and a tab the remote has never been in has none.
+  bool _enterTab() {
+    final scope = _tabScopes[_index];
+    if (scope.context == null) return false;
+    final left = scope.focusedChild;
+    final stop = left != null && left.canRequestFocus
+        ? left
+        : scope.traversalDescendants.firstOrNull;
+    if (stop == null) return false;
+    stop.requestFocus();
+    return true;
+  }
+
+  /// [TvRail.toShowing]: the remote goes to the showing tab's destination.
+  void _toShowingDestination() => _railDestination(_index)?.requestFocus();
 
   /// The remote leaving the light: back to the destination it came from,
   /// which is the rail's first, since that is the only press that reaches
@@ -466,7 +500,10 @@ class _RootShellState extends State<RootShell> {
                           node: _tabScopes[_index],
                           child: FocusMemory(
                             store: _tabMemories[_index],
-                            child: body,
+                            child: TvRail(
+                              toShowing: _toShowingDestination,
+                              child: body,
+                            ),
                           ),
                         ),
                       )

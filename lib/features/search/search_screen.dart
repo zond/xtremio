@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/core.dart';
 import '../../shell/device_profile.dart';
@@ -8,6 +9,7 @@ import '../../shell/tv_density.dart';
 import '../../widgets/content_type_label.dart';
 import '../../widgets/poster_tile.dart';
 import '../../widgets/shared_field_screen.dart';
+import '../../widgets/tv_ladder.dart';
 import '../../widgets/tv_text_field.dart';
 import '../addons/failed_addons.dart';
 import '../details/meta_details_screen.dart';
@@ -262,6 +264,24 @@ class _SearchScreenState extends State<SearchScreen> {
     _client?.dispatch(CoreActions.loadSearchRange(0, state.rows.last.index));
   }
 
+  /// The walk of a television's rows of results, which the field above
+  /// them sends the remote down into.
+  final TvLadderController _rowsLadder = TvLadderController();
+
+  /// Down from the field, on a television: the first row of results, on
+  /// the poster the remote was left on there, as Discover's band does it
+  /// ([TvLadderController.enterFromAbove]). With no rows the press is left
+  /// to directional focus.
+  KeyEventResult _onFieldKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent ||
+        event.logicalKey != LogicalKeyboardKey.arrowDown) {
+      return KeyEventResult.ignored;
+    }
+    return _rowsLadder.enterFromAbove()
+        ? KeyEventResult.handled
+        : KeyEventResult.ignored;
+  }
+
   void _openDetails(MetaItemPreview item) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -305,6 +325,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 isLoading: isLoading,
                 failures: addonFailuresOf(current.failedRows, _profile),
                 locked: _profile?.addonsLocked ?? false,
+                rowsLadder: _rowsLadder,
                 onOpen: _openDetails,
                 onCheck: (failure) =>
                     openAddonDetails(context, failure.transportUrl),
@@ -325,7 +346,13 @@ class _SearchScreenState extends State<SearchScreen> {
                     TvDensity.lightRoom,
                     4,
                   ),
-                  child: field,
+                  child: Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    includeSemantics: false,
+                    onKeyEvent: _onFieldKey,
+                    child: field,
+                  ),
                 ),
                 progress,
                 Expanded(child: body),
@@ -425,10 +452,14 @@ class _Results extends StatelessWidget {
     required this.isLoading,
     required this.failures,
     required this.locked,
+    required this.rowsLadder,
     required this.onOpen,
     required this.onCheck,
     required this.onUninstall,
   });
+
+  /// [PosterRows.ladder], a television's.
+  final TvLadderController rowsLadder;
 
   final String query;
   final CatalogsWithExtraState state;
@@ -471,6 +502,10 @@ class _Results extends StatelessWidget {
     if (DeviceScope.isTv(context)) {
       return PosterRows(
         key: const Key('search-results'),
+        // The rows forget their posters with the query: the next one's
+        // rows have the same headings.
+        subject: query,
+        ladder: rowsLadder,
         rows: [
           for (final (row, items) in sections)
             PosterRow(

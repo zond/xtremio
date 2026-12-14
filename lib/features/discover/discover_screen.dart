@@ -9,6 +9,7 @@ import '../../widgets/filter_controls.dart';
 import '../../widgets/poster_tile.dart';
 import '../../widgets/shared_field_screen.dart';
 import '../../widgets/tv_ladder.dart';
+import '../../widgets/tv_row_ends.dart';
 import '../details/meta_details_screen.dart';
 import 'catalog_rows.dart';
 import 'discover_catalogs.dart';
@@ -91,6 +92,14 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   bool get _browses => widget.request == null;
 
   bool get _showsCatalog => _request != null;
+
+  /// The walk of the board's rows, which the band above them sends the
+  /// remote down into ([_BrowseHeader.rows]).
+  final TvLadderController _rowsLadder = TvLadderController();
+
+  /// The band's own walk, one row long, which the rows send the remote
+  /// back up into ([CatalogRows.onUpFromTop]).
+  final TvLadderController _bandLadder = TvLadderController();
 
   @override
   void didChangeDependencies() {
@@ -287,6 +296,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                       type: _type,
                       request: _request,
                       selectable: showsCatalog ? state?.selectable : null,
+                      rows: showsCatalog ? null : _rowsLadder,
+                      band: _bandLadder,
                       onType: _showRows,
                       onCatalog: (request) => request == null
                           ? _showRows(_type)
@@ -316,6 +327,14 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                               // The first tile takes the remote at start-up,
                               // this being the screen the app opens on.
                               defaultFocus: true,
+                              ladder: _rowsLadder,
+                              // Up from the first row is the band, on the
+                              // control the remote was last on there.
+                              // Directional focus took the one over the
+                              // poster, so up and down again changed
+                              // column. With the remote not yet on the
+                              // band, nearest is all there is to go by.
+                              onUpFromTop: _bandLadder.returnFromBelow,
                               onSeeAll: (row) => _openCatalog(row.firstRequest),
                               empty: _type == null ? null : const _NoRows(),
                             ),
@@ -500,10 +519,19 @@ class _BrowseHeader extends StatelessWidget {
     required this.type,
     required this.request,
     required this.selectable,
+    required this.rows,
+    required this.band,
     required this.onType,
     required this.onCatalog,
     required this.onFilter,
   });
+
+  /// The walk of the rows under the band; null while a catalog's grid is
+  /// there instead.
+  final TvLadderController? rows;
+
+  /// The band's own walk ([_DiscoverScreenState._bandLadder]).
+  final TvLadderController band;
 
   final DiscoverCatalogs catalogs;
 
@@ -604,16 +632,28 @@ class _BrowseHeader extends StatelessWidget {
         // their band.
         padding: const EdgeInsets.fromLTRB(12, 0, TvDensity.lightRoom, 4),
         child: TvLadder(
+          controller: band,
           // One band, one rung: the types, then the menus beside them.
           // Down off it is the first row ([_pastTheBand]).
-          pastTheEnds: ({required bool up}) => _pastTheBand(context, up: up),
+          pastTheEnds: ({required bool up}) =>
+              _pastTheBand(context, rows, up: up),
           child: TvLadderRow(
             level: _typesLevel,
-            child: Row(
-              children: [
-                Flexible(child: typeControl),
-                for (final menu in menus) ...[const SizedBox(width: 12), menu],
-              ],
+            // The band's ends, as a row of posters has them: right at its
+            // last control stays there, and left at its first is the menu,
+            // on this tab. Directional focus took a poster's row from the
+            // one and whichever menu item was nearest from the other.
+            child: TvRowEnds(
+              leftToRail: true,
+              child: Row(
+                children: [
+                  Flexible(child: typeControl),
+                  for (final menu in menus) ...[
+                    const SizedBox(width: 12),
+                    menu,
+                  ],
+                ],
+              ),
             ),
           ),
         ),
@@ -649,13 +689,26 @@ class _BrowseHeader extends StatelessWidget {
   /// Down past the band is the first row; up is left alone (nothing is
   /// above the band, and directional traversal finds nothing there).
   ///
-  /// The menus sit at the band's right. The first row, Continue watching, is
-  /// often a tile or two at its left and may have nothing under them.
-  /// Directional traversal then takes the nearest tile below by distance, which
-  /// is the second row's. So down is the nearest stop of the topmost row under
-  /// the band, wherever the press was made from on it.
-  static bool _pastTheBand(BuildContext context, {required bool up}) {
+  /// **Over the rows, the first row takes the remote as it does from any
+  /// other row** ([TvLadderController.enterFromAbove]): on the poster it was
+  /// left on, and under the control pressed from only when the remote has
+  /// not been in the row. The band is one more stop of the walk up and
+  /// down. Going up to it and back used to lose the poster, because the
+  /// rule below knows only where things are.
+  ///
+  /// **Over a catalog's grid, and over rows with none to land on, it goes
+  /// by place.** The menus sit at the band's right, and what is under them
+  /// may be nothing. Directional traversal then takes the nearest tile
+  /// below by distance, which can be a row further down. So down is the
+  /// nearest stop of the topmost line under the band, wherever the press
+  /// was made from on it.
+  static bool _pastTheBand(
+    BuildContext context,
+    TvLadderController? rows, {
+    required bool up,
+  }) {
     if (up) return false;
+    if (rows != null && rows.enterFromAbove()) return true;
     final from = FocusManager.instance.primaryFocus;
     final scope = from?.nearestScope;
     final box = context.findRenderObject();

@@ -142,6 +142,35 @@ class TvLadderController {
     return _pastTheEnds?.call(up: up) ?? false;
   }
 
+  /// Puts the remote on this ladder from above it, and says whether a row
+  /// took it: the topmost row that will, by that row's own arrival rule
+  /// (the stop it was last on, or [TvLadderRow.onArrive]).
+  ///
+  /// For a control that sits over the ladder without being a row of it: a
+  /// band of filters over a board of rows, a search field over its results.
+  /// Left to directional focus, a press down from there took the stop
+  /// nearest the control, whatever the row remembered.
+  bool enterFromAbove() {
+    for (final level in _rows.keys.toList()..sort()) {
+      if (_rows[level]?.focusRemembered() ?? false) return true;
+    }
+    return false;
+  }
+
+  /// Puts the remote back on this ladder from below it, and says whether a
+  /// row took it: the lowest row, on the stop the remote was last on there.
+  /// False when the remote has not been on that row, so the caller can
+  /// leave the press to whatever is nearest.
+  ///
+  /// The other way of [enterFromAbove], for the same control: up from the
+  /// board's first row is the filter the viewer last had the remote on, not
+  /// the one that happens to be over the poster.
+  bool returnFromBelow() {
+    final levels = _rows.keys.toList()..sort();
+    if (levels.isEmpty || !_remembered.containsKey(levels.last)) return false;
+    return _rows[levels.last]?.focusRemembered(up: true) ?? false;
+  }
+
   /// Where [node] is on this ladder: the level of the row it is a stop
   /// of, its place in that row's walk, and the [TvLadderStopId] it was
   /// drawn under. Null for a node that is no row's stop, such as the app
@@ -191,6 +220,7 @@ class TvLadderRow extends StatefulWidget {
     super.key,
     required this.level,
     this.advanceOnSelect = false,
+    this.onArrive,
     required this.child,
   });
 
@@ -224,6 +254,19 @@ class TvLadderRow extends StatefulWidget {
   /// Not for a row whose select is the point: a button, a sort chip, a
   /// source that plays.
   final bool advanceOnSelect;
+
+  /// How this row takes the remote, for a row that cannot leave it to "the
+  /// stop it was last on": answers whether it took it. Null is the
+  /// ladder's own rule.
+  ///
+  /// The ladder remembers a place among the row's stops, and a row's stops
+  /// are the ones that are built. A row that builds its cards lazily
+  /// (Discover's strips) unbuilds them as it scrolls, so the third stop is
+  /// a different poster from one moment to the next. Such a row remembers
+  /// the card itself, scrolls it back into being if it has to, and lands
+  /// on it. The ladder still decides which row is next, and still steps
+  /// over a row that answers false.
+  final bool Function({required bool up})? onArrive;
 
   final Widget child;
 
@@ -337,6 +380,8 @@ class TvLadderRowState extends State<TvLadderRow> {
   /// as needed, from the side the remote came from, so a row already on
   /// screen does not move.
   bool focusRemembered({bool up = false}) {
+    final arrive = widget.onArrive;
+    if (arrive != null) return arrive(up: up);
     final stops = _stops;
     if (stops.isEmpty) return false;
     final stop =

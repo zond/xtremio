@@ -125,14 +125,16 @@ void main() {
     await press(tester, LogicalKeyboardKey.arrowRight);
     expect(focusedTileName(tester), movies[2]);
 
-    // Down keeps the column; up from the first row's second column lands on
-    // the only tile the continue-watching row has.
+    // A first visit down keeps the column. Up goes back to the tile the
+    // row was left on, not to the one over the tile the press was made
+    // from. From there, up lands on the only tile the continue-watching
+    // row has.
     await press(tester, LogicalKeyboardKey.arrowDown);
     expect(focusedTileName(tester), series[2]);
     await press(tester, LogicalKeyboardKey.arrowLeft);
     expect(focusedTileName(tester), series[1]);
     await press(tester, LogicalKeyboardKey.arrowUp);
-    expect(focusedTileName(tester), movies[1]);
+    expect(focusedTileName(tester), movies[2]);
     await press(tester, LogicalKeyboardKey.arrowUp);
     expect(focusedTileName(tester), 'Night of the Living Dead');
   });

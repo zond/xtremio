@@ -510,8 +510,45 @@ unless it says otherwise.
   app-wide once the long press fires (`_SpentHold`). A widget test that
   holds a key sends its repeats (`continue_watching_remove_test.dart`,
   `test/widgets/remote_press_test.dart`).
-- **A sideways press at the end of a row stays in the row**
-  (`TvCardStrip`; `RootShell._onRailKey` for the rail).
+- **A sideways press at the end of a row stays in the row.** Directional
+  focus takes the nearest node that way, which is in another row. Rows whose
+  stops are all built wrap in `TvRowEnds` (`TvCardStrip`, Discover's band);
+  the lazy poster strips of Discover and Search answer their own ends
+  (`_HorizontalStrip`); the rail holds up, down and left
+  (`RootShell._onRailKey`). One end leads somewhere on purpose: left at the
+  first stop of a tab's row is the rail, on the item of the tab that is
+  showing (`TvRail`), and right from the rail is the stop the remote left
+  (`tv_row_ends_test.dart`, `discover_nav_test.dart`,
+  `poster_rows_nav_test.dart`).
+- **Up and down between rows of posters go by row, not by geometry**
+  (`TvLadder`; a lazy row takes the remote itself through
+  `TvLadderRow.onArrive`). Each row scrolls on its own, so the poster
+  "below" depended on two unrelated scroll offsets, and a short row was
+  skipped. A row lands on the item it was left on, remembered by item and by
+  row identity (rows unbuild tiles, and rows appear above others), else on
+  the tile under the column pressed from. That holds from the control above
+  the rows too: Discover's band and Search's field send the remote down
+  through `TvLadderController.enterFromAbove`, and only a catalog's grid is
+  entered by geometry. Up from the first row is the band control the
+  remote was last on (`TvLadderController.returnFromBelow`), and the
+  nearest one before it has been on any. Search's rows forget with the
+  query (`PosterRows.subject`), and Discover's with the type: both then
+  start from their first posters. A row that is still loading has one stop,
+  its first placeholder, which takes the remote at start-up as a first
+  poster would.
+- **A row of posters moves sideways only for a step along it.** A row that
+  leaves the panel is unbuilt, and comes back scrolled as it left
+  (`_CatalogRowsState._strips`, a `PageStorageBucket` per set of rows). A
+  remote that arrives on a poster already whole on the panel leaves the row
+  where it is (`TileRowHold`), and the rows still scroll to it
+  (`discover_nav_test.dart`, `poster_rows_nav_test.dart`).
+- **Rows that change under the remote do not move it off a row or off the
+  panel** (`_CatalogRowsState._rowsChanging`). When the row it is on leaves
+  (a loading row failed or answered empty), it goes to the next row down
+  that stays, and up only when none is below. When rows arrive or leave
+  above it, its tile is scrolled back to where landing on it put it
+  (`discover_nav_test.dart`, `poster_rows_nav_test.dart`,
+  `for_you_row_test.dart`).
 - **Anything the remote can land on wears the app's own focus indicator.**
   It comes two ways: `FocusTheme`, the floor derived into `ThemeData`, and
   the ring put on by hand (`FocusHighlighted`, `FocusMarked`, with

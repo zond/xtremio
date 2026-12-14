@@ -382,4 +382,55 @@ void main() {
     expect(_focused(), 'a');
     expect(onScreen('a'), isTrue, reason: 'and back up again');
   });
+
+  testWidgets('a row that takes the remote itself is asked, and stepped over '
+      'when it declines', (tester) async {
+    useScreen(tester, tvSize);
+    final asked = <bool>[];
+    var takes = true;
+    await tester.pumpWidget(
+      DeviceScope(
+        profile: tv,
+        child: MaterialApp(
+          home: Scaffold(
+            body: TvLadder(
+              child: Column(
+                children: [
+                  TvLadderRow(level: 0, child: _card('a')),
+                  TvLadderRow(
+                    level: 1,
+                    onArrive: ({required bool up}) {
+                      asked.add(up);
+                      if (takes) _nodeFor('c').requestFocus();
+                      return takes;
+                    },
+                    child: Row(children: [_card('b'), _card('c')]),
+                  ),
+                  TvLadderRow(level: 2, child: _card('d')),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    _nodeFor('a').requestFocus();
+    await tester.pumpAndSettle();
+
+    // The ladder's own rule would land on the row's first card.
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(_focused(), 'c');
+    expect(asked, [false]);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(_focused(), 'd');
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(_focused(), 'c');
+    expect(asked, [false, true]);
+
+    takes = false;
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(_focused(), 'a');
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(_focused(), 'd', reason: 'a row that declines is passed over');
+  });
 }

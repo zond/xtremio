@@ -124,12 +124,40 @@ class _FocusableTileState extends State<FocusableTile> {
     if (!wasAutofocus) widget.onFocused?.call();
     final id = widget.memoryId;
     if (id != null) FocusMemory.maybeOf(context)?.lastFocused = id;
+    final row = context.getInheritedWidgetOfExactType<TileRowHold>();
+    if (row != null && row.holds()) {
+      _showBeyondRow();
+      return;
+    }
     Scrollable.ensureVisible(
       context,
       alignment: 0.5,
       duration: FocusableTile.scrollDuration,
       curve: Curves.easeOut,
     );
+  }
+
+  /// [Scrollable.ensureVisible] for every scrollable but the nearest, which
+  /// is the tile's own row: the rows still bring this one to the middle,
+  /// and the row itself stays as it is ([TileRowHold]).
+  void _showBeyondRow() {
+    final tile = context.findRenderObject();
+    var inner = Scrollable.maybeOf(context)?.context;
+    if (tile == null || inner == null) return;
+    var outer = Scrollable.maybeOf(inner);
+    while (outer != null) {
+      final object = inner!.findRenderObject();
+      if (object == null) return;
+      outer.position.ensureVisible(
+        object,
+        alignment: 0.5,
+        duration: FocusableTile.scrollDuration,
+        curve: Curves.easeOut,
+        targetRenderObject: tile,
+      );
+      inner = outer.context;
+      outer = Scrollable.maybeOf(inner);
+    }
   }
 
   @override
@@ -182,6 +210,26 @@ class _FocusableTileState extends State<FocusableTile> {
       ),
     );
   }
+}
+
+/// A row of [FocusableTile]s that scrolls sideways, saying when it is to be
+/// left as it is.
+///
+/// A tile that takes focus scrolls its row to put itself in the middle
+/// ([FocusableTile]). That is right for a step along the row, where it
+/// keeps the next tile built. It is wrong for a remote arriving from the
+/// row above on a tile that is already whole on the panel: the row slid
+/// sideways under a press that went straight down. The row knows which of
+/// the two a focus is, and [holds] answers for the tile taking focus now.
+class TileRowHold extends InheritedWidget {
+  const TileRowHold({super.key, required this.holds, required super.child});
+
+  /// Whether the row stays where it is for the tile that has just taken
+  /// focus. Asked once per focus, as it lands.
+  final bool Function() holds;
+
+  @override
+  bool updateShouldNotify(TileRowHold oldWidget) => false;
 }
 
 /// Which [FocusableTile] (by [FocusableTile.memoryId]) was focused last

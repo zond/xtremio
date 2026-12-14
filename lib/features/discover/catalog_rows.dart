@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/core.dart';
 import '../../shell/device_profile.dart';
@@ -10,6 +12,8 @@ import '../../widgets/focusable_tile.dart';
 import '../../widgets/library_item_actions_sheet.dart';
 import '../../widgets/library_item_tile.dart';
 import '../../widgets/poster_tile.dart';
+import '../../widgets/tv_ladder.dart';
+import '../../widgets/tv_row_ends.dart';
 import '../addons/addons_screen.dart';
 import '../addons/failed_addons.dart';
 import '../details/meta_details_screen.dart';
@@ -34,7 +38,19 @@ class CatalogRows extends StatefulWidget {
     this.type,
     this.defaultFocus = false,
     this.empty,
+    this.ladder,
+    this.onUpFromTop,
   });
+
+  /// Up was pressed on the first row: puts the remote on what is above the
+  /// rows and says whether it did. Null, or false, leaves the press to
+  /// directional focus, which takes the nearest control above.
+  final bool Function()? onUpFromTop;
+
+  /// The rows' walk, for a screen with a control above the board that has
+  /// to send the remote down into it ([TvLadderController.enterFromAbove]).
+  /// One is made when null.
+  final TvLadderController? ladder;
 
   /// The one type to show, or every type (null). The "Continue watching"
   /// row follows it too.
@@ -144,12 +160,15 @@ class _CatalogRowsState extends State<CatalogRows> {
       _libraryItems?.dispose();
       _ctx?.dispose();
       _client = client;
+      // [_rowsChanging] first on each: it reads the rows as they are still
+      // drawn, before anything else answers the change.
       _board = CoreFieldNotifier(client, CoreField.board)
+        ..addListener(_rowsChanging)
         ..addListener(_onBoardChanged);
-      _continueWatching = CoreFieldNotifier(
-        client,
-        CoreField.continueWatchingPreview,
-      )..addListener(_onContinueWatchingChanged);
+      _continueWatching =
+          CoreFieldNotifier(client, CoreField.continueWatchingPreview)
+            ..addListener(_rowsChanging)
+            ..addListener(_onContinueWatchingChanged);
       _libraryItems = CoreFieldNotifier(client, CoreField.libraryItems)
         ..addListener(_tellForYou);
       _ctx = null;
@@ -173,7 +192,7 @@ class _CatalogRowsState extends State<CatalogRows> {
     _forYou = ForYouController(
       prefs: prefs,
       ask: ForYouScope.of(context)(prefs),
-    );
+    )..addListener(_rowsChanging);
     _tellForYou();
   }
 
@@ -206,7 +225,12 @@ class _CatalogRowsState extends State<CatalogRows> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.type == widget.type) return;
     // Another type is another set of rows: planned again, requested again
-    // from the first, and looked at from the top.
+    // from the first, and looked at from the top. A row of the new plan can
+    // be the same catalog in the same place as one of the old, and is still
+    // a row the viewer has not been in: it starts from its first poster
+    // ([_strips]), and remembers none.
+    _rowMemory.clear();
+    _strips = PageStorageBucket();
     _requestedStart = null;
     _requestedEnd = null;
     if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -370,6 +394,86 @@ class _CatalogRowsState extends State<CatalogRows> {
     );
   }
 
+  /// The item the remote was last on in each row ([_RowWalk.memory]).
+  final Map<String, String> _rowMemory = {};
+
+  /// How far along each row is scrolled, by row ([_HorizontalStrip]).
+  ///
+  /// A row that leaves the panel is unbuilt, and came back at its first
+  /// poster: the half of it showing above the focused row had jumped to its
+  /// start, and jumped back as the remote returned to it. Kept here, a row
+  /// comes back as it left. Another type's rows get another bucket, and
+  /// start from their first poster ([_RowWalk.strips]).
+  PageStorageBucket _strips = PageStorageBucket();
+
+  final TvLadderController _ownLadder = TvLadderController();
+
+  /// The rows' walk: a row's level on it is its place in [_shown].
+  TvLadderController get _ladder => widget.ladder ?? _ownLadder;
+
+  /// The ids of the rows as they were last drawn, top to bottom.
+  List<String> _shown = const [];
+
+  /// The rows are about to change, and are still drawn as they were: keeps
+  /// the remote on a row, and that row on the panel.
+  ///
+  /// **The row the remote is on is leaving** (a row that was still loading
+  /// failed, or answered with nothing; the last title left Continue
+  /// watching). Its stops go with it, and a remote on a stop that is gone is
+  /// on nothing: the next press started from wherever the framework put
+  /// it, which was a row up. The remote goes to the next row down that is
+  /// staying, which is drawn where the lost row was, so nothing moves
+  /// upward without a press. The row above takes it only when nothing is
+  /// below. It moves now, while the row it is on still says where it is.
+  ///
+  /// **Rows above it came or went** (Continue watching after a first play,
+  /// For you once it is worked out). The row it is on moves by a row's
+  /// height for each, and half or all of the focused poster was pushed off
+  /// the panel with nothing to scroll it back. The row is brought to where
+  /// landing on it would have put it, once it has moved.
+  ///
+  /// Only for a remote that is on the board: nothing here takes it from a
+  /// menu, the band, or a screen over this one.
+  void _rowsChanging() {
+    if (!mounted || !DeviceScope.isTv(context)) return;
+    final focused = FocusManager.instance.primaryFocus;
+    final at = focused == null ? null : _ladder.locate(focused)?.level;
+    if (at == null || at >= _shown.length) return;
+    final next = [
+      for (final row in _rows(_boardState, _continueWatchingState)) row.id,
+    ];
+    final place = next.indexOf(_shown[at]);
+    if (place == at) return;
+    if (place < 0) {
+      final staying = [
+        for (var level = at + 1; level < _shown.length; level++)
+          if (next.contains(_shown[level])) level,
+        for (var level = at - 1; level >= 0; level--)
+          if (next.contains(_shown[level])) level,
+      ];
+      for (final level in staying) {
+        if (_ladder.focusStop(level)) break;
+      }
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showFocused());
+  }
+
+  /// Scrolls the tile the remote is on back to where landing on it put it
+  /// ([FocusableTile]), if the remote is still on the board.
+  void _showFocused() {
+    if (!mounted) return;
+    final focused = FocusManager.instance.primaryFocus;
+    final tile = focused?.context;
+    if (focused == null || tile == null) return;
+    if (_ladder.locate(focused) == null) return;
+    Scrollable.ensureVisible(
+      tile,
+      alignment: 0.5,
+      duration: FocusableTile.scrollDuration,
+      curve: Curves.easeOut,
+    );
+  }
+
   /// Above every tile of the board, so a lost remote can be put back on
   /// one of them ([_refocusAfterRemoval]). Not focusable itself.
   final FocusNode _boardFocus = FocusNode(
@@ -493,6 +597,21 @@ class _CatalogRowsState extends State<CatalogRows> {
         return widget.empty ?? const _EmptyBoard();
       }
       final isTv = DeviceScope.isTv(context);
+      // A row is keyed by which row it is, and found again by that key. A
+      // row that appears above the others (Continue watching, after a film
+      // is first played) then moves them down as they are, each with its
+      // own sideways scroll and the remote still on its tile. Unkeyed, the
+      // widgets that drew row n drew row n - 1 instead.
+      final places = {
+        for (final (index, row) in rows.indexed) ValueKey(row.id): index,
+      };
+      _shown = [for (final row in rows) row.id];
+      _RowWalk walk(int index) => _RowWalk(
+        id: rows[index].id,
+        level: index,
+        memory: _rowMemory,
+        strips: _strips,
+      );
       final rowsView = CustomScrollView(
         key: const Key('board-rows'),
         controller: _scroll,
@@ -506,8 +625,11 @@ class _CatalogRowsState extends State<CatalogRows> {
           SliverFixedExtentList.builder(
             itemExtent: layout.extent,
             itemCount: rows.length,
+            findChildIndexCallback: (key) => places[key],
             itemBuilder: (context, index) => switch (rows[index]) {
               _ContinueWatchingRow(:final items) => _ContinueWatchingRowView(
+                key: ValueKey(rows[index].id),
+                walk: walk(index),
                 items: items,
                 layout: layout,
                 isFirstRow: widget.defaultFocus && index == 0,
@@ -521,6 +643,8 @@ class _CatalogRowsState extends State<CatalogRows> {
                     unawaited(_continueWatchingLongPress(item)),
               ),
               _ForYouRow(:final titles) => _ForYouRowView(
+                key: ValueKey(rows[index].id),
+                walk: walk(index),
                 titles: titles,
                 layout: layout,
                 isFirstRow: widget.defaultFocus && index == 0,
@@ -528,6 +652,8 @@ class _CatalogRowsState extends State<CatalogRows> {
                 onLongPress: (title) => unawaited(_forYouLongPress(title)),
               ),
               _CatalogRow(:final row) => _CatalogRowView(
+                key: ValueKey(rows[index].id),
+                walk: walk(index),
                 row: row,
                 layout: layout,
                 isFirstRow: widget.defaultFocus && index == 0,
@@ -557,8 +683,24 @@ class _CatalogRowsState extends State<CatalogRows> {
           const SliverPadding(padding: EdgeInsets.only(bottom: 16)),
         ],
       );
-      final focusable = Focus(focusNode: _boardFocus, child: rowsView);
-      return isTv ? _BleedRight(child: focusable) : focusable;
+      final focusable = Focus(
+        focusNode: _boardFocus,
+        child: PageStorage(bucket: _strips, child: rowsView),
+      );
+      // Up and down between the rows go by the ladder: the next row on the
+      // board ([_RowWalk]). Up from the first row is the screen's to answer
+      // ([CatalogRows.onUpFromTop]), and otherwise left to directional
+      // focus, which finds the control nearest above it.
+      return isTv
+          ? _BleedRight(
+              child: TvLadder(
+                controller: _ladder,
+                pastTheEnds: ({required bool up}) =>
+                    up && (widget.onUpFromTop?.call() ?? false),
+                child: focusable,
+              ),
+            )
+          : focusable;
     },
   );
 }
@@ -589,13 +731,15 @@ class PosterRow {
 ///
 /// [before] and [after] are slivers drawn above and below the rows, in the
 /// same scroll.
-class PosterRows extends StatelessWidget {
+class PosterRows extends StatefulWidget {
   const PosterRows({
     super.key,
     required this.rows,
     required this.onOpen,
     this.before = const [],
     this.after = const [],
+    this.subject,
+    this.ladder,
   });
 
   final List<PosterRow> rows;
@@ -603,23 +747,132 @@ class PosterRows extends StatelessWidget {
   final List<Widget> before;
   final List<Widget> after;
 
+  /// What the rows are rows of: Search's query. Rows of another subject
+  /// remember nothing of the last one's.
+  ///
+  /// A row is told from the others by its heading, and two queries are
+  /// answered under the same headings. Without this, the poster the remote
+  /// was left on in one query's row was looked for in the next query's, and
+  /// found whenever both had it: the remote went to the middle of a row the
+  /// viewer had not been in.
+  final Object? subject;
+
+  /// As [CatalogRows.ladder].
+  final TvLadderController? ladder;
+
+  /// What each of [rows] is told from the others by, in order: its title
+  /// and subtitle, and how many rows above it have the same two.
+  ///
+  /// Not its place: rows arrive as their addons answer, and one that
+  /// arrives above another moves it down. The count is what keeps two rows
+  /// with one heading apart (two addons can both answer "Movies"). Such a
+  /// pair cannot be told apart if the upper one arrives second, and then
+  /// each is taken for the other.
+  static List<String> idsOf(List<PosterRow> rows) {
+    final seen = <String, int>{};
+    return [
+      for (final row in rows)
+        () {
+          final heading = jsonEncode([row.title, row.subtitle]);
+          final above = seen.update(heading, (n) => n + 1, ifAbsent: () => 0);
+          return jsonEncode([row.title, row.subtitle, above]);
+        }(),
+    ];
+  }
+
+  @override
+  State<PosterRows> createState() => _PosterRowsState();
+}
+
+class _PosterRowsState extends State<PosterRows> {
+  /// The item the remote was last on in each row ([_RowWalk.memory]).
+  final Map<String, String> _rowMemory = {};
+
+  final TvLadderController _ownLadder = TvLadderController();
+
+  /// The rows' walk: a row's level on it is its place in [PosterRows.rows].
+  TvLadderController get _ladder => widget.ladder ?? _ownLadder;
+
+  late List<String> _ids = PosterRows.idsOf(widget.rows);
+
+  /// As [_CatalogRowsState._strips]: another subject's rows get another.
+  PageStorageBucket _strips = PageStorageBucket();
+
+  @override
+  void didUpdateWidget(PosterRows oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.subject != widget.subject) {
+      _rowMemory.clear();
+      _strips = PageStorageBucket();
+    }
+    final shown = _ids;
+    _ids = PosterRows.idsOf(widget.rows);
+    if (!DeviceScope.isTv(context)) return;
+    // A row arrived above the one the remote is on, or left: that row has
+    // moved by a row's height, and is brought back to where landing on it
+    // put it ([_CatalogRowsState._rowsChanging]).
+    final focused = FocusManager.instance.primaryFocus;
+    final at = focused == null ? null : _ladder.locate(focused)?.level;
+    if (at == null || at >= shown.length) return;
+    final place = _ids.indexOf(shown[at]);
+    if (place < 0 || place == at) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final focused = FocusManager.instance.primaryFocus;
+      final tile = focused?.context;
+      if (focused == null || tile == null) return;
+      if (_ladder.locate(focused) == null) return;
+      Scrollable.ensureVisible(
+        tile,
+        alignment: 0.5,
+        duration: FocusableTile.scrollDuration,
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final rows = widget.rows;
+    final ids = _ids;
+    // Keyed and found again by which row it is, as the board's rows are:
+    // a row that arrives above the others moves them down as they are,
+    // each with its own sideways scroll and the remote still on its tile.
+    final places = {for (final (index, id) in ids.indexed) ValueKey(id): index};
     final layout = _RowLayout.of(context);
     final isTv = DeviceScope.isTv(context);
+    final view = _rowsView(context, isTv, layout, rows, ids, places);
+    // As the board: up and down between the rows go by the ladder.
+    return isTv
+        ? _BleedRight(
+            child: TvLadder(controller: _ladder, child: view),
+          )
+        : view;
+  }
+
+  Widget _rowsView(
+    BuildContext context,
+    bool isTv,
+    _RowLayout layout,
+    List<PosterRow> rows,
+    List<String> ids,
+    Map<ValueKey<String>, int> places,
+  ) {
     final view = CustomScrollView(
       // As the board's: the strips reach the band, and [_BleedRight] is
       // the clip.
       clipBehavior: isTv ? Clip.none : Clip.hardEdge,
       slivers: [
-        ...before,
+        ...widget.before,
         SliverFixedExtentList.builder(
           itemExtent: layout.extent,
           itemCount: rows.length,
+          findChildIndexCallback: (key) => places[key],
           itemBuilder: (context, index) {
             final row = rows[index];
             final tileWidth = layout.tileWidthFor(row.posterShape);
             return Column(
+              key: ValueKey(ids[index]),
               children: [
                 _RowHeader(
                   title: row.title,
@@ -630,6 +883,14 @@ class PosterRows extends StatelessWidget {
                 Expanded(
                   child: _HorizontalStrip(
                     padding: layout.stripPadding,
+                    walk: _RowWalk(
+                      id: ids[index],
+                      level: index,
+                      memory: _rowMemory,
+                      strips: _strips,
+                    ),
+                    idOf: (index) => row.items[index].id,
+                    widthOf: (_) => tileWidth,
                     itemCount: row.items.length,
                     itemBuilder: (context, index) {
                       final item = row.items[index];
@@ -637,7 +898,7 @@ class PosterRows extends StatelessWidget {
                         width: tileWidth,
                         child: PosterTile(
                           item: item,
-                          onTap: () => onOpen(item),
+                          onTap: () => widget.onOpen(item),
                         ),
                       );
                     },
@@ -648,11 +909,11 @@ class PosterRows extends StatelessWidget {
             );
           },
         ),
-        ...after,
+        ...widget.after,
         const SliverPadding(padding: EdgeInsets.only(bottom: 16)),
       ],
     );
-    return isTv ? _BleedRight(child: view) : view;
+    return PageStorage(bucket: _strips, child: view);
   }
 }
 
@@ -717,6 +978,10 @@ class _RightBleedClipper extends CustomClipper<Rect> {
 
 sealed class _BoardRow {
   const _BoardRow();
+
+  /// Which row this is ([_RowWalk.id]): its key in the list, and what the
+  /// remote's place in it is remembered under. Unique on a board.
+  String get id;
 }
 
 final class _ContinueWatchingRow extends _BoardRow {
@@ -724,6 +989,9 @@ final class _ContinueWatchingRow extends _BoardRow {
 
   /// The row's items: every one, or only those of the type being shown.
   final List<LibraryItemView> items;
+
+  @override
+  String get id => 'continue-watching';
 }
 
 final class _ForYouRow extends _BoardRow {
@@ -731,12 +999,25 @@ final class _ForYouRow extends _BoardRow {
 
   /// What the row shows: of every type, or only of the type being shown.
   final List<ForYouTitle> titles;
+
+  @override
+  String get id => 'for-you';
 }
 
 final class _CatalogRow extends _BoardRow {
   const _CatalogRow(this.row);
 
   final CatalogRow row;
+
+  /// The catalog it asks, and its place in the plan. The place alone would
+  /// name another catalog once another type is planned. The catalog alone
+  /// is not promised to be on a board only once.
+  @override
+  String get id {
+    final request = row.firstRequest;
+    return 'catalog/${row.index}/${request.base}/'
+        '${request.path.type}/${request.path.id}';
+  }
 }
 
 /// Shared geometry of one row: a header, then a horizontal strip whose tile
@@ -937,6 +1218,8 @@ class _RowHeader extends StatelessWidget {
 
 class _ContinueWatchingRowView extends StatelessWidget {
   const _ContinueWatchingRowView({
+    super.key,
+    required this.walk,
     required this.items,
     required this.layout,
     required this.isFirstRow,
@@ -944,6 +1227,7 @@ class _ContinueWatchingRowView extends StatelessWidget {
     required this.onLongPress,
   });
 
+  final _RowWalk walk;
   final List<LibraryItemView> items;
   final _RowLayout layout;
 
@@ -969,6 +1253,9 @@ class _ContinueWatchingRowView extends StatelessWidget {
         Expanded(
           child: _HorizontalStrip(
             padding: layout.stripPadding,
+            walk: walk,
+            idOf: (index) => items[index].id,
+            widthOf: (index) => layout.tileWidthFor(items[index].posterShape),
             itemCount: items.length,
             itemBuilder: (context, index) {
               final item = items[index];
@@ -998,6 +1285,8 @@ class _ContinueWatchingRowView extends StatelessWidget {
 /// long press's ([_NotInterestedSheet]), and a screen reader's.
 class _ForYouRowView extends StatelessWidget {
   const _ForYouRowView({
+    super.key,
+    required this.walk,
     required this.titles,
     required this.layout,
     required this.isFirstRow,
@@ -1005,6 +1294,7 @@ class _ForYouRowView extends StatelessWidget {
     required this.onLongPress,
   });
 
+  final _RowWalk walk;
   final List<ForYouTitle> titles;
   final _RowLayout layout;
   final bool isFirstRow;
@@ -1022,6 +1312,10 @@ class _ForYouRowView extends StatelessWidget {
       Expanded(
         child: _HorizontalStrip(
           padding: layout.stripPadding,
+          walk: walk,
+          idOf: (index) => titles[index].item.id,
+          widthOf: (index) =>
+              layout.tileWidthFor(titles[index].item.posterShape),
           itemCount: titles.length,
           itemBuilder: (context, index) {
             final title = titles[index];
@@ -1215,8 +1509,10 @@ class _NotInterestedSheet extends StatelessWidget {
   }
 }
 
-class _CatalogRowView extends StatelessWidget {
+class _CatalogRowView extends StatefulWidget {
   const _CatalogRowView({
+    super.key,
+    required this.walk,
     required this.row,
     required this.layout,
     required this.isFirstRow,
@@ -1224,6 +1520,7 @@ class _CatalogRowView extends StatelessWidget {
     required this.onSeeAll,
   });
 
+  final _RowWalk walk;
   final CatalogRow row;
   final _RowLayout layout;
 
@@ -1233,8 +1530,51 @@ class _CatalogRowView extends StatelessWidget {
   final ValueChanged<MetaItemPreview> onOpen;
   final VoidCallback onSeeAll;
 
+  /// What the See all tile is remembered as in its row.
+  static const String seeAllId = 'see-all';
+
+  @override
+  State<_CatalogRowView> createState() => _CatalogRowViewState();
+}
+
+class _CatalogRowViewState extends State<_CatalogRowView> {
+  /// The stop a row has while its posters are still out
+  /// ([_PlaceholderStrip]).
+  final FocusNode _waiting = FocusNode(debugLabel: 'row still loading');
+
+  /// Above the row's tiles, to find the first of them when they arrive.
+  final FocusNode _tiles = FocusNode(
+    canRequestFocus: false,
+    skipTraversal: true,
+    debugLabel: 'catalog row',
+  );
+
+  @override
+  void didUpdateWidget(_CatalogRowView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The posters arrived under a remote that was waiting on the row: the
+    // stop it stood on is gone with the placeholders, and the remote goes
+    // to the row's first poster, which is drawn where that stop was.
+    if (oldWidget.row.items.isEmpty &&
+        widget.row.items.isNotEmpty &&
+        _waiting.hasFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _tiles.traversalDescendants.firstOrNull?.requestFocus();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _waiting.dispose();
+    _tiles.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final row = widget.row;
+    final layout = widget.layout;
     return Column(
       children: [
         _RowHeader(
@@ -1243,13 +1583,20 @@ class _CatalogRowView extends StatelessWidget {
           height: layout.headerHeight,
           inline: layout.inlineHeader,
         ),
-        Expanded(child: _content(layout)),
+        Expanded(
+          child: Focus(
+            focusNode: _tiles,
+            includeSemantics: false,
+            child: _content(layout),
+          ),
+        ),
         SizedBox(height: layout.bottomPadding),
       ],
     );
   }
 
   Widget _content(_RowLayout layout) {
+    final row = widget.row;
     // A row that failed never reaches here: `visibleRows` drops it, and the
     // board accounts for it once at the end instead.
     final items = row.items;
@@ -1259,19 +1606,26 @@ class _CatalogRowView extends StatelessWidget {
         tileWidth: layout.tileWidthFor(row.posterShape),
         imageHeight: layout.imageHeight,
         padding: layout.stripPadding,
+        level: widget.walk.level,
+        stop: _waiting,
+        defaultFocus: widget.isFirstRow,
       );
     }
     final shown = math.min(items.length, CatalogRows.maxTilesPerRow);
     final tileWidth = layout.tileWidthFor(row.posterShape);
     return _HorizontalStrip(
       padding: layout.stripPadding,
+      walk: widget.walk,
+      idOf: (index) =>
+          index == shown ? _CatalogRowView.seeAllId : items[index].id,
+      widthOf: (_) => tileWidth,
       itemCount: shown + 1,
       itemBuilder: (context, index) {
         if (index == shown) {
           return SizedBox(
             width: tileWidth,
             child: _SeeAllTile(
-              onTap: onSeeAll,
+              onTap: widget.onSeeAll,
               memoryId: 'catalog/${row.index}/see-all',
             ),
           );
@@ -1281,9 +1635,9 @@ class _CatalogRowView extends StatelessWidget {
           width: tileWidth,
           child: PosterTile(
             item: item,
-            onTap: () => onOpen(item),
+            onTap: () => widget.onOpen(item),
             memoryId: 'catalog/${row.index}/${item.id}',
-            defaultFocus: isFirstRow && index == 0,
+            defaultFocus: widget.isFirstRow && index == 0,
           ),
         );
       },
@@ -1345,11 +1699,23 @@ class _SeeAllTile extends StatelessWidget {
 }
 
 /// Neutral boxes standing in for tiles that have not arrived.
+///
+/// **On a television the first box is a stop** ([stop]), and the row is a
+/// row of the board's walk like any other. A row with nothing to land on is
+/// a hole in the walk: a press down onto it either did nothing or went on to
+/// the row after it, two rows from where the remote was. The first box, and
+/// not the heading or the whole row, because that is where the row's first
+/// poster is drawn when it arrives, and the remote goes to that poster then
+/// ([_CatalogRowViewState.didUpdateWidget]). The ring does not move. Select
+/// on it does nothing, since there is nothing to open yet.
 class _PlaceholderStrip extends StatelessWidget {
   const _PlaceholderStrip({
     required this.tileWidth,
     required this.imageHeight,
     required this.padding,
+    required this.level,
+    required this.stop,
+    required this.defaultFocus,
   });
 
   final double tileWidth;
@@ -1358,38 +1724,103 @@ class _PlaceholderStrip extends StatelessWidget {
   /// [_RowLayout.stripPadding], as the real strip beside it uses.
   final EdgeInsets padding;
 
+  /// [_RowWalk.level]: the row's place in the walk.
+  final int level;
+
+  /// The focus node of the first box, a television's only.
+  final FocusNode stop;
+
+  /// Whether the stop takes the remote when nothing else has it, as the
+  /// row's first poster would ([CatalogRows.defaultFocus]). The board's
+  /// first row is usually still loading when the app starts, and the
+  /// remote was on nothing until its posters came.
+  final bool defaultFocus;
+
   static const int count = 6;
+
+  /// What a screen reader says of the stop.
+  static const String loadingLabel = 'Loading';
 
   @override
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.surfaceContainerHighest;
-    final bleed = DeviceScope.isTv(context)
-        ? _BleedRight.widthIn(context)
-        : 0.0;
+    final isTv = DeviceScope.isTv(context);
+    final bleed = isTv ? _BleedRight.widthIn(context) : 0.0;
     final list = ListView.builder(
       scrollDirection: Axis.horizontal,
       physics: const NeverScrollableScrollPhysics(),
       padding: padding + EdgeInsets.only(right: bleed),
       itemCount: count,
-      itemBuilder: (context, index) => Padding(
-        padding: const EdgeInsets.only(right: _RowLayout.tileSpacing),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: SizedBox(
-            width: tileWidth,
-            height: imageHeight,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(8),
-              ),
+      itemBuilder: (context, index) {
+        final box = DecoratedBox(
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(8),
+          ),
+        );
+        return Padding(
+          padding: const EdgeInsets.only(right: _RowLayout.tileSpacing),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: tileWidth,
+              height: imageHeight,
+              child: isTv && index == 0
+                  ? FocusableTile(
+                      focusNode: stop,
+                      defaultFocus: defaultFocus,
+                      onTap: () {},
+                      child: Semantics(label: loadingLabel, child: box),
+                    )
+                  : box,
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
-    return bleed > 0 ? _WiderBy(bleed, child: list) : list;
+    if (!isTv) return list;
+    return TvLadderRow(
+      level: level,
+      // One stop: left is the menu, and right stays.
+      child: TvRowEnds(leftToRail: true, child: _WiderBy(bleed, child: list)),
+    );
   }
+}
+
+/// What makes a strip one row of a board the remote walks, on a television.
+///
+/// Up and down between the rows go by [TvLadder]: the next row in board
+/// order, never the nearest poster on the panel. Each row scrolls sideways on
+/// its own, so "the poster below this one" depended on how far two unrelated
+/// rows happened to be scrolled, and a row of two tiles was skipped altogether
+/// from any column past its second.
+class _RowWalk {
+  const _RowWalk({
+    required this.id,
+    required this.level,
+    required this.memory,
+    required this.strips,
+  });
+
+  /// Which row this is, the same for as long as the row is the same row: a
+  /// row that moves down because another appeared above it keeps its id.
+  final String id;
+
+  /// Where the row is in the walk: its place on the board.
+  final int level;
+
+  /// The item the remote was last on in each row, by row [id]. The board's,
+  /// so it outlives a row scrolled off the panel and built again.
+  ///
+  /// An item and not a place: a strip builds its tiles lazily and unbuilds
+  /// them as it scrolls, so "the third stop" is a different poster from one
+  /// moment to the next.
+  final Map<String, String> memory;
+
+  /// Where the board keeps how far along each row is scrolled. A new one
+  /// is a new set of rows (another type, another query), and a strip that
+  /// is still built goes back to its start for it.
+  final PageStorageBucket strips;
 }
 
 /// A horizontal list of tiles with its own controller so desktop gets a
@@ -1398,11 +1829,27 @@ class _PlaceholderStrip extends StatelessWidget {
 /// A television gets none at all: a thumb is there to be dragged, and a remote
 /// has nothing to drag it with. The row scrolls when focus moves off its end,
 /// which is the only way it ever scrolls there.
+///
+/// **On a television the strip is a row of the board's walk** ([_RowWalk]),
+/// and owns three things directional focus got wrong:
+///
+///  * **Its ends.** Right at the last tile stays there. Left at the first
+///    goes to the shell's menu, on the tab that is showing ([TvRail]), and
+///    stays put on a screen with no menu. Directional focus took the nearest
+///    node in that direction instead, which was a poster of another row, a
+///    type pill, or whichever menu item was level with the row.
+///  * **Where the remote lands when it arrives** ([_arrive]): the tile it
+///    was last on in this row. The first time, the tile nearest the column
+///    it came from.
+///  * **What it remembers**: the item, written as focus lands on it.
 class _HorizontalStrip extends StatefulWidget {
   const _HorizontalStrip({
     required this.itemCount,
     required this.itemBuilder,
     required this.padding,
+    required this.walk,
+    required this.idOf,
+    required this.widthOf,
   });
 
   final int itemCount;
@@ -1412,6 +1859,16 @@ class _HorizontalStrip extends StatefulWidget {
   /// tile grows into rather than being clipped by the viewport's edge.
   final EdgeInsets padding;
 
+  final _RowWalk walk;
+
+  /// What the item at an index is remembered as: the same for the same item
+  /// wherever it sits in the row.
+  final String Function(int index) idOf;
+
+  /// How wide the tile at an index is, which is what says where a tile that
+  /// is not built would be.
+  final double Function(int index) widthOf;
+
   @override
   State<_HorizontalStrip> createState() => _HorizontalStripState();
 }
@@ -1419,10 +1876,177 @@ class _HorizontalStrip extends StatefulWidget {
 class _HorizontalStripState extends State<_HorizontalStrip> {
   final ScrollController _controller = ScrollController();
 
+  /// Above the tiles (a television only), for the sideways keys.
+  final FocusNode _node = FocusNode(
+    canRequestFocus: false,
+    skipTraversal: true,
+    debugLabel: 'strip',
+  );
+
+  /// The tiles that are built, by index.
+  final Map<int, _StripItemState> _built = {};
+
+  /// The stop the remote is arriving on from another row, when that tile
+  /// is already whole on the panel: the strip does not scroll for it
+  /// ([TileRowHold]). Null otherwise.
+  FocusNode? _arrivingOn;
+
+  /// [TileRowHold.holds], for the tile taking focus now.
+  bool _holds() {
+    final stop = _arrivingOn;
+    _arrivingOn = null;
+    return stop != null && stop == FocusManager.instance.primaryFocus;
+  }
+
+  /// Puts the remote on [stop] as an arrival from another row.
+  void _land(FocusNode stop) {
+    _arrivingOn = _isWhole(stop) ? stop : null;
+    stop.requestFocus();
+  }
+
+  /// Whether all of [stop]'s tile is on the board: inside the strip's box,
+  /// which ends where the screen's edge band begins.
+  bool _isWhole(FocusNode stop) {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return false;
+    final panel = box.localToGlobal(Offset.zero) & box.size;
+    final at = stop.rect;
+    return at.left >= panel.left - 0.5 && at.right <= panel.right + 0.5;
+  }
+
+  @override
+  void didUpdateWidget(_HorizontalStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The rows are another set of rows now, and this strip is one of them
+    // only because it has the same catalog in the same place.
+    if (!identical(oldWidget.walk.strips, widget.walk.strips) &&
+        _controller.hasClients) {
+      _controller.jumpTo(0);
+    }
+  }
+
   @override
   void dispose() {
     _controller.dispose();
+    _node.dispose();
     super.dispose();
+  }
+
+  /// The focus stop of the tile at [index]; null while it is not built.
+  FocusNode? _stopAt(int index) => _built[index]?.stop;
+
+  /// The index of the tile the remote is on; null when it is not in this
+  /// strip.
+  int? get _focusedIndex {
+    for (final MapEntry(key: index, value: item) in _built.entries) {
+      if (item.hasFocus) return index;
+    }
+    return null;
+  }
+
+  /// Left at the first tile and right at the last; every other key passes.
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final left = key == LogicalKeyboardKey.arrowLeft;
+    if (!left && key != LogicalKeyboardKey.arrowRight) {
+      return KeyEventResult.ignored;
+    }
+    final index = _focusedIndex;
+    if (index == null) return KeyEventResult.ignored;
+    if (left && index == 0) {
+      TvRail.maybeOf(context)?.call();
+      return KeyEventResult.handled;
+    }
+    if (!left && index == widget.itemCount - 1) return KeyEventResult.handled;
+    return KeyEventResult.ignored;
+  }
+
+  /// Takes the remote as it arrives from another row, and says whether it
+  /// did ([TvLadderRow.onArrive]).
+  ///
+  /// The tile it was last on here, when the row still has that item. A tile
+  /// that is not built is scrolled to first: the strip unbuilds what it
+  /// scrolls away from, and a whole row is unbuilt once it is far enough off
+  /// the panel. The remote follows a frame later, when the tile exists.
+  ///
+  /// Otherwise the tile nearest the column the remote came from, among the
+  /// ones on the panel, so a first press down goes straight down.
+  bool _arrive({required bool up}) {
+    if (widget.itemCount == 0) return false;
+    final from = FocusManager.instance.primaryFocus?.rect;
+    final remembered = widget.walk.memory[widget.walk.id];
+    if (remembered != null) {
+      for (var index = 0; index < widget.itemCount; index++) {
+        if (widget.idOf(index) != remembered) continue;
+        final stop = _stopAt(index);
+        if (stop != null) {
+          _land(stop);
+          return true;
+        }
+        if (!_bring(index)) break;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final stop = _stopAt(index) ?? _nearest(from);
+          if (stop != null) _land(stop);
+        });
+        WidgetsBinding.instance.ensureVisualUpdate();
+        return true;
+      }
+    }
+    final stop = _nearest(from);
+    if (stop == null) return false;
+    _land(stop);
+    return true;
+  }
+
+  /// The built tile nearest the column of [from] among those on the panel,
+  /// else the first one built.
+  FocusNode? _nearest(Rect? from) {
+    final box = context.findRenderObject();
+    final panel = box is RenderBox && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
+    FocusNode? best;
+    var bestDistance = double.infinity;
+    FocusNode? first;
+    for (final index in _built.keys.toList()..sort()) {
+      final stop = _stopAt(index);
+      if (stop == null) continue;
+      first ??= stop;
+      final at = stop.rect;
+      if (from == null || panel == null) continue;
+      if (at.center.dx < panel.left || at.center.dx > panel.right) continue;
+      final distance = (at.center.dx - from.center.dx).abs();
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = stop;
+      }
+    }
+    return best ?? first;
+  }
+
+  /// Scrolls so the tile at [index] is in the middle of the strip, which
+  /// builds it. False when the strip is not laid out yet.
+  bool _bring(int index) {
+    if (!_controller.hasClients) return false;
+    final position = _controller.position;
+    if (!position.hasViewportDimension) return false;
+    final bleed = _BleedRight.widthIn(context);
+    var before = widget.padding.left;
+    for (var i = 0; i < index; i++) {
+      before += widget.widthOf(i) + _RowLayout.tileSpacing;
+    }
+    var all = before;
+    for (var i = index; i < widget.itemCount; i++) {
+      all += widget.widthOf(i) + _RowLayout.tileSpacing;
+    }
+    all += widget.padding.right + bleed;
+    final furthest = math.max(0.0, all - position.viewportDimension);
+    final middle =
+        before + widget.widthOf(index) / 2 - position.viewportDimension / 2;
+    position.jumpTo(middle.clamp(0.0, furthest));
+    return true;
   }
 
   @override
@@ -1436,22 +2060,116 @@ class _HorizontalStripState extends State<_HorizontalStrip> {
     final isTv = DeviceScope.isTv(context);
     final bleed = isTv ? _BleedRight.widthIn(context) : 0.0;
     final list = ListView.builder(
+      // How far along it is scrolled is kept under the row's identity, by
+      // the board ([_CatalogRowsState._strips]).
+      key: PageStorageKey<String>(widget.walk.id),
       controller: _controller,
       scrollDirection: Axis.horizontal,
       padding: widget.padding + EdgeInsets.only(right: bleed),
       itemCount: widget.itemCount,
-      itemBuilder: (context, index) => Padding(
-        padding: const EdgeInsets.only(right: _RowLayout.tileSpacing),
-        child: widget.itemBuilder(context, index),
-      ),
+      itemBuilder: (context, index) {
+        final tile = Padding(
+          padding: const EdgeInsets.only(right: _RowLayout.tileSpacing),
+          child: widget.itemBuilder(context, index),
+        );
+        if (!isTv) return tile;
+        return _StripItem(
+          strip: this,
+          index: index,
+          onFocused: () =>
+              widget.walk.memory[widget.walk.id] = widget.idOf(index),
+          child: tile,
+        );
+      },
     );
-    if (isTv) return _WiderBy(bleed, child: list);
+    if (isTv) {
+      return TvLadderRow(
+        level: widget.walk.level,
+        onArrive: _arrive,
+        child: Focus(
+          focusNode: _node,
+          onKeyEvent: _onKey,
+          includeSemantics: false,
+          child: TileRowHold(
+            holds: _holds,
+            child: _WiderBy(bleed, child: list),
+          ),
+        ),
+      );
+    }
     return Scrollbar(
       controller: _controller,
       thumbVisibility: isDesktop,
       child: list,
     );
   }
+}
+
+/// One built tile of a television's strip: it tells the strip it exists, and
+/// says when the remote lands on it.
+class _StripItem extends StatefulWidget {
+  const _StripItem({
+    required this.strip,
+    required this.index,
+    required this.onFocused,
+    required this.child,
+  });
+
+  final _HorizontalStripState strip;
+  final int index;
+  final VoidCallback onFocused;
+  final Widget child;
+
+  @override
+  State<_StripItem> createState() => _StripItemState();
+}
+
+class _StripItemState extends State<_StripItem> {
+  final FocusNode _node = FocusNode(
+    canRequestFocus: false,
+    skipTraversal: true,
+    debugLabel: 'strip item',
+  );
+
+  /// The tile's own focus stop: the one thing in it the remote lands on.
+  FocusNode? get stop => _node.traversalDescendants.firstOrNull;
+
+  bool get hasFocus => _node.hasFocus;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.strip._built[widget.index] = this;
+  }
+
+  @override
+  void didUpdateWidget(_StripItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index == widget.index) return;
+    if (widget.strip._built[oldWidget.index] == this) {
+      widget.strip._built.remove(oldWidget.index);
+    }
+    widget.strip._built[widget.index] = this;
+  }
+
+  @override
+  void dispose() {
+    if (widget.strip._built[widget.index] == this) {
+      widget.strip._built.remove(widget.index);
+    }
+    _node.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    focusNode: _node,
+    includeSemantics: false,
+    onFocusChange: (focused) {
+      if (focused) widget.onFocused();
+    },
+    child: widget.child,
+  );
 }
 
 class _EmptyBoard extends StatelessWidget {

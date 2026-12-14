@@ -254,6 +254,98 @@ void main() {
       );
     });
 
+    testWidgets('down from the field is the poster left in the first row', (
+      tester,
+    ) async {
+      useTv(tester);
+      final core = await pumpApp(tester);
+      await openSearch(tester);
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusIn<TvTextField>(), isTrue);
+      await searchFor(tester, core, recorded);
+
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusIn<PosterTile>(), isTrue);
+      final under = focusedTileName(tester);
+      // The row's first poster, at the panel's left: not the one under the
+      // middle of the field.
+      for (var i = 0; i < 40; i++) {
+        final was = focusedTileName(tester);
+        await press(tester, LogicalKeyboardKey.arrowLeft);
+        if (!focusIn<PosterTile>()) {
+          await press(tester, LogicalKeyboardKey.arrowRight);
+          expect(focusedTileName(tester), was);
+          break;
+        }
+      }
+      final first = focusedTileName(tester);
+      expect(first, isNot(under), reason: 'the fixture\'s row is long enough');
+
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(focusIn<TvTextField>(), isTrue);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusedTileName(tester), first);
+    });
+
+    testWidgets('the next query\'s rows do not take the remote to the poster '
+        'left in the last query\'s', (tester) async {
+      useTv(tester);
+      final core = await pumpApp(tester);
+      await openSearch(tester);
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      await searchFor(tester, core, recorded);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      // A first visit: the poster under the middle of the field. From it
+      // to the row's first, at the panel's left.
+      final under = FocusManager.instance.primaryFocus!.rect.center.dx;
+      expect(under, greaterThan(300));
+      for (var i = 0; i < 40; i++) {
+        await press(tester, LogicalKeyboardKey.arrowLeft);
+        if (!focusIn<PosterTile>()) break;
+      }
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusIn<PosterTile>(), isTrue);
+      final left = FocusManager.instance.primaryFocus!.rect.center.dx;
+      expect(left, lessThan(under - 100));
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(focusIn<TvTextField>(), isTrue);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(
+        FocusManager.instance.primaryFocus!.rect.center.dx,
+        left,
+        reason: 'the same query: the poster left',
+      );
+      await press(tester, LogicalKeyboardKey.arrowUp);
+
+      // Another query, answered at once and with the same titles under the
+      // same headings: the rows are never off the screen between the two.
+      const next = 'living dead';
+      final answer = loadSearchFixture();
+      (((answer['selected'] as Map<String, dynamic>)['extra'] as List<dynamic>)
+                  .single
+              as List<dynamic>)[1] =
+          next;
+      final rows = tester.state(find.byType(PosterRows));
+      core.setState(CoreField.search, answer);
+      tester.widget<TvTextField>(find.byType(TvTextField)).onSubmitted!(next);
+      await tester.idle();
+      await tester.pumpAndSettle();
+      expect(searches(core).last, next);
+      expect(
+        tester.state(find.byType(PosterRows)),
+        same(rows),
+        reason: 'the same rows, kept through the change of query',
+      );
+
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusIn<PosterTile>(), isTrue);
+      expect(
+        FocusManager.instance.primaryFocus!.rect.center.dx,
+        closeTo(under, 1),
+        reason: 'as a first visit',
+      );
+    });
+
     testWidgets('the remote walks between the field, the rows and the rail', (
       tester,
     ) async {
@@ -291,6 +383,11 @@ void main() {
         isTrue,
         reason: 'left from a row\'s first tile: the rail',
       );
+      // On Search, the tab that is showing, though the row is level with
+      // another item. Right is the tile again.
+      expect(focusedLabel(tester), 'Search');
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusIn<PosterTile>(), isTrue, reason: 'right: the tile left');
     });
 
     testWidgets('Back on the keyboard\'s screen leaves the field and the tab '
