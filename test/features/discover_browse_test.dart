@@ -6,6 +6,14 @@ import 'package:xtremio/features/discover/discover_screen.dart';
 import '../support/fake_core_client.dart';
 import '../support/fixtures.dart';
 import '../support/tv.dart';
+import 'tv/discover_focus_test.dart'
+    show
+        firstPageItems,
+        loadingPage,
+        nextPagesAsked,
+        pagedState,
+        ready,
+        secondPageItems;
 
 /// The Discover tab: every catalog's rows, a type's rows, and one catalog
 /// with its filters, chosen from the types across the top and a type's
@@ -184,6 +192,47 @@ void main() {
     await systemBack(tester);
     expect(rowLoads(core), [null, 'movie', null]);
     expect(find.byType(DropdownMenu<int>), findsNothing);
+  });
+
+  testWidgets('a catalog opened again from the rows starts from its first '
+      'page, not from the posters it drew before', (tester) async {
+    useWideScreen(tester);
+    final twoPages = pagedState([
+      ready(firstPageItems()),
+      ready(secondPageItems),
+    ], more: true);
+    final core = FakeCoreClient(
+      state: {
+        CoreField.ctx: loadCtxLoggedOutFixture(),
+        CoreField.board: loadBoardFixture(),
+        CoreField.discover: twoPages,
+      },
+    );
+    await tester.pumpWidget(harness(core));
+    await tester.pumpAndSettle();
+    await chooseType(tester, 'Movies');
+    await chooseCatalog(tester, 'Popular');
+    await tester.pumpAndSettle();
+    expect(DiscoverState.fromJson(twoPages).items, hasLength(100));
+
+    await systemBack(tester);
+    core.setState(CoreField.discover, {'selected': null, 'catalog': []});
+    await tester.pump();
+    await chooseCatalog(tester, 'Popular');
+    core.setState(CoreField.discover, pagedState([loadingPage], more: true));
+    await tester.pump();
+    expect(
+      find.byType(CircularProgressIndicator),
+      findsOneWidget,
+      reason: 'its first page is on its way',
+    );
+
+    core.setState(
+      CoreField.discover,
+      pagedState([ready(firstPageItems())], more: true),
+    );
+    await tester.pumpAndSettle();
+    expect(nextPagesAsked(core), 0, reason: 'nobody scrolled for one');
   });
 
   testWidgets('a catalog that needs a genre opens on its first genre', (

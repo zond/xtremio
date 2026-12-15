@@ -443,6 +443,19 @@ void main() {
       await selectOpens(tester, kept);
     });
 
+    testWidgets('asks for a next page once, however many states come '
+        'before the engine says it is loading it', (tester) async {
+      final core = await backToReload(tester);
+      for (var i = 0; i < 3; i++) {
+        core.setState(
+          CoreField.discover,
+          pagedState([ready(firstPageItems())], more: true),
+        );
+        await tester.pump();
+      }
+      expect(nextPagesAsked(core), 1);
+    });
+
     testWidgets('that ends short of the poster puts the remote on its last', (
       tester,
     ) async {

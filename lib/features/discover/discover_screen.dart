@@ -331,8 +331,14 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   }
 
   /// Back to the rows of [type] (null: All), letting the catalog go.
+  ///
+  /// And the posters it drew: catching up with them is for Back from a
+  /// screen over this one ([_catchingUp]). The same catalog opened again
+  /// from the rows starts from its first page, as any catalog opened does,
+  /// rather than drawing the old grid and asking for page after page of it.
   void _showRows(String? type) {
     _seeAll = null;
+    _lastShown = null;
     setState(() {
       _type = type;
       _rowsType = type;
