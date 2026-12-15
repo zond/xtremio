@@ -245,5 +245,114 @@ class KnowledgeProbe(unittest.TestCase):
         self.assertIn("0.5000", text)
 
 
+def knows_reply(knows, asked, director="Syd Garon"):
+    """A model that answers T2c with [knows] (left out when it is ...),
+    and the knowledge probe with [director]."""
+    def reply(spec, prompt, system=None, schema=None):
+        asked.append(prompt)
+        if prompt.startswith("Who directed"):
+            return {"json": {"director": director, "premise": "Heroes fight."}, "cost": 0.0001}
+        answer = {"titles": [{"title": "Near", "year": 2000}]}
+        if knows is not ...:
+            answer = {"knows": knows, **answer}
+        return {"json": answer, "cost": 0.001}
+    return reply
+
+
+class FactVariants(unittest.TestCase):
+    def test_levels_parse_with_their_small_letter(self):
+        self.assertEqual(bb.parse_levels("t2a,T2B,T2c"), ["T2a", "T2b", "T2c"])
+        for level in ("T2a", "T2b", "T2c"):
+            self.assertIn(level, bb.TOLD)
+
+    def test_t2a_puts_the_fallback_between_the_question_and_the_facts(self):
+        subj = told_subject(told=())
+        self.assertEqual(bb.FALLBACK, "If you know this film, answer from what you know of it "
+                                      "and ignore the notes below. If you do not, use them.")
+        self.assertEqual(bb.question(subj, "T2a"),
+                         rb.prompt_for("Wave Twisters (2001)") + "\n\n" + bb.FALLBACK
+                         + "\n\nWhat is known about it:\n" + subj["told"])
+        # T2 itself is unchanged.
+        self.assertEqual(bb.question(subj, "T2"), rb.prompt_for("Wave Twisters (2001)")
+                         + "\n\nWhat is known about it:\n" + subj["told"])
+
+    def test_t2b_is_t2_without_the_overview(self):
+        subj = told_subject(told=())
+        t2, t2b = bb.question(subj, "T2"), bb.question(subj, "T2b")
+        self.assertNotIn("Overview:", t2b)
+        self.assertNotIn("heroes armed", t2b)
+        self.assertIn("Overview:", t2)
+        overview = next(l for l in t2.splitlines() if l.startswith("Overview:"))
+        self.assertEqual(t2b, t2.replace(overview + "\n", ""))
+        for line in ("Year: 2001", "Genres: Music, Animation", "Runtime: 46 minutes",
+                     "Original language: English", "Country: United States",
+                     "Director: Syd Garon, Eric Henry", "Writers: Pen Person",
+                     "Cast: Actor 1, Actor 2", "Keywords: hip-hop, turntablism"):
+            self.assertIn(line, t2b)
+
+    def test_t2c_is_t2a_then_the_knows_paragraph(self):
+        subj = told_subject(told=())
+        self.assertEqual(bb.question(subj, "T2c"), bb.question(subj, "T2a") + "\n\n" + bb.KNOWS)
+        self.assertIn('"knows" first', bb.KNOWS)
+
+    def test_t2c_keeps_the_answers_knows_and_asks_the_probe_beside_it(self):
+        subj = told_subject(told=())
+        for knows in (True, False):
+            asked = []
+            with mock.patch.object(providers, "ask", knows_reply(knows, asked)):
+                record = bb.ask("p:m", subj, "T2c", 0)
+            self.assertIs(record["knows"], knows)
+            self.assertEqual(len(asked), 2)
+            self.assertTrue(asked[1].startswith("Who directed"))
+            self.assertIs(record["knowledge"]["known"], True)
+            self.assertEqual(record["suggestions"], [{"title": "Near", "year": 2000}])
+        # An answer without the field says nothing either way.
+        with mock.patch.object(providers, "ask", knows_reply(..., [])):
+            self.assertIsNone(bb.ask("p:m", subj, "T2c", 0)["knows"])
+
+    def test_the_other_variants_ask_once_and_keep_nothing_more(self):
+        subj = told_subject(told=())
+        for level in ("T2a", "T2b"):
+            asked = []
+            with mock.patch.object(providers, "ask", knows_reply(True, asked)):
+                record = bb.ask("p:m", subj, level, 0)
+            self.assertEqual(len(asked), 1, level)
+            self.assertNotIn("knows", record)
+            self.assertNotIn("knowledge", record)
+
+    def test_agreement_counts_only_answers_with_both(self):
+        records = [{"knows": True, "knowledge": {"known": True}},
+                   {"knows": False, "knowledge": {"known": True}},
+                   {"knows": False, "knowledge": {"known": False}},
+                   {"knows": None, "knowledge": {"known": True}},
+                   {"knows": True, "knowledge": {"known": None}},
+                   {"knows": "yes", "knowledge": {"known": True}}]
+        self.assertEqual(bb.knows_agreement(records), (1, 2, 2, 3))
+
+    def test_the_table_prints_the_agreement_at_t2c(self):
+        key = {"index": titles.build_index([{"title": "Near", "year": 2000, "match": 9,
+                                             "basis": "mode"}]), "chance": 0.5}
+        records = [{"target": "Wave Twisters (2001)", "level": "T2c", "run": run, "model": "p:m",
+                    "error": None, "suggestions": [{"title": "Near", "year": 2000}],
+                    "recognition": None, "knows": knows, "knowledge": {"known": True}}
+                   for run, knows in ((0, True), (1, False))]
+        lines, _ = bb.table({"p:m": records}, {"Wave Twisters (2001)": key}, rb.Reality(None))
+        text = "\n".join(lines)
+        self.assertIn(" T2c +0.40  +0.40  1/1     k 2/2", text)
+        self.assertIn("knows: said yes 1, probe known 2, agreed 1 of 2", text)
+
+
+class KeepFields(unittest.TestCase):
+    def test_the_bench_keeps_only_the_fields_it_is_asked_to(self):
+        def reply(spec, prompt, system=None, schema=None):
+            return {"json": {"knows": True, "other": 1, "titles": [{"title": "Near", "year": 2000}]}}
+        with mock.patch.object(providers, "ask", reply):
+            kept = rb.ask("p:m", "Heat (1995)", keep=("knows",))
+            plain = rb.ask("p:m", "Heat (1995)")
+        self.assertIs(kept["knows"], True)
+        self.assertNotIn("other", kept)
+        self.assertNotIn("knows", plain)
+
+
 if __name__ == "__main__":
     unittest.main()

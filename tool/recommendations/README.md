@@ -306,6 +306,14 @@ with a separate call that asks who directed the film and what it is
 about, so each answer is marked known or not known. `T2L` adds up to
 four earlier films of each director and writer, as N2 does. `T3` adds
 the key's `card` under "What viewers and critics say it is like:".
+Three more told levels send the facts in other ways. `T2a` puts one
+sentence between the question and the facts: "If you know this film,
+answer from what you know of it and ignore the notes below. If you do
+not, use them." `T2b` is T2 without the overview. `T2c` is T2a, and
+asks the answer to start with `"knows": true|false`, whether the model
+knows the film itself. The answer's `knows` is kept, and the T0
+knowledge probe is asked beside it.
+
 `KEYS_DIR=keys_recent` runs against another directory of keys. A key
 with a `tmdb` id is described from that film, without a search, and the
 unrated titles go to that directory's own pool,
@@ -397,6 +405,131 @@ chosen here and named in `xtremio-xervice/functions/similar.js`, and these
 numbers are what that choice rests on.
 
 ## What was measured
+
+### 2026-12-15, three ways of sending the facts
+
+The facts rescue a film the model does not know. They cost Luna on one
+film it knows, *Obsession*: told the title it names the right kind of
+film, and given the overview it drifts to what the overview's words
+suggest. This round tried three ways of sending the facts that might
+keep the rescue and lose the cost:
+
+* **T2a**, facts as a fallback: "If you know this film, answer from
+  what you know of it and ignore the notes below. If you do not, use
+  them." Then the facts.
+* **T2b**, the facts without the overview.
+* **T2c**, T2a with the answer starting `"knows": true|false`.
+
+Luna and Flash-lite ran three times at each level, on the seven older
+films and the six recent ones. T0 and T2 are the saved answers of the
+earlier rounds, scored again on the same keys. They have five runs on
+the older films and three on the recent ones. The raw answers are in
+`results/2026-12-15-fact-variants/`. The round cost $0.18.
+
+"Known" is the T0 knowledge probe of the round on six films: Luna knows
+*Obsession*, *Send Help* and *Disclosure Day*, and Flash-lite knows
+none of the six. The probe asked again beside T2c said the same for
+every film.
+
+Mean rating of the titles named, 0 to 10, then lift over chance. The
+brackets are the lowest and highest per-run means.
+
+| `gpt-6-luna` | T0 | T2 | T2a | T2b | T2c |
+|---|---|---|---|---|---|
+| older seven, rating | 7.3 (7.2-7.4) | 7.4 (7.3-7.5) | 7.4 (7.4-7.4) | 7.4 (7.3-7.5) | 7.5 (7.4-7.6) |
+| older seven, lift | +0.29 (0.27-0.30) | +0.29 (0.28-0.31) | +0.30 (0.29-0.30) | +0.30 (0.29-0.30) | +0.30 (0.29-0.32) |
+| recent, known, rating | 6.3 (6.2-6.5) | 6.1 (6.0-6.1) | 6.2 (6.1-6.2) | 6.1 (6.0-6.2) | 5.9 (5.7-6.0) |
+| recent, known, lift | +0.27 (0.26-0.29) | +0.24 (0.24-0.25) | +0.25 (0.25-0.26) | +0.25 (0.24-0.26) | +0.22 (0.20-0.24) |
+| recent, not known, rating | 0.5 | 6.0 (5.9-6.0) | 6.0 (5.9-6.2) | 5.7 (5.7-5.7) | 5.9 (5.8-6.0) |
+| recent, not known, lift | -0.28 | +0.26 (0.25-0.27) | +0.27 (0.25-0.29) | +0.24 (0.24-0.24) | +0.26 (0.25-0.27) |
+| *Obsession*, rating | 5.7 (5.5-6.0) | 4.8 (4.5-5.0) | 5.0 (4.8-5.2) | 5.1 (4.7-5.3) | 4.8 (4.5-5.1) |
+| *Obsession*, lift | +0.20 (0.18-0.23) | +0.10 (0.08-0.13) | +0.13 (0.11-0.15) | +0.14 (0.10-0.16) | +0.11 (0.08-0.14) |
+| in key: older / recent | 0.92 / 1.00 | 0.91 / 1.00 | 0.93 / 0.95 | 0.95 / 0.92 | 0.93 / 0.97 |
+
+| `gemini-3.1-flash-lite` | T0 | T2 | T2a | T2b | T2c |
+|---|---|---|---|---|---|
+| older seven, rating | 6.2 (6.0-6.3) | 6.7 (6.5-6.8) | 6.7 (6.6-6.7) | 6.6 (6.5-6.7) | 6.7 (6.5-6.8) |
+| older seven, lift | +0.17 (0.15-0.19) | +0.22 (0.20-0.23) | +0.22 (0.22-0.23) | +0.21 (0.21-0.22) | +0.22 (0.21-0.23) |
+| recent, all six not known, rating | 0.8 (0.7-1.0) | 5.2 (5.1-5.5) | 5.5 (5.5-5.6) | 5.4 (5.3-5.5) | 5.7 (5.4-5.9) |
+| recent, all six not known, lift | -0.26 (-0.27 to -0.25) | +0.18 (0.16-0.20) | +0.21 (0.20-0.22) | +0.19 (0.19-0.20) | +0.22 (0.19-0.24) |
+| unknown to both, lift | -0.28 | +0.24 (0.21-0.26) | +0.27 (0.26-0.29) | +0.25 (0.23-0.26) | +0.29 (0.28-0.32) |
+| the three Luna knows, lift | -0.24 | +0.12 (0.10-0.14) | +0.14 (0.12-0.16) | +0.13 (0.11-0.17) | +0.15 (0.11-0.20) |
+| *Obsession*, lift | -0.32 | +0.07 (0.04-0.12) | +0.07 (0.02-0.16) | +0.04 (0.02-0.09) | +0.11 (0.07-0.17) |
+| in key: older / recent | 0.96 / 1.00 | 0.93 / 1.00 | 0.94 / 0.94 | 0.91 / 0.92 | 0.95 / 0.93 |
+
+Luna's T0 on the films it does not know has no range: one of its three
+runs answered every film, and three answers were empty lists. Every
+call of this round answered, and no answer named its own film.
+
+What Luna named for *Obsession*, the most frequent first, with the
+key's rating:
+
+* T0: *May* (8), *Fresh* (8), *Audition* (7), *Possession* (4), *The
+  One I Love* (5), *Companion* (9).
+* T2a: *The One I Love* (5), *May* (8), *The Love Witch* (4), *Daniel
+  Isn't Real* (4), *The Loved Ones* (6), *Spring* (4).
+* T2b: *May* (8), *Daniel Isn't Real* (4), *The One I Love* (5),
+  *Talk to Me* (7), *The Love Witch* (4).
+
+What `knows` said at T2c, against the probe asked beside it:
+
+| | older seven | recent six |
+|---|---|---|
+| Luna | knows 21 of 21; probe 20; agree 20 | knows 0 of 18; probe 9; agree 9 |
+| Flash-lite | knows 21 of 21; probe 21; agree 21 | knows 12 of 18; probe 0; agree 6 |
+
+What this supports:
+
+* **No variant removes the cost on *Obsession*.** Luna told the title
+  scores +0.20 there. Every way of sending the facts scores +0.10 to
+  +0.14, and no run of any variant reaches the lowest T0 run (0.18).
+  T2a and T2b are 0.03 to 0.04 above T2, inside the spread of the runs.
+  Luna does not ignore the notes when told to. *The One I Love* and
+  *Daniel Isn't Real* come in with the facts in every variant.
+* **Taking out the overview is not the fix.** T2b drifts the same
+  way. The keywords "wish", "unrequited love" and "couple" are still
+  there. T2b is also the weakest variant on the films nobody knows:
+  +0.24 for Luna and 5.7 out of 10, against +0.26 to +0.27 for the
+  others.
+* **The fallback sentence keeps the rescue and costs nothing.** T2a is
+  level with T2 or a little above it in every group, for both models.
+  Luna's three known films go from +0.24 at T2 to +0.25. That is 0.01,
+  inside the spread, and still below +0.27 told.
+* **A model cannot say whether it knows a film.** At T2c Luna said it
+  did not know any of the six recent films, three of which its own
+  probe knows in every answer. Flash-lite said it knew 12 of 18 recent
+  answers' films, none of which its probe knows. On the older films
+  both said yes every time, as the probe did. So `knows` cannot be
+  used to decide whether to send the facts, and the probe is the
+  better test.
+* **Flash-lite may gain a little from the fallback.** On the three
+  films unknown to both, T2c is +0.29 (0.28-0.32) against +0.24
+  (0.21-0.26) at T2, and the ranges do not overlap. T2a is +0.27. That
+  rests on three films and on the unrated titles below.
+
+Read with care:
+
+* **The new answers are not wholly rated, and the old ones are.** On
+  the recent films 0.92 to 0.97 of each new answer is in the keys,
+  against 1.00 for T0 and T2. The pool rated for the recent keys was
+  half 0s and 1s, so rating these titles is more likely to lower the
+  new columns than raise them. Every gain of 0.03 or less above
+  is inside that doubt.
+* **Different numbers of runs.** T0 and T2 on the older films have
+  five runs, and every other cell three. A range over five runs is
+  wider by construction.
+* **One film carries the cost.** All of the known-film cost is
+  *Obsession*. *Send Help* and *Disclosure Day* do not move at any
+  level.
+* **The T0 and T2 answers are from earlier the same day.** A model
+  behind a stable name can move between runs.
+
+**What follows.** If the facts are sent, send them as T2a: it is level
+with T2 everywhere and never below it. None of these variants gives
+back what the facts cost Luna on *Obsession*. Doing that would need the
+decision to be made outside the model: a separate knowledge probe
+before the question, sending the facts only when the probe fails. That
+is two calls instead of one, and it is unmeasured.
 
 ### 2026-12-15, six films the models do not know
 
@@ -1234,9 +1367,16 @@ otherwise pass as a real result:
 * **Six films the models do not know have keys now** (`keys_recent/`,
   the 2026-12-15 round on them). The other films in
   `results/2026-12-15-unknown/unknown_films.tsv` have none.
-* **The recent keys' pool is rated and empty.** The 256 titles from the
-  2026-12-15 round were rated and folded into `keys_recent/` the same
-  day. A new run against those keys will fill it again.
+* **The recent keys' pool holds 41 titles again.** The 256 titles from
+  the 2026-12-15 round on six films were rated and folded in the same
+  day. The fact variants of the same day added 41 (`pool_unrated_recent.json`).
+* **The fact variants' answers are partly unrated.** 52 titles named
+  on the older films and 41 on the recent ones. 17 were new to
+  `pool_unrated.json`, which holds 269 now.
+* **Deciding outside the model whether to send the facts is
+  unmeasured.** A knowledge probe first, then the question with or
+  without the facts. The model's own `knows` cannot decide it (the
+  2026-12-15 section on three ways of sending the facts).
 * **The facts with the title are unshipped.** They lift Flash-lite by
   0.08 on the obscure four and cost Luna nothing (the 2026-12-15 section
   on the title with the facts). The function would need TMDB to send

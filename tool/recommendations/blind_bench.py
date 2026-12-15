@@ -51,6 +51,18 @@ word for word, and add more after it each time:
       could not do by itself, so T3 is an upper bound on what a
       description can buy.
 
+Three more told levels try to keep T2's facts for a film the model does
+not know, without letting them pull an answer about a film it does know
+away from what it knows (the 2026-12-15 fall on Obsession):
+
+  T2a T2 with one sentence before the facts (FALLBACK): answer from what
+      you know of the film, and use the notes only if you do not know it.
+  T2b T2 without the overview: the facts, but no plot.
+  T2c T2a, and the answer starts with `"knows": true|false`, whether the
+      model knows this film itself (KNOWS). The answer's `knows` is kept,
+      and the T0 knowledge probe is asked beside it, so the two can be
+      compared (`knows_agreement`).
+
 There is no recognition call at a told level: the model is told.
 
 `KEYS_DIR=keys_recent` scores against another directory of keys
@@ -79,6 +91,7 @@ pool, as the bench does:
   LEVELS=N1,N2,N3,N4 python3 blind_bench.py [provider:model ...]
   LEVELS=T2 RUNS=5 python3 blind_bench.py [provider:model ...]
   KEYS_DIR=keys_recent LEVELS=T0,T2,T2L,T3 python3 blind_bench.py [provider:model ...]
+  LEVELS=T2a,T2b,T2c python3 blind_bench.py [provider:model ...]
   python3 blind_bench.py --describe [out.json]            prints the descriptions
   python3 blind_bench.py --rescore runs/blind-....jsonl   asks nothing
   PAUSE=2 LEVELS=... python3 blind_bench.py --again runs/blind-....jsonl
@@ -97,7 +110,11 @@ RUNS = int(os.environ.get("RUNS", "3"))
 PAUSE = float(os.environ.get("PAUSE", "1"))
 NAMELESS = ("N1", "N2", "N3", "N4")
 # Told levels: the title is given, and from T2 on the facts with it.
-TOLD = ("T0", "T2", "T2L", "T3")
+TOLD = ("T0", "T2", "T2L", "T3", "T2a", "T2b", "T2c")
+# The told levels written with a small letter, by their upper-case spelling.
+LOWER_TOLD = {"T2A": "T2a", "T2B": "T2b", "T2C": "T2c"}
+# The told levels with a knowledge probe asked beside the answer.
+PROBED = ("T0", "T2c")
 
 
 def parse_levels(text):
@@ -112,10 +129,12 @@ def parse_levels(text):
             out.append(int(item.lstrip("L")))
         elif item in NAMELESS or item in TOLD:
             out.append(item)
+        elif item in LOWER_TOLD:
+            out.append(LOWER_TOLD[item])
         elif item == "T2+L":
             out.append("T2L")
         else:
-            sys.exit(f"LEVELS: {item!r} is not 1, 2, 3, N1, N2, N3, N4, T0, T2, T2L or T3")
+            sys.exit(f"LEVELS: {item!r} is not 1, 2, 3, N1, N2, N3, N4, T0, T2, T2L, T3, T2a, T2b or T2c")
     return out
 
 
@@ -152,6 +171,15 @@ RECOGNISE = ("Which film is this? Answer JSON only: "
 RECOGNISE_SYSTEM = "You identify films. JSON only."
 # T3's heading for the key's card.
 CARD_HEADING = "What viewers and critics say it is like:"
+# T2a's and T2c's sentence before the facts.
+FALLBACK = ("If you know this film, answer from what you know of it and ignore the "
+            "notes below. If you do not, use them.")
+# T2c's last paragraph: the answer says first whether the model knows the film.
+KNOWS = ('Before the titles, say whether you know this film itself, from what you '
+         'learned of it, and not only from the words of its title or from the notes '
+         'above. Answer JSON only, with "knows" first: '
+         '{"knows":true,"titles":[...]} or {"knows":false,"titles":[...]}, each title '
+         'as asked above.')
 
 
 def prompt_for(description):
@@ -161,10 +189,14 @@ def prompt_for(description):
     return f"{PREAMBLE}\n\n{description}\n\n{rb.prompt_for(SUBJECT)}"
 
 
-def told_prompt(target, description):
+def told_prompt(target, description, before="", after=""):
     """The T2 question: the app's own question about [target], by name,
-    exactly as the bench asks it, and then the facts, title and all."""
-    return f"{rb.prompt_for(target)}\n\nWhat is known about it:\n{description}"
+    exactly as the bench asks it, and then the facts, title and all.
+    [before] is a paragraph put between the two (T2a, T2c), [after] one
+    put after the facts (T2c)."""
+    middle = f"\n\n{before}" if before else ""
+    tail = f"\n\n{after}" if after else ""
+    return f"{rb.prompt_for(target)}{middle}\n\nWhat is known about it:\n{description}{tail}"
 
 
 def description(subj, level):
@@ -173,8 +205,10 @@ def description(subj, level):
     T0 has none."""
     if level == "T0":
         return ""
-    if level == "T2":
+    if level in ("T2", "T2a", "T2c"):
         return subj["told"]
+    if level == "T2b":
+        return subj["told_no_overview"]
     if level in TOLD:
         if level not in subj.get("told_levels", {}):
             raise LookupError(f"{subj['target']} has no {level}: build it with told={level!r}")
@@ -187,6 +221,10 @@ def question(subj, level):
     question alone, word for word."""
     if level == "T0":
         return rb.prompt_for(subj["target"])
+    if level == "T2a":
+        return told_prompt(subj["target"], subj["told"], before=FALLBACK)
+    if level == "T2c":
+        return told_prompt(subj["target"], subj["told"], before=FALLBACK, after=KNOWS)
     if level in TOLD:
         return told_prompt(subj["target"], description(subj, level))
     return prompt_for(subj["levels"][level])
@@ -351,11 +389,12 @@ def excerpt(text, limit=REVIEW_CHARS):
     return cut.rstrip(",;:-") + " ..."
 
 
-def describe(d, level):
+def describe(d, level, overview=True):
     """The description of TMDB detail [d] at [level], before scrubbing,
-    and the notes on what TMDB lacked."""
+    and the notes on what TMDB lacked. Without [overview], the overview
+    line is left out (T2b)."""
     notes = []
-    lines = [f"Overview: {d.get('overview') or '(none)'}"]
+    lines = [f"Overview: {d.get('overview') or '(none)'}"] if overview else []
     keywords = [k["name"] for k in (d.get("keywords") or {}).get("keywords", [])]
     reviews = [clean(r.get("content")) for r in (d.get("reviews") or {}).get("results", [])]
     reviews = [r for r in reviews if r]
@@ -410,7 +449,8 @@ def subject(target, directory=None, nameless=False, rewrite=None, tmdb_id=None, 
         levels[level] = scrub(text, names)
     subj = {"target": target, "tmdb_id": movie_id, "title": title, "year": year,
             "names": names, "levels": levels, "notes": notes,
-            "told": describe(d, 2)[0], "date": d.get("release_date") or "",
+            "told": describe(d, 2)[0], "told_no_overview": describe(d, 2, overview=False)[0],
+            "date": d.get("release_date") or "",
             "director": [c["name"] for c in d.get("credits", {}).get("crew", [])
                          if c.get("job") == "Director"]}
     if "T2L" in told or "T3" in told:
@@ -805,12 +845,13 @@ def knowledge(spec, subj):
 
 def ask(spec, subj, level, run):
     """One answer, and its recognition check or knowledge probe, as one record."""
-    record = rb.ask(spec, subj["target"], question(subj, level), script="blind_bench.py")
+    record = rb.ask(spec, subj["target"], question(subj, level), script="blind_bench.py",
+                    keep=("knows",) if level == "T2c" else ())
     record.update(level=level, run=run, notes=subj["notes"])
     drop_itself(record, subj)
     # Told the title, there is nothing to recognise.
     record["recognition"] = None if level in TOLD else recognise(spec, subj, level)
-    if level == "T0":
+    if level in PROBED:
         record["knowledge"] = knowledge(spec, subj)
     return record
 
@@ -857,6 +898,17 @@ def again(records, subjects, log):
 
 
 # --- scoring ------------------------------------------------------------------
+
+def knows_agreement(records):
+    """How T2c's own `knows` compares with the knowledge probe asked
+    beside it: (said it knows, the probe found it known, agreed, compared).
+    Only answers with both a true-or-false `knows` and a probe that
+    answered are compared; the first two count those answers too."""
+    both = [(r.get("knows"), (r.get("knowledge") or {}).get("known")) for r in records]
+    both = [(k, p) for k, p in both if isinstance(k, bool) and isinstance(p, bool)]
+    return (sum(k for k, _ in both), sum(p for _, p in both),
+            sum(k == p for k, p in both), len(both))
+
 
 def is_obscure(target):
     return name_and_year(target)[0] in OBSCURE
@@ -943,7 +995,7 @@ def table(by_model, keys, reality):
             known = sum(bool((r.get("knowledge") or {}).get("known")) for r in mine)
             # Told the title, nothing was asked to recognise it. At T0 the
             # column is how many answers came with the film known.
-            seen_text = (f"k {known}/{len(mine)}" if level == "T0"
+            seen_text = (f"k {known}/{len(mine)}" if level in PROBED
                          else " --  " if level in TOLD else f"{seen}/{len(mine)}")
             selfs = sum(len(r.get("itself") or []) for r in mine)
             costs = [(r.get("cost") or 0) + ((r.get("recognition") or {}).get("cost") or 0)
@@ -954,6 +1006,10 @@ def table(by_model, keys, reality):
                          f"{statistics.fmean(costs):.4f}")
             if result["missing"]:
                 lines.append(f"{'':45}{rb.summary(result)}")
+            if level == "T2c":
+                said, probe, agreed, compared = knows_agreement(mine)
+                lines.append(f"{'':45}knows: said yes {said}, probe known {probe}, "
+                             f"agreed {agreed} of {compared}")
             runs = spread(mine, keys, reality)
             if len(runs["obscure"]) > 1:
                 lines.append(f"{'':45}per run         obscure {range_text(runs['obscure'])}  "

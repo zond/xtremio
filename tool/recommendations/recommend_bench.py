@@ -226,7 +226,7 @@ def drop_itself(record, index):
     return record
 
 
-def ask(spec, target, prompt=None, script="recommend_bench.py"):
+def ask(spec, target, prompt=None, script="recommend_bench.py", keep=()):
     """One answer from [spec] about [target], as a record for the run log.
 
     Every provider is asked the same question with the same system
@@ -237,6 +237,9 @@ def ask(spec, target, prompt=None, script="recommend_bench.py"):
 
     [prompt] replaces the app's question, for a bench that asks it
     another way (`blind_bench.py`). The record still names [target].
+    [keep] names fields of the answer object to keep in the record
+    beside the titles (`knows` for blind_bench's T2c), None when the
+    answer has no such field.
     """
     record = {"script": script, "model": spec, "target": target,
               "suggestions": None, "seconds": None, "input_tokens": None,
@@ -248,6 +251,8 @@ def ask(spec, target, prompt=None, script="recommend_bench.py"):
     try:
         reply = providers.ask(spec, prompt or prompt_for(target), SYSTEM, google_schema())
         record.update({k: reply.get(k) for k in ("input_tokens", "output_tokens", "cost")})
+        answer = reply["json"]
+        record.update({k: answer.get(k) if isinstance(answer, dict) else None for k in keep})
         record["suggestions"] = titles_of(reply["json"])
         drop_itself(record, target_index(target))
     except Malformed as e:
