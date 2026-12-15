@@ -83,9 +83,16 @@ class PosterTile extends StatelessWidget {
     this.defaultFocus = false,
     this.detail,
     this.detailLine = false,
+    this.nameWhilePending = false,
   });
 
   final MetaItemPreview item;
+
+  /// Draw the item's name where the poster will be, until the poster has
+  /// arrived: for a page whose posters are all fetched for the first time
+  /// as it opens, a person's. A row of empty boxes says nothing while it
+  /// waits, and a name under a box an inch away is not read as the box's.
+  final bool nameWhilePending;
   final VoidCallback? onTap;
 
   /// A line under the name, in a quieter voice: what somebody did on this
@@ -160,7 +167,12 @@ class PosterTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(child: PosterImage(url: item.poster)),
+          Expanded(
+            child: PosterImage(
+              url: item.poster,
+              pending: nameWhilePending ? _PendingName(item.name) : null,
+            ),
+          ),
           SizedBox(height: isTv ? tvCaptionGap : 6),
           Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -224,9 +236,15 @@ class PosterImage extends StatelessWidget {
     this.image,
     this.fallbackIcon = Icons.movie_outlined,
     this.fallbackSize = 32,
+    this.pending,
   });
 
   final String? url;
+
+  /// What is drawn in the box while [url]'s picture is on its way. Null
+  /// draws the bare box. It is gone with the first frame, and a picture
+  /// that fails draws the icon as it always did.
+  final Widget? pending;
 
   /// What is drawn when there is no picture: a film for a title, and a
   /// person for somebody's face.
@@ -278,10 +296,44 @@ class PosterImage extends StatelessWidget {
                     fit: BoxFit.cover,
                     width: double.infinity,
                     height: double.infinity,
+                    frameBuilder: pending == null
+                        ? null
+                        : (_, picture, frame, _) =>
+                              frame == null ? pending! : picture,
                     errorBuilder: (_, _, _) => fallback,
                   );
                 },
               ),
+      ),
+    );
+  }
+}
+
+/// A title's name in the box its poster is on its way to
+/// ([PosterTile.nameWhilePending]).
+class _PendingName extends StatelessWidget {
+  const _PendingName(this.name);
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // The name is the tile's caption too, and a reader is told it once.
+    return ExcludeSemantics(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Text(
+            name,
+            maxLines: 4,
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
       ),
     );
   }

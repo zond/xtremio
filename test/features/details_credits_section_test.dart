@@ -181,6 +181,13 @@ void main() {
     await tester.tap(find.text(kCastAndCrewLabel));
     await tester.pumpAndSettle();
 
+    // Behind who made the film, and off the end of a phone's row.
+    await tester.dragUntilVisible(
+      find.text("Judith O'Dea"),
+      find.byType(CreditsRow),
+      const Offset(-200, 0),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text("Judith O'Dea"));
     // Not settled: a search still out draws a progress bar, which never
     // stops.

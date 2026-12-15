@@ -37,9 +37,24 @@ String creditsSummary(List<Credit> credits) {
 /// each ([hasFaces]). The names a title carries by itself have none, and
 /// their cards are the name and the job alone.
 class CreditsRow extends StatefulWidget {
-  const CreditsRow({super.key, required this.credits, required this.onOpen});
+  const CreditsRow({
+    super.key,
+    required this.credits,
+    required this.onOpen,
+    this.faceRoom = false,
+  });
 
   final List<Credit> credits;
+
+  /// Draw every card with a face's room, whether or not [credits] has
+  /// faces yet: for a title whose whole list is on its way
+  /// ([TitleCredits.keepsFaceRoom]).
+  ///
+  /// The names a title carries have no faces, and their cards were short.
+  /// The server's list has them, and its cards are taller: the row grew
+  /// as the list landed and pushed everything under it down the page. A
+  /// row that is the list's shape from the start has nothing to grow by.
+  final bool faceRoom;
 
   /// Open that person: their page where the list says who they are, else
   /// a search for their name.
@@ -94,6 +109,53 @@ class _CreditsRowState extends State<CreditsRow> {
     super.dispose();
   }
 
+  /// What each of [credits] is told from the others by, in order: the
+  /// name, the job, and how many of the same two come before it.
+  ///
+  /// **The whole list lands under a remote that is already on a card.** It
+  /// has the title's own few names in it and many more around them, so the
+  /// card the remote is on is no longer the third. A card that is found
+  /// again by who it is keeps the remote; one found by its place handed
+  /// the remote to whoever took that place.
+  ///
+  /// The name and not the person's id: the title's own names have no ids,
+  /// and those are the cards the list has to find again.
+  static List<Key> _keysOf(List<Credit> credits) {
+    final seen = <(String, CreditRole), int>{};
+    return [
+      for (final credit in credits)
+        ValueKey((
+          credit.name,
+          credit.role,
+          seen.update(
+            (credit.name, credit.role),
+            (count) => count + 1,
+            ifAbsent: () => 0,
+          ),
+        )),
+    ];
+  }
+
+  @override
+  void didUpdateWidget(CreditsRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.credits, widget.credits)) return;
+    // The card the remote is on has moved along the row with the list
+    // that arrived around it: the row follows it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final card = FocusManager.instance.primaryFocus?.context;
+      if (card == null || !card.mounted) return;
+      if (card.findAncestorStateOfType<_CreditsRowState>() != this) return;
+      Scrollable.ensureVisible(
+        card,
+        alignment: 0.5,
+        duration: FocusableTile.scrollDuration,
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
   bool _onMetrics(ScrollMetrics metrics) {
     if (metrics.axis != Axis.horizontal) return false;
     final reach = metrics.pixels + metrics.viewportDimension;
@@ -104,9 +166,20 @@ class _CreditsRowState extends State<CreditsRow> {
   @override
   Widget build(BuildContext context) {
     final credits = widget.credits;
-    final faces = CreditsRow.hasFaces(credits);
+    final faces = widget.faceRoom || CreditsRow.hasFaces(credits);
     final width = CreditsRow.cardWidthOf(context, faces: faces);
     final screen = MediaQuery.sizeOf(context).width;
+    final keys = _keysOf(credits);
+    final theme = Theme.of(context);
+    // Every card with a face is as tall as the tallest could be: two lines
+    // of name over two of what they did. The cards of a row are one height
+    // already ([TvCardStrip.equalHeights]), the tallest's, and which card
+    // is tallest changes when the whole list replaces the title's own.
+    final wordsHeight = faces
+        ? _linesHeight(context, theme.textTheme.bodyMedium, 2) +
+              _CreditCard.wordsGap +
+              _linesHeight(context, theme.textTheme.labelSmall, 2)
+        : 0.0;
     return NotificationListener<ScrollMetricsNotification>(
       onNotification: (notification) => _onMetrics(notification.metrics),
       child: NotificationListener<ScrollNotification>(
@@ -118,11 +191,13 @@ class _CreditsRowState extends State<CreditsRow> {
           children: [
             for (final (index, credit) in credits.indexed)
               SizedBox(
+                key: keys[index],
                 width: width,
                 child: _CreditCard(
                   credit: credit,
                   onOpen: () => widget.onOpen(credit),
                   face: faces,
+                  wordsHeight: wordsHeight,
                   // Its left edge, less the gaps between the cards: a
                   // little early is the right side to be wrong on.
                   near: _Near(_reach, at: index * width, fallback: screen),
@@ -133,6 +208,23 @@ class _CreditsRowState extends State<CreditsRow> {
       ),
     );
   }
+}
+
+/// How tall [lines] lines of [style] are drawn in [context], at the
+/// viewer's text size: measured, since a font's line is not its size.
+double _linesHeight(BuildContext context, TextStyle? style, int lines) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: List.filled(lines, 'A').join('\n'),
+      style: DefaultTextStyle.of(context).style.merge(style),
+    ),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: lines,
+  )..layout();
+  final height = painter.height;
+  painter.dispose();
+  return height;
 }
 
 /// Whether a card [at] this far along the row is near enough to what the
@@ -159,7 +251,15 @@ class _CreditCard extends StatelessWidget {
     required this.onOpen,
     required this.face,
     required this.near,
+    this.wordsHeight = 0,
   });
+
+  /// The least height the name and the line under it take
+  /// ([_CreditsRowState.build]).
+  final double wordsHeight;
+
+  /// The gap between the name and the line under it.
+  static const double wordsGap = 2;
 
   final Credit credit;
   final VoidCallback onOpen;
@@ -177,7 +277,7 @@ class _CreditCard extends StatelessWidget {
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
-      spacing: 2,
+      spacing: wordsGap,
       children: [
         Text(
           credit.name,
@@ -231,7 +331,12 @@ class _CreditCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Expanded(child: words),
+                      Expanded(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: wordsHeight),
+                          child: words,
+                        ),
+                      ),
                     ],
                   )
                 : words,
@@ -253,9 +358,13 @@ class CreditsSection extends StatefulWidget {
     required this.credits,
     required this.onOpen,
     this.onOpened,
+    this.faceRoom = false,
   });
 
   final List<Credit> credits;
+
+  /// [CreditsRow.faceRoom].
+  final bool faceRoom;
   final ValueChanged<Credit> onOpen;
 
   /// The viewer opened the section: the moment to ask for the whole list.
@@ -305,7 +414,12 @@ class _CreditsSectionState extends State<CreditsSection> {
             ),
           ),
         ),
-        if (_open) CreditsRow(credits: widget.credits, onOpen: widget.onOpen),
+        if (_open)
+          CreditsRow(
+            credits: widget.credits,
+            onOpen: widget.onOpen,
+            faceRoom: widget.faceRoom,
+          ),
       ],
     );
   }

@@ -16,7 +16,9 @@ import '../../core/core.dart';
 import '../../shell/device_profile.dart';
 import '../../shell/tv_density.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/focusable_tile.dart';
 import '../../widgets/poster_tile.dart';
+import '../../widgets/tv_ladder.dart';
 import '../details/meta_details_screen.dart';
 import '../discover/catalog_rows.dart';
 import '../search/search_screen.dart';
@@ -25,7 +27,16 @@ import 'tmdb_logo.dart';
 import 'xtremio_credits.dart';
 
 class PersonScreen extends StatefulWidget {
-  const PersonScreen({super.key, required this.id, required this.name});
+  const PersonScreen({
+    super.key,
+    required this.id,
+    required this.name,
+    this.now = DateTime.now,
+  });
+
+  /// What the date is, for telling a title that is out from one still to
+  /// come ([PersonSection.inViewingOrder]). A parameter so a test says.
+  final DateTime Function() now;
 
   /// The person id a credit carried ([personIdOf]).
   final int id;
@@ -130,7 +141,7 @@ class _PersonScreenState extends State<PersonScreen> {
               onRetry: _retry,
               onSearch: _search,
             )
-          : const Center(child: CircularProgressIndicator());
+          : _Waiting(name: widget.name, showName: isTv);
     } else {
       body = _titles(context, person, isTv: isTv);
     }
@@ -150,16 +161,21 @@ class _PersonScreenState extends State<PersonScreen> {
     final quiet = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
+    final thisYear = widget.now().year;
+    final sections = [
+      for (final section in person.sections)
+        (section, section.inViewingOrder(thisYear: thisYear)),
+    ];
+    // Nothing to stand on below the header: the search the page offers
+    // takes the remote, and the header is only passed through.
+    final stuck = person.sections.isEmpty && !person.partial;
     return PosterRows(
       key: const Key('person-titles'),
       subject: person.id,
-      // A television's screen arrives with nothing on it to stand on, and
-      // its rows a moment later: the first poster takes the remote. Once
-      // only, so a later answer adds titles under a remote the viewer has
-      // already moved.
-      defaultFocus: true,
+      // Every poster here is fetched for the first time as the page opens.
+      namesWhilePending: true,
       rows: [
-        for (final section in person.sections)
+        for (final (section, titles) in sections)
           PosterRow(
             // The heading alone, with no count beside it. A row is told
             // from the others by its heading, and a count that grew as a
@@ -167,7 +183,7 @@ class _PersonScreenState extends State<PersonScreen> {
             // built again, and the remote lost its place.
             title: section.label,
             items: [
-              for (final title in section.titles)
+              for (final title in titles)
                 MetaItemPreview({
                   'id': title.id,
                   'type': title.type,
@@ -176,7 +192,7 @@ class _PersonScreenState extends State<PersonScreen> {
                 }),
             ],
             details: {
-              for (final title in section.titles) title.id: ?title.caption,
+              for (final title in titles) title.id: ?section.captionOf(title),
             },
           ),
       ],
@@ -193,6 +209,12 @@ class _PersonScreenState extends State<PersonScreen> {
               _PersonHeader(
                 person: person,
                 showName: isTv,
+                // A television's page opens with the remote here, so it
+                // opens showing who this is. The first poster had it once,
+                // and coming to rest there scrolled the name off the top
+                // of a page that had no way back up to it.
+                takesRemote: isTv,
+                startsHere: !stuck,
                 biographyOpen: _biographyOpen || isTv,
                 onBiography: isTv
                     ? null
@@ -239,9 +261,25 @@ class _PersonHeader extends StatelessWidget {
     required this.showName,
     required this.biographyOpen,
     required this.onBiography,
+    this.takesRemote = false,
+    this.startsHere = false,
   });
 
   final Person person;
+
+  /// The portrait is a stop for a remote, on the rung over the rows of
+  /// titles ([PosterRows.aboveTheRows]): up from the first row comes here
+  /// and brings the whole header back on screen, and down or select goes
+  /// to the titles.
+  ///
+  /// The portrait and not the header's whole width. A row of posters
+  /// takes a remote that arrives from above on the poster under where it
+  /// came from, and under the middle of the header is the middle of the
+  /// row. Under the portrait is the first poster.
+  final bool takesRemote;
+
+  /// The remote starts on the portrait when the page is built.
+  final bool startsHere;
 
   /// A phone has the name in its app bar. A television has no bar.
   final bool showName;
@@ -262,7 +300,7 @@ class _PersonHeader extends StatelessWidget {
       color: theme.colorScheme.onSurfaceVariant,
     );
     final facts = [?person.years, ?person.birthplace].join(' · ');
-    final biography = person.biography;
+    final biography = person.biographyShown;
     final about = biography == null
         ? null
         : Text(
@@ -271,22 +309,35 @@ class _PersonHeader extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall,
           );
+    // The box is the portrait's before it arrives and when there is none.
+    final portrait = SizedBox(
+      width: portraitWidth,
+      height: portraitHeight,
+      child: PosterImage(url: person.photo, fallbackIcon: Icons.person_outline),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 16,
         children: [
-          // The box is the portrait's before it arrives and when there is
-          // none.
-          SizedBox(
-            width: portraitWidth,
-            height: portraitHeight,
-            child: PosterImage(
-              url: person.photo,
-              fallbackIcon: Icons.person_outline,
-            ),
-          ),
+          takesRemote
+              ? TvLadderRow(
+                  level: PosterRows.aboveTheRows,
+                  // Select has nothing of its own to do on a picture, so
+                  // it does what down does: on to the titles.
+                  advanceOnSelect: true,
+                  child: FocusableTile(
+                    onTap: () {},
+                    defaultFocus: startsHere,
+                    child: Semantics(
+                      label: person.name,
+                      image: true,
+                      child: portrait,
+                    ),
+                  ),
+                )
+              : portrait,
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -316,6 +367,41 @@ class _PersonHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The page before the server has answered: who it will be about, and
+/// that it is on its way.
+class _Waiting extends StatelessWidget {
+  const _Waiting({required this.name, required this.showName});
+
+  final String name;
+
+  /// As [_PersonHeader.showName]: a phone has the name in its app bar.
+  final bool showName;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (showName)
+        Padding(
+          // Where the header will draw it.
+          padding: const EdgeInsets.fromLTRB(
+            16 + _PersonHeader.portraitWidth + 16,
+            8,
+            16,
+            8,
+          ),
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+        ),
+      const Expanded(child: Center(child: CircularProgressIndicator())),
+    ],
+  );
 }
 
 /// The page with no titles on it: why, and what the viewer can do instead.

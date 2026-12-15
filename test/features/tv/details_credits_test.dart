@@ -155,9 +155,10 @@ void main() {
     await mount(tester);
     await walkOntoTheFirstCard(tester);
 
-    expect(focusedLabel(tester), 'Duane Jones');
+    // Who made the film leads: its director, its writers, then the cast.
+    expect(focusedLabel(tester), 'George A. Romero');
     await press(tester, LogicalKeyboardKey.arrowLeft);
-    expect(focusedLabel(tester), 'Duane Jones', reason: 'the first card');
+    expect(focusedLabel(tester), 'George A. Romero', reason: 'the first card');
 
     final walk = <String?>[];
     for (var i = 0; i < 5; i++) {
@@ -165,15 +166,15 @@ void main() {
       walk.add(focusedLabel(tester));
     }
     expect(walk, [
-      "Judith O'Dea",
-      'Karl Hardman',
-      'George A. Romero',
       'John A. Russo',
       'George A. Romero',
+      'Duane Jones',
+      "Judith O'Dea",
+      'Karl Hardman',
     ]);
     await press(tester, LogicalKeyboardKey.arrowRight);
-    expect(focusedLabel(tester), 'George A. Romero', reason: 'the last card');
-    expect(focusedTileName(tester), 'George A. Romero');
+    expect(focusedLabel(tester), 'Karl Hardman', reason: 'the last card');
+    expect(focusedTileName(tester), 'Karl Hardman');
 
     // And up out of the row is its own header.
     await press(tester, LogicalKeyboardKey.arrowUp);
@@ -185,7 +186,7 @@ void main() {
     final core = await mount(tester);
     await walkOntoTheFirstCard(tester);
     await press(tester, LogicalKeyboardKey.arrowRight);
-    expect(focusedLabel(tester), "Judith O'Dea");
+    expect(focusedLabel(tester), 'John A. Russo');
 
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     // Not settled: a search still out draws a progress bar, which never
@@ -195,16 +196,16 @@ void main() {
 
     expect(
       tester.widget<SearchScreen>(find.byType(SearchScreen)).query,
-      "Judith O'Dea",
+      'John A. Russo',
     );
     expect([
       for (final action in core.dispatched) action.action,
-    ], anyElement(equals(CoreActions.loadSearch("Judith O'Dea").action)));
+    ], anyElement(equals(CoreActions.loadSearch('John A. Russo').action)));
 
     await systemBack(tester);
 
     expect(find.byType(SearchScreen), findsNothing);
     expect(rungCalled(tester, kCastAndCrewLabel).open, isTrue);
-    expect(focusedLabel(tester), "Judith O'Dea");
+    expect(focusedLabel(tester), 'John A. Russo');
   });
 }

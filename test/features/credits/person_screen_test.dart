@@ -16,6 +16,7 @@ import 'package:xtremio/features/search/search_screen.dart';
 import 'package:xtremio/features/similar/similar_resolver.dart';
 import 'package:xtremio/shell/device_profile.dart';
 import 'package:xtremio/widgets/poster_tile.dart';
+import 'package:xtremio/widgets/tv_ladder.dart';
 
 import '../../support/fake_core_client.dart';
 import '../../support/fake_credits_provider.dart';
@@ -31,6 +32,16 @@ import '../../support/tv.dart';
 /// `xtremio_credits_test.dart`.
 PersonTitle title(int n, String name, {String? role, int? year}) =>
     PersonTitle(id: 'tt$n', type: 'movie', name: name, role: role, year: year);
+
+/// The day the page is drawn on, in every test here.
+DateTime today() => DateTime(2026, 12, 15);
+
+/// Whether the remote is on the portrait: the stop over the rows.
+bool onThePortrait() =>
+    FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<TvLadderRow>()
+        ?.level ==
+    PosterRows.aboveTheRows;
 
 Person taika({bool partial = false, int directed = 3}) => Person(
   id: 55934,
@@ -53,9 +64,15 @@ Person taika({bool partial = false, int directed = 3}) => Person(
       key: 'acting',
       label: 'Actor',
       titles: [
+        title(199, 'Not Out Yet', role: 'A Pirate', year: 2028),
         title(200, 'Our Flag Means Death', role: 'Blackbeard', year: 2022),
         title(201, 'An Undated Part', role: 'Viago'),
       ],
+    ),
+    PersonSection(
+      key: 'writing',
+      label: 'Writer',
+      titles: [title(250, 'Jojo Rabbit', role: 'Screenplay', year: 2019)],
     ),
     PersonSection(
       key: 'self',
@@ -105,7 +122,11 @@ void main() {
                   ({required String type, required String id}) async =>
                       const <SimilarTitle>[],
               child: const MaterialApp(
-                home: PersonScreen(id: 55934, name: 'Taika Waititi'),
+                home: PersonScreen(
+                  id: 55934,
+                  name: 'Taika Waititi',
+                  now: today,
+                ),
               ),
             ),
           ),
@@ -147,25 +168,35 @@ void main() {
     await mount(tester, FakeCreditsProvider(people: [taika()]));
     await tester.pumpAndSettle();
 
-    expect(headings(tester), ['Director', 'Actor', 'As themselves']);
+    expect(headings(tester), ['Director', 'Actor', 'Writer', 'As themselves']);
     expect(find.text('Directed 0'), findsOneWidget);
     expect(find.text('Our Flag Means Death'), findsOneWidget);
   });
 
-  testWidgets('a tile says what they did on that title and when, under '
-      'its name', (tester) async {
+  testWidgets('a tile says when, and what they did where the heading has '
+      'not said it, under its name', (tester) async {
     await mount(tester, FakeCreditsProvider(people: [taika()]));
     await tester.pumpAndSettle();
 
-    expect(find.text('Director · 2020'), findsOneWidget);
-    expect(find.text('Blackbeard · 2022'), findsOneWidget);
+    // Under "Director", the year alone: every tile there is one they
+    // directed.
+    expect(find.text('2020'), findsOneWidget);
+    expect(find.textContaining('Director · '), findsNothing);
+    // The year first, where a cut at the end of the line cannot take it.
+    expect(find.text('2022 · Blackbeard'), findsOneWidget);
+    expect(find.text('2019 · Screenplay'), findsOneWidget);
     // Whichever of the two there is.
     expect(find.text('Viago'), findsOneWidget);
     expect(
-      tester.getTopLeft(find.text('Blackbeard · 2022')).dy,
+      tester.getTopLeft(find.text('2022 · Blackbeard')).dy,
       greaterThan(tester.getTopLeft(find.text('Our Flag Means Death')).dy),
     );
     // A tile with neither keeps the line's room, so the row is one shape.
+    await tester.scrollUntilVisible(
+      find.text('A Talk Show'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     final bare = tester.widget<PosterTile>(
       find.ancestor(
         of: find.text('A Talk Show'),
@@ -174,6 +205,113 @@ void main() {
     );
     expect(bare.detail, isNull);
     expect(bare.detailLine, isTrue);
+  });
+
+  testWidgets('a row leads with what is out, and what is still to come '
+      'follows it', (tester) async {
+    await mount(tester, FakeCreditsProvider(people: [taika()]));
+    await tester.pumpAndSettle();
+
+    // The answer lists the 2028 film first. On a day in 2026 it is not
+    // what the row opens on.
+    final acting = tester
+        .widget<PosterRows>(find.byType(PosterRows))
+        .rows
+        .firstWhere((row) => row.title == 'Actor');
+    expect(
+      [for (final item in acting.items) item.name],
+      ['Our Flag Means Death', 'Not Out Yet', 'An Undated Part'],
+    );
+    expect(
+      tester.getTopLeft(find.text('Our Flag Means Death')).dx,
+      lessThan(tester.getTopLeft(find.text('Not Out Yet')).dx),
+    );
+  });
+
+  testWidgets('a poster that has not arrived has the title\'s name in its '
+      'box', (tester) async {
+    final arrives = Completer<Uint8List>();
+    DiskCachedImage.debugFetch = (_) => arrives.future;
+    addTearDown(() => DiskCachedImage.debugFetch = null);
+    final person = Person(
+      id: 55934,
+      name: 'Taika Waititi',
+      sections: [
+        PersonSection(
+          key: 'directing',
+          label: 'Director',
+          titles: const [
+            PersonTitle(
+              id: 'tt1',
+              type: 'movie',
+              name: 'Boy',
+              poster: 'https://image.example/w342/boy.jpg',
+            ),
+          ],
+        ),
+      ],
+    );
+    await mount(tester, FakeCreditsProvider(people: [person]));
+    await tester.pump();
+    await tester.pump();
+
+    // In the box, and under it as every tile has it.
+    final inTheBox = find.descendant(
+      of: find.byType(PosterImage),
+      matching: find.text('Boy'),
+    );
+    expect(inTheBox, findsOneWidget);
+    expect(find.text('Boy'), findsNWidgets(2));
+  });
+
+  testWidgets('only the posters near the screen are asked for, however '
+      'many titles there are', (tester) async {
+    final asked = <String>{};
+    final never = Completer<Uint8List>();
+    DiskCachedImage.debugFetch = (url) {
+      asked.add('$url');
+      return never.future;
+    };
+    addTearDown(() => DiskCachedImage.debugFetch = null);
+    PersonSection section(String key, String label, int from) => PersonSection(
+      key: key,
+      label: label,
+      titles: [
+        for (var i = 0; i < 150; i++)
+          PersonTitle(
+            id: 'tt${from + i}',
+            type: 'movie',
+            name: 'Title ${from + i}',
+            year: 2020,
+            poster: 'https://image.example/w342/p${from + i}.jpg',
+          ),
+      ],
+    );
+    final person = Person(
+      id: 55934,
+      name: 'Taika Waititi',
+      sections: [
+        section('acting', 'Actor', 1000),
+        section('directing', 'Director', 2000),
+        section('writing', 'Writer', 3000),
+        section('producing', 'Producer', 4000),
+        section('other', 'Other work', 5000),
+        section('self', 'As themselves', 6000),
+        section('creating', 'Creator', 7000),
+        section('more', 'More', 8000),
+      ],
+    );
+    await mount(tester, FakeCreditsProvider(people: [person]));
+    await tester.pump();
+    await tester.pump();
+
+    // 1,200 titles. What is asked for is the first of each row on or just
+    // off the screen, so the first screenful waits behind nothing.
+    expect(asked, isNotEmpty);
+    expect(asked.length, lessThan(100));
+    expect(asked, contains('https://image.example/w342/p1000.jpg'));
+    // Not the far end of a row that is on the screen.
+    expect(asked, isNot(contains('https://image.example/w342/p1149.jpg')));
   });
 
   testWidgets('says who they are above the rows: when they were born and '
@@ -327,15 +465,76 @@ void main() {
   });
 
   group('on a television', () {
-    testWidgets('the remote is put on the first poster when the titles '
-        'arrive, and not again when more do', (tester) async {
+    testWidgets('the page opens with the remote on the portrait, and the '
+        'name, the dates and the portrait whole on the screen', (tester) async {
+      await mount(tester, FakeCreditsProvider(people: [taika()]), onTv: true);
+      await tester.pumpAndSettle();
+
+      expect(onThePortrait(), isTrue);
+      expect(pageScrollOffset(tester), 0);
+      final screen = Offset.zero & tester.view.physicalSize / 2;
+      for (final part in [
+        find.text('Taika Waititi'),
+        find.text('Born 1975 · Wellington, New Zealand'),
+        find.textContaining('Taika Waititi is a filmmaker'),
+        find.ancestor(
+          of: find.byIcon(Icons.person_outline),
+          matching: find.byType(PosterImage),
+        ),
+      ]) {
+        final at = tester.getRect(part);
+        expect(screen.contains(at.topLeft), isTrue, reason: '$part');
+        expect(screen.contains(at.bottomRight), isTrue, reason: '$part');
+      }
+    });
+
+    testWidgets('down from the portrait is the first poster of the first '
+        'row, and up from there is the portrait, with the header back whole', (
+      tester,
+    ) async {
+      // Enough rows that standing on the first one scrolls the page.
+      await mount(tester, FakeCreditsProvider(people: [taika()]), onTv: true);
+      await tester.pumpAndSettle();
+
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusedTileName(tester), 'Directed 0');
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusedTileName(tester), 'Our Flag Means Death');
+      expect(pageScrollOffset(tester), greaterThan(0));
+
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(focusedTileName(tester), 'Directed 0');
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(onThePortrait(), isTrue);
+      expect(pageScrollOffset(tester), 0);
+      expect(tester.getRect(find.text('Taika Waititi')).top, greaterThan(0));
+
+      // Up again has nowhere to go, and stays.
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(onThePortrait(), isTrue);
+    });
+
+    testWidgets('select on the portrait goes on to the titles, there being '
+        'nothing else for it to do', (tester) async {
+      await mount(tester, FakeCreditsProvider(people: [taika()]), onTv: true);
+      await tester.pumpAndSettle();
+      expect(onThePortrait(), isTrue);
+
+      await press(tester, LogicalKeyboardKey.select);
+      expect(focusedTileName(tester), 'Directed 0');
+    });
+
+    testWidgets('titles that arrive later do not move the remote', (
+      tester,
+    ) async {
       final credits = FakeCreditsProvider(
         people: [taika(partial: true, directed: 2), taika(directed: 6)],
       );
       await mount(tester, credits, onTv: true);
       await tester.pumpAndSettle();
-      expect(focusedTileName(tester), 'Directed 0');
+      expect(onThePortrait(), isTrue);
 
+      await press(tester, LogicalKeyboardKey.arrowDown);
       await press(tester, LogicalKeyboardKey.arrowRight);
       expect(focusedTileName(tester), 'Directed 1');
 
@@ -345,11 +544,60 @@ void main() {
       expect(focusedTileName(tester), 'Directed 1');
     });
 
+    testWidgets('titles that arrive while the remote is on the portrait '
+        'leave it there', (tester) async {
+      final credits = FakeCreditsProvider(
+        people: [taika(partial: true, directed: 2), taika(directed: 6)],
+      );
+      await mount(tester, credits, onTv: true);
+      await tester.pumpAndSettle();
+      expect(onThePortrait(), isTrue);
+
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(credits.asked, hasLength(2));
+      expect(onThePortrait(), isTrue);
+      expect(pageScrollOffset(tester), 0);
+    });
+
+    testWidgets('while the page is on its way it says whose it is', (
+      tester,
+    ) async {
+      final answer = Completer<Person>();
+      await mount(tester, FakeCreditsProvider(people: [answer]), onTv: true);
+
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('Taika Waititi'), findsOneWidget);
+      final waiting = tester.getTopLeft(find.text('Taika Waititi'));
+
+      answer.complete(taika());
+      await tester.pumpAndSettle();
+      // Where the header then draws it: the name does not jump.
+      expect(tester.getTopLeft(find.text('Taika Waititi')), waiting);
+    });
+
+    testWidgets('somebody with nothing to open: the remote is on the search '
+        'the page offers', (tester) async {
+      await mount(
+        tester,
+        FakeCreditsProvider(
+          people: [
+            const Person(id: 55934, name: 'Taika Waititi', sections: []),
+          ],
+        ),
+        onTv: true,
+      );
+      await tester.pumpAndSettle();
+      expect(focusedLabel(tester), 'Search for Taika Waititi');
+    });
+
     testWidgets('down and up go by row, back to the poster each row was '
         'left on, and a row holds at its ends', (tester) async {
       await mount(tester, FakeCreditsProvider(people: [taika()]), onTv: true);
       await tester.pumpAndSettle();
 
+      await press(tester, LogicalKeyboardKey.arrowDown);
       await press(tester, LogicalKeyboardKey.arrowRight);
       await press(tester, LogicalKeyboardKey.arrowRight);
       expect(focusedTileName(tester), 'Directed 2');
@@ -359,11 +607,11 @@ void main() {
       await press(tester, LogicalKeyboardKey.arrowDown);
       expect(
         focusedTileName(tester),
-        isIn(['Our Flag Means Death', 'An Undated Part']),
+        isIn(['Our Flag Means Death', 'Not Out Yet', 'An Undated Part']),
       );
       final landed = focusedTileName(tester);
       await press(tester, LogicalKeyboardKey.arrowDown);
-      expect(focusedTileName(tester), 'A Talk Show');
+      expect(focusedTileName(tester), 'Jojo Rabbit');
       await press(tester, LogicalKeyboardKey.arrowUp);
       expect(focusedTileName(tester), landed);
       await press(tester, LogicalKeyboardKey.arrowUp);

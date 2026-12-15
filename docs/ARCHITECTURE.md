@@ -1352,27 +1352,57 @@ https://xtremio-xervice.web.app/credits/{type}/{id}`
 (`lib/features/credits/xtremio_credits.dart`), which asks TMDB with the
 owner's key and stores the answer for everybody
 ([xtremio-xervice/README.md](../xtremio-xervice/README.md#cast-and-crew-and-a-persons-titles)).
-**It is asked when the viewer opens the line, and once** (`TitleCredits`):
-most visits to a title never look at its credits, and the server rations
-first asks. The title's own names are drawn at once and the server's list
-takes their place when it lands. A failure, or a list of nobody, leaves the
-names. Only a `movie` or `series` with a `tt` id is asked about.
+**It is asked when the viewer opens the line** (`TitleCredits.ask`): most
+visits to a title never look at its credits, and the server rations first
+asks. The title's own names are drawn at once and the server's list takes
+their place when it lands. A failure, or a list of nobody, leaves the
+names. An ask that failed is made again the next time the line is opened.
+Nothing is asked while an ask is on its way, nor once the server has
+answered. Only a `movie` or `series` with a `tt` id is asked about.
+
+**The row leads with who made the title** (`leadingFirst`): a film's
+directors and writers, a series' creators, then the cast as billed, then
+everybody else. It is one row and not a row of cast over a row of crew: a
+second row is another level in the television's ladder, and the people a
+viewer looks for are at the front of one row either way. A series'
+directors and writers follow its cast, since they are of single episodes.
 
 A card from the server's list has a face, and the character or the job in
 TMDB's words. Every card of the row is built at once, since a remote can
 only walk to a card that exists, but a face is fetched only as the row
-reaches its card (`_CreditsRowState._reach`).
+reaches its card (`_CreditsRowState._reach`). **The row is its final
+height from the start**: a title the server is asked about keeps a face's
+room and two lines of name and two of role on every card
+(`TitleCredits.keepsFaceRoom`), so nothing under the row moves when the
+list lands. Cards are keyed by who they are, so the remote stays on its
+card when the list arrives around it.
 
 A card whose person the list can name (`personIdOf`) opens the person's
 page (`PersonScreen`, `lib/features/credits/person_screen.dart`), from
 `GET /person/{id}`. Any other card opens a search for the name, as every
 card did before. The page lists the person's titles in rows by what they
-did, in the server's order: what they are known for first, appearances as
-themselves last. The rows are `PosterRows`, Search's rows on a television,
-with a line under each name for the role and the year
-(`PosterRow.details`). A tile opens the ordinary details screen. The
-server answers a long list in parts, and `personFilling` asks again every
-three seconds, eight times at most, until it is whole.
+did, in the server's order of rows: what they are known for first,
+appearances as themselves last. Within a row the app orders them
+(`PersonSection.inViewingOrder`): what is out, newest first, then what is
+still to come, then what has no year. The year it is now is handed in
+(`PersonScreen.now`), never read inside the ordering. The rows are
+`PosterRows`, Search's rows on a television, with a line under each name
+(`PersonSection.captionOf`, `PosterRow.details`): the year first, where a
+cut at the end of the line cannot take it, then the character or the job.
+A job the row's heading already names is left out. A poster's box has the
+title's name in it until the poster arrives (`PosterTile.nameWhilePending`).
+A tile opens the ordinary details screen. The server answers a long list
+in parts, and `personFilling` asks again every three seconds, eight times
+at most, until it is whole.
+
+On a television the portrait is a stop for the remote, on a rung over the
+rows (`PosterRows.aboveTheRows`), and the page opens with the remote
+there. The first poster had it once, and coming to rest there scrolled the
+name off the top of a page with no way back up. Down or select goes to the
+first row, and up from the first row comes back and brings the header
+whole onto the screen. While the page is on its way it shows the name it
+was opened with. Lines about the person that the server cut at an
+abbreviation are ended at the sentence before (`Person.biographyShown`).
 
 The app never asks TMDB anything itself. It fetches pictures from the
 image address the server's answer names, and keeps them thirty days

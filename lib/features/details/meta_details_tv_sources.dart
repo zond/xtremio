@@ -127,7 +127,11 @@ extension _MetaDetailsTvSources on _MetaDetailsScreenState {
     // the whole list once the viewer has had the rung open.
     final hasCredits = meta != null && creditsOf(meta).isNotEmpty;
     final titleCredits = hasCredits ? _creditsOf(meta) : null;
-    if (rung == _DetailsRung.castAndCrew) titleCredits?.ask();
+    // Asked as the rung opens, and not again while it stays open: an ask
+    // that failed is made again by the next opening, not by every redraw.
+    final creditsOpen = rung == _DetailsRung.castAndCrew;
+    if (creditsOpen && !_creditsWereOpen) titleCredits?.ask();
+    _creditsWereOpen = creditsOpen;
     final credits = titleCredits?.shown ?? const <Credit>[];
     // What Back has to put away: the row [TvSourceRows] will actually draw,
     // rather than the label on its own (see [_openSourceRowDrawn]). It counts
@@ -271,7 +275,11 @@ extension _MetaDetailsTvSources on _MetaDetailsScreenState {
             children: [
               TvLadderRow(
                 level: _ladderCredits,
-                child: CreditsRow(credits: credits, onOpen: _openCredit),
+                child: CreditsRow(
+                  credits: credits,
+                  onOpen: _openCredit,
+                  faceRoom: titleCredits?.keepsFaceRoom ?? false,
+                ),
               ),
             ],
           ),

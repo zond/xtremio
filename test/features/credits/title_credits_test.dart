@@ -69,9 +69,138 @@ void main() {
 
     answer.complete(full);
     await pumpEventQueue();
-    expect(title.shown, full);
+    // Who made it first: a film's director leads its cast.
+    expect(title.shown, [full[1], full[0]]);
     expect(title.isFull, isTrue);
     expect(told, 1);
+  });
+
+  test('an ask that failed is made again by the next opening of the list, '
+      'and never while one is on its way', () async {
+    final provider = FakeCreditsProvider(answer: const CreditsFailure('503'));
+    final title = credits(provider);
+
+    title.ask();
+    // Opened again before the first has answered.
+    title.ask();
+    expect(provider.asked, hasLength(1));
+    await pumpEventQueue();
+    expect(title.isFull, isFalse);
+
+    // The server is back.
+    provider.answer = full;
+    title.ask();
+    title.ask();
+    expect(provider.asked, hasLength(2));
+    await pumpEventQueue();
+    expect(title.isFull, isTrue);
+
+    // And once it has answered, no opening asks again.
+    title.ask();
+    await pumpEventQueue();
+    expect(provider.asked, hasLength(2));
+  });
+
+  test('an ask that failed for any other reason is made again too', () async {
+    final provider = FakeCreditsProvider(answer: StateError('anything'));
+    final title = credits(provider)..ask();
+    await pumpEventQueue();
+    title.ask();
+    expect(provider.asked, hasLength(2));
+  });
+
+  test('a title the server says it does not know, or lists nobody for, is '
+      'not asked about again', () async {
+    for (final answer in <Object>[
+      const CreditsFailure('404', unknown: true),
+      const <Credit>[],
+    ]) {
+      final provider = FakeCreditsProvider(answer: answer);
+      final title = credits(provider)..ask();
+      await pumpEventQueue();
+      title.ask();
+      await pumpEventQueue();
+      expect(provider.asked, hasLength(1), reason: '$answer');
+    }
+  });
+
+  test('the row keeps a face\'s room from the start where the server is '
+      'asked about the title, and only there', () {
+    final provider = FakeCreditsProvider(answer: full);
+    expect(credits(provider).keepsFaceRoom, isTrue);
+    expect(credits(provider, type: 'channel').keepsFaceRoom, isFalse);
+    expect(credits(provider, id: 'kitsu:1').keepsFaceRoom, isFalse);
+  });
+
+  test('the list handed to the row is the same one until it changes', () async {
+    final answer = Completer<List<Credit>>();
+    final title = credits(FakeCreditsProvider(answer: answer));
+    final first = title.shown;
+    expect(identical(title.shown, first), isTrue);
+    // The screen sets the title's own names each time it builds.
+    title.own = [...own];
+    expect(identical(title.shown, first), isTrue);
+
+    title.ask();
+    answer.complete(full);
+    await pumpEventQueue();
+    expect(identical(title.shown, first), isFalse);
+    expect(identical(title.shown, title.shown), isTrue);
+  });
+
+  group('the order of the row', () {
+    Credit of(String name, CreditRole role) =>
+        Credit(name: name, role: role, query: name);
+    final everybody = [
+      of('Actor One', CreditRole.cast),
+      of('Actor Two', CreditRole.cast),
+      of('Director', CreditRole.director),
+      of('Writer', CreditRole.writer),
+      of('Creator', CreditRole.creator),
+      of('Producer', CreditRole.producer),
+      of('Composer', CreditRole.crew),
+    ];
+
+    List<String> names(String type) => [
+      for (final credit in leadingFirst(everybody, type: type)) credit.name,
+    ];
+
+    test('a film leads with who directed and wrote it, then the cast as '
+        'billed, then the rest', () {
+      expect(names('movie'), [
+        'Director',
+        'Writer',
+        'Actor One',
+        'Actor Two',
+        'Creator',
+        'Producer',
+        'Composer',
+      ]);
+    });
+
+    test('a series leads with who created it, and its episodes\' directors '
+        'and writers follow the cast', () {
+      expect(names('series'), [
+        'Creator',
+        'Actor One',
+        'Actor Two',
+        'Director',
+        'Writer',
+        'Producer',
+        'Composer',
+      ]);
+    });
+
+    test('the title\'s own names are in that order too, before the list '
+        'has been asked for', () {
+      final title = TitleCredits(
+        type: 'movie',
+        id: 'tt1',
+        provider: FakeCreditsProvider(),
+      )..own = everybody;
+      addTearDown(title.dispose);
+      expect(title.shown.first.name, 'Director');
+    });
   });
 
   test(

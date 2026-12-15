@@ -137,6 +137,7 @@ extension _MetaDetailsInfo on _MetaDetailsScreenState {
         SliverToBoxAdapter(
           child: CreditsSection(
             credits: titleCredits.shown,
+            faceRoom: titleCredits.keepsFaceRoom,
             onOpen: _openCredit,
             onOpened: titleCredits.ask,
           ),

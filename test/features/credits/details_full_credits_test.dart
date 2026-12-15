@@ -83,7 +83,7 @@ TvLadderRung rungCalled(WidgetTester tester, String label) => tester
     .firstWhere((rung) => rung.label == label);
 
 void main() {
-  Future<void> mount(
+  Future<FakeCoreClient> mount(
     WidgetTester tester,
     FakeCreditsProvider credits, {
     bool onTv = false,
@@ -130,6 +130,7 @@ void main() {
       onTv ? DeviceScope(profile: tv, child: screen) : screen,
     );
     await tester.pumpAndSettle();
+    return core;
   }
 
   /// Walks a television's remote down to the rung's header.
@@ -140,6 +141,22 @@ void main() {
     }
     fail('never reached it; the remote is on ${focusedLabel(tester)}');
   }
+
+  /// Walks the remote along the row until it is on [name].
+  Future<void> stepRightTo(WidgetTester tester, String name) async {
+    for (var i = 0; i < 12; i++) {
+      if (focusedLabel(tester) == name) return;
+      await press(tester, LogicalKeyboardKey.arrowRight);
+    }
+    fail('never reached $name; the remote is on ${focusedLabel(tester)}');
+  }
+
+  /// The names on the row's cards, left to right.
+  List<String> namesInTheRow(WidgetTester tester) => [
+    for (final credit
+        in tester.widget<CreditsRow>(find.byType(CreditsRow)).credits)
+      credit.name,
+  ];
 
   group('on a phone', () {
     testWidgets('the server is asked when the section is opened, not when '
@@ -200,12 +217,99 @@ void main() {
       expect(find.text('5 people'), findsOneWidget);
     });
 
+    testWidgets('who made the film leads the row, before the list is '
+        'asked for and after: the director, the writers, then the cast as '
+        'billed, then the rest', (tester) async {
+      final answer = Completer<List<Credit>>();
+      await mount(tester, FakeCreditsProvider(answer: answer));
+      await tester.tap(find.text(kCastAndCrewLabel));
+      await tester.pumpAndSettle();
+
+      // The title's own names, which it lists cast first.
+      expect(namesInTheRow(tester), [
+        'George A. Romero',
+        'John A. Russo',
+        'George A. Romero',
+        'Duane Jones',
+        "Judith O'Dea",
+        'Karl Hardman',
+      ]);
+      expect(
+        tester.getTopLeft(find.text('George A. Romero').first).dx,
+        lessThan(tester.getTopLeft(find.text('Duane Jones')).dx),
+      );
+
+      // The server's, which lists four actors before the director.
+      answer.complete(full);
+      await tester.pumpAndSettle();
+      expect(namesInTheRow(tester), [
+        'George A. Romero',
+        'Duane Jones',
+        "Judith O'Dea",
+        'Karl Hardman',
+        'Marilyn Eastman',
+        'Somebody Unlisted',
+      ]);
+    });
+
+    testWidgets('nothing under the row moves when the list lands, faces '
+        'and two lines of words and all', (tester) async {
+      final answer = Completer<List<Credit>>();
+      await mount(tester, FakeCreditsProvider(answer: answer));
+      await tester.tap(find.text(kCastAndCrewLabel));
+      await tester.pumpAndSettle();
+      final before = tester.getRect(find.byType(CreditsRow));
+      // A face's box on every card already, with nothing in it yet.
+      expect(find.byType(PosterImage), findsWidgets);
+
+      // Everybody with two lines of name and two of who they play.
+      answer.complete([
+        for (var i = 0; i < 6; i++)
+          actor(
+            'Somebody With A Name That Takes Two Lines $i',
+            'A Part With A Name That Takes Two Lines As Well $i',
+            300 + i,
+            photo: 'https://image.example/w185/$i.jpg',
+          ),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Somebody With A Name'), findsWidgets);
+      expect(tester.getRect(find.byType(CreditsRow)), before);
+    });
+
+    testWidgets('a server that failed is asked again when the section is '
+        'next opened, and not before', (tester) async {
+      final credits = FakeCreditsProvider(answer: const CreditsFailure('503'));
+      await mount(tester, credits);
+      await tester.tap(find.text(kCastAndCrewLabel));
+      await tester.pumpAndSettle();
+      expect(credits.asked, hasLength(1));
+      expect(find.text('Ben'), findsNothing);
+
+      // Shut. Nothing is asked for a list nobody is looking at.
+      credits.answer = full;
+      await tester.tap(find.text(kCastAndCrewLabel));
+      await tester.pumpAndSettle();
+      expect(credits.asked, hasLength(1));
+
+      await tester.tap(find.text(kCastAndCrewLabel));
+      await tester.pumpAndSettle();
+      expect(credits.asked, hasLength(2));
+      expect(find.text('Ben'), findsOneWidget);
+    });
+
     testWidgets('a tap on somebody the list knows opens their page, over '
         'the title', (tester) async {
       await mount(tester, FakeCreditsProvider(answer: full));
       await tester.tap(find.text(kCastAndCrewLabel));
       await tester.pumpAndSettle();
 
+      await tester.dragUntilVisible(
+        find.text("Judith O'Dea"),
+        find.byType(CreditsRow),
+        const Offset(-200, 0),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text("Judith O'Dea"));
       await tester.pumpAndSettle();
 
@@ -268,14 +372,100 @@ void main() {
       await stepDownToTheRung(tester);
       await press(tester, LogicalKeyboardKey.select);
       await press(tester, LogicalKeyboardKey.arrowDown);
-      await press(tester, LogicalKeyboardKey.arrowRight);
-      expect(focusedLabel(tester), "Judith O'Dea");
+      // The fifth of the title's own names, behind who made the film.
+      await stepRightTo(tester, "Judith O'Dea");
+      expect(namesInTheRow(tester).indexOf("Judith O'Dea"), 4);
 
       answer.complete(full);
       await tester.pumpAndSettle();
 
+      // The third of the server's list, and still where the remote is.
+      expect(namesInTheRow(tester).indexOf("Judith O'Dea"), 2);
       expect(focusedLabel(tester), "Judith O'Dea");
       expect(find.text('Barbra'), findsOneWidget);
+    });
+
+    testWidgets('a card the list moves far along the row takes the row '
+        'with it, so the remote is not left off the screen', (tester) async {
+      final answer = Completer<List<Credit>>();
+      await mount(tester, FakeCreditsProvider(answer: answer), onTv: true);
+      await stepDownToTheRung(tester);
+      await press(tester, LogicalKeyboardKey.select);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await stepRightTo(tester, "Judith O'Dea");
+
+      // Thirty directors nobody had heard of, ahead of her.
+      answer.complete([
+        for (var i = 0; i < 30; i++)
+          Credit(
+            name: 'Director $i',
+            role: CreditRole.director,
+            query: 'Director $i',
+            id: '${500 + i}',
+            job: 'Director',
+          ),
+        ...full,
+      ]);
+      await tester.pumpAndSettle();
+
+      expect(focusedLabel(tester), "Judith O'Dea");
+      final card = tester.getRect(find.text("Judith O'Dea"));
+      final screen = Offset.zero & const Size(1280, 900);
+      expect(screen.contains(card.topLeft), isTrue, reason: '$card');
+      expect(screen.contains(card.bottomRight), isTrue, reason: '$card');
+    });
+
+    testWidgets('nothing under the row moves when the list lands', (
+      tester,
+    ) async {
+      final answer = Completer<List<Credit>>();
+      await mount(tester, FakeCreditsProvider(answer: answer), onTv: true);
+      await stepDownToTheRung(tester);
+      await press(tester, LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      final before = tester.getSize(find.byType(CreditsRow));
+
+      answer.complete([
+        for (var i = 0; i < 6; i++)
+          actor(
+            'Somebody With A Name That Takes Two Lines $i',
+            'A Part With A Name That Takes Two Lines As Well $i',
+            300 + i,
+            photo: 'https://image.example/w185/$i.jpg',
+          ),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Somebody With A Name'), findsWidgets);
+      expect(tester.getSize(find.byType(CreditsRow)), before);
+    });
+
+    testWidgets('a server that failed is asked again when the rung is next '
+        'opened, and by nothing else', (tester) async {
+      final credits = FakeCreditsProvider(answer: const CreditsFailure('503'));
+      final core = await mount(tester, credits, onTv: true);
+      await stepDownToTheRung(tester);
+      await press(tester, LogicalKeyboardKey.select);
+      expect(credits.asked, hasLength(1));
+
+      // The screen is built again with the rung still open, as it is
+      // whenever an addon answers: that is not an opening.
+      credits.answer = full;
+      core.setState(CoreField.metaDetails, film());
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(focusedLabel(tester), kCastAndCrewLabel);
+      expect(rungCalled(tester, kCastAndCrewLabel).open, isTrue);
+      expect(credits.asked, hasLength(1));
+
+      // Shut and opened.
+      await press(tester, LogicalKeyboardKey.select);
+      expect(rungCalled(tester, kCastAndCrewLabel).open, isFalse);
+      expect(credits.asked, hasLength(1));
+      await press(tester, LogicalKeyboardKey.select);
+      expect(rungCalled(tester, kCastAndCrewLabel).open, isTrue);
+      expect(credits.asked, hasLength(2));
+      expect(find.text('Ben'), findsOneWidget);
     });
 
     testWidgets('select on a name opens that person, and Back returns to '
@@ -284,8 +474,7 @@ void main() {
       await stepDownToTheRung(tester);
       await press(tester, LogicalKeyboardKey.select);
       await press(tester, LogicalKeyboardKey.arrowDown);
-      await press(tester, LogicalKeyboardKey.arrowRight);
-      expect(focusedLabel(tester), "Judith O'Dea");
+      await stepRightTo(tester, "Judith O'Dea");
 
       await press(tester, LogicalKeyboardKey.select);
       expect(tester.widget<PersonScreen>(find.byType(PersonScreen)).id, 102);

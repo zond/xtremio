@@ -658,6 +658,11 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
   /// Made the first time the screen draws them ([_creditsOf]).
   TitleCredits? _credits;
 
+  /// Whether a television's Cast and crew rung was open when the screen
+  /// was last drawn: what tells an opening, which asks for the whole list,
+  /// from a redraw, which does not.
+  bool _creditsWereOpen = false;
+
   /// What the credits row draws for [meta], and the object to ask for
   /// more through.
   TitleCredits _creditsOf(MetaItem meta) {

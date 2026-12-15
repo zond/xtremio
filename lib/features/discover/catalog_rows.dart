@@ -737,7 +737,9 @@ class PosterRow {
 /// room, and on a television the same run into the band at the right.
 ///
 /// [before] and [after] are slivers drawn above and below the rows, in the
-/// same scroll.
+/// same scroll. On a television they are inside the rows' [TvLadder], so a
+/// [TvLadderRow] in [before] at [aboveTheRows] is a rung over the first
+/// row: a person's page stands its header there.
 class PosterRows extends StatefulWidget {
   const PosterRows({
     super.key,
@@ -747,7 +749,7 @@ class PosterRows extends StatefulWidget {
     this.after = const [],
     this.subject,
     this.ladder,
-    this.defaultFocus = false,
+    this.namesWhilePending = false,
   });
 
   final List<PosterRow> rows;
@@ -755,10 +757,12 @@ class PosterRows extends StatefulWidget {
   final List<Widget> before;
   final List<Widget> after;
 
-  /// The first row's first poster takes the remote when it is built and
-  /// nothing else has it ([FocusableTile.defaultFocus]): for a screen that
-  /// is these rows and nothing above them to stand on, a person's page.
-  final bool defaultFocus;
+  /// [PosterTile.nameWhilePending], for every tile.
+  final bool namesWhilePending;
+
+  /// A level for a [TvLadderRow] in [before]: over every row, whose levels
+  /// are their places from zero.
+  static const int aboveTheRows = -1;
 
   /// What the rows are rows of: Search's query. Rows of another subject
   /// remember nothing of the last one's.
@@ -826,7 +830,8 @@ class _PosterRowsState extends State<PosterRows> {
     // put it ([_CatalogRowsState._rowsChanging]).
     final focused = FocusManager.instance.primaryFocus;
     final at = focused == null ? null : _ladder.locate(focused)?.level;
-    if (at == null || at >= shown.length) return;
+    // A rung over the rows ([PosterRows.aboveTheRows]) is no row of these.
+    if (at == null || at < 0 || at >= shown.length) return;
     final place = _ids.indexOf(shown[at]);
     if (place < 0 || place == at) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -888,7 +893,6 @@ class _PosterRowsState extends State<PosterRows> {
           findChildIndexCallback: (key) => places[key],
           itemBuilder: (context, index) {
             final row = rows[index];
-            final isFirstRow = widget.defaultFocus && index == 0;
             final tileWidth = layout.tileWidthFor(row.posterShape);
             return Column(
               key: ValueKey(ids[index]),
@@ -918,9 +922,9 @@ class _PosterRowsState extends State<PosterRows> {
                         child: PosterTile(
                           item: item,
                           onTap: () => widget.onOpen(item),
-                          defaultFocus: isFirstRow && index == 0,
                           detail: row.details?[item.id],
                           detailLine: detailLine,
+                          nameWhilePending: widget.namesWhilePending,
                         ),
                       );
                     },

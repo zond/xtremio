@@ -9,7 +9,7 @@ library;
 
 import '../../core/core.dart';
 
-/// What somebody did on a title. In the order the row draws them.
+/// What somebody did on a title. The row draws them [leadingFirst].
 enum CreditRole {
   cast('Cast', 'Cast'),
   director('Directors', 'Director'),
@@ -115,6 +115,36 @@ List<Credit> distinctCredits(Iterable<Credit> credits) {
     for (final credit in credits)
       if (seen.add((credit.person, credit.role, credit.character, credit.job)))
         credit,
+  ];
+}
+
+/// [credits] in the order the row draws them for a title of [type]: who
+/// shaped it, then who is in it, then everybody else.
+///
+/// - A film: its directors, its writers, the cast, then the rest of the
+///   crew.
+/// - A series: its creators, the cast, then the rest of the crew. A series
+///   lists a director and a writer for every episode, dozens of each, and
+///   they are not who the series is by.
+///
+/// The cast came first once, and a film's director sat behind ninety
+/// actors, a hundred swipes along. Each group keeps the order it came in:
+/// the cast is in billing order.
+List<Credit> leadingFirst(Iterable<Credit> credits, {required String type}) {
+  final lead = type == 'series'
+      ? const [CreditRole.creator]
+      : const [CreditRole.director, CreditRole.writer];
+  final order = [
+    ...lead,
+    CreditRole.cast,
+    for (final role in CreditRole.values)
+      if (role != CreditRole.cast && !lead.contains(role)) role,
+  ];
+  final all = credits.toList();
+  return [
+    for (final role in order)
+      for (final credit in all)
+        if (credit.role == role) credit,
   ];
 }
 

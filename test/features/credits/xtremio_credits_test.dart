@@ -361,8 +361,11 @@ void main() {
       expect(film.id, 'tt2584384');
       expect(film.type, 'movie');
       expect(film.poster, '${images}w342/poster0.jpg');
-      expect(film.caption, 'Director · 2019');
-      expect(taika.sections.last.titles.single.caption, 'Blackbeard · 2022');
+      expect(taika.sections.first.captionOf(film), '2019');
+      expect(
+        taika.sections.last.captionOf(taika.sections.last.titles.single),
+        '2022 · Blackbeard',
+      );
       expect(taika.titleCount, 3);
     });
 
@@ -406,6 +409,184 @@ void main() {
         [for (final t in taika.sections.single.titles) t.name],
         ['Film 0', 'Film 1'],
       );
+    });
+  });
+
+  group('the line under a title on a person\'s page', () {
+    PersonSection section(String key, String label) =>
+        PersonSection(key: key, label: label, titles: const []);
+    PersonTitle title({String? role, int? year}) => PersonTitle(
+      id: 'tt1',
+      type: 'movie',
+      name: 'A Film',
+      role: role,
+      year: year,
+    );
+
+    test('leads with the year, which a cut at the end never takes', () {
+      final acting = section('acting', 'Actor');
+      expect(
+        acting.captionOf(title(role: 'Rosie Betzler', year: 2019)),
+        '2019 · Rosie Betzler',
+      );
+      expect(acting.captionOf(title(role: 'Viago')), 'Viago');
+      expect(acting.captionOf(title(year: 2014)), '2014');
+      expect(acting.captionOf(title()), isNull);
+    });
+
+    test('leaves out a job the row\'s heading already names', () {
+      final directing = section('directing', 'Director');
+      expect(directing.captionOf(title(role: 'Director', year: 2019)), '2019');
+      expect(directing.captionOf(title(role: 'Director')), isNull);
+      // Whatever its capitals.
+      expect(directing.captionOf(title(role: 'director', year: 2019)), '2019');
+
+      final writing = section('writing', 'Writer');
+      expect(
+        writing.captionOf(title(role: 'Screenplay', year: 2019)),
+        '2019 · Screenplay',
+      );
+      // Of several jobs, the ones the heading does not say.
+      expect(
+        writing.captionOf(title(role: 'Writer, Story', year: 2016)),
+        '2016 · Story',
+      );
+      expect(
+        section(
+          'producing',
+          'Producer',
+        ).captionOf(title(role: 'Executive Producer', year: 2021)),
+        '2021 · Executive Producer',
+      );
+    });
+
+    test('under "As themselves", leaves out a part that only says so', () {
+      final self = section('self', 'As themselves');
+      expect(self.captionOf(title(role: 'Self', year: 2020)), '2020');
+      expect(self.captionOf(title(role: 'Himself', year: 2020)), '2020');
+      expect(
+        self.captionOf(title(role: 'Self - Host', year: 2020)),
+        '2020 · Self - Host',
+      );
+      // An actor who plays somebody called Self is not that.
+      expect(
+        section('acting', 'Actor').captionOf(title(role: 'Self', year: 2020)),
+        '2020 · Self',
+      );
+    });
+  });
+
+  group('the order of a person\'s titles', () {
+    PersonTitle title(String name, int? year) => PersonTitle(
+      id: 'tt${name.hashCode.abs()}',
+      type: 'movie',
+      name: name,
+      year: year,
+    );
+
+    PersonSection acting(List<PersonTitle> titles) =>
+        PersonSection(key: 'acting', label: 'Actor', titles: titles);
+
+    List<String> names(PersonSection section, {required int thisYear}) => [
+      for (final title in section.inViewingOrder(thisYear: thisYear))
+        title.name,
+    ];
+
+    test('is what has come out, newest first, then what is still to come, '
+        'then what has no year', () {
+      // As the server sends them: newest first, the undated last.
+      final section = acting([
+        title('Two years off', 2028),
+        title('Next year', 2027),
+        title('This year', 2026),
+        title('Last year', 2025),
+        title('Old', 1995),
+        title('Undated', null),
+      ]);
+      expect(names(section, thisYear: 2026), [
+        'This year',
+        'Last year',
+        'Old',
+        'Next year',
+        'Two years off',
+        'Undated',
+      ]);
+    });
+
+    test('goes by the year it is handed, not by a clock', () {
+      final section = acting([title('A', 2027), title('B', 2026)]);
+      expect(names(section, thisYear: 2026), ['B', 'A']);
+      expect(names(section, thisYear: 2027), ['A', 'B']);
+      expect(names(section, thisYear: 2025), ['B', 'A']);
+    });
+
+    test('keeps the order it was given among titles of one year, and '
+        'sorts a list that came in no order', () {
+      final section = acting([
+        title('Old', 1995),
+        title('First of 2020', 2020),
+        title('Coming', 2030),
+        title('Second of 2020', 2020),
+        title('Third of 2020', 2020),
+        title('Sooner', 2029),
+      ]);
+      expect(names(section, thisYear: 2026), [
+        'First of 2020',
+        'Second of 2020',
+        'Third of 2020',
+        'Old',
+        'Sooner',
+        'Coming',
+      ]);
+    });
+  });
+
+  group('the lines about a person', () {
+    Person about(String? biography) => Person(
+      id: 1,
+      name: 'Somebody',
+      sections: const [],
+      biography: biography,
+    );
+
+    test('are shown as they came when they end where a sentence does', () {
+      const whole = 'An actor from New York. He has won two awards.';
+      expect(about(whole).biographyShown, whole);
+      expect(about(null).biographyShown, isNull);
+      // Cut by the server at a word, and marked by it.
+      const marked = 'An actor from New York who has won …';
+      expect(about(marked).biographyShown, marked);
+    });
+
+    test('cut at an abbreviation, end at the sentence before it', () {
+      expect(
+        about(
+          'An American actor and film producer. He received the AFI '
+          'Life Achievement Award in 2003. De Niro was presented with '
+          'the Presidential Medal of Freedom by U.S.',
+        ).biographyShown,
+        'An American actor and film producer. He received the AFI '
+        'Life Achievement Award in 2003.',
+      );
+      expect(
+        about(
+          'She is a director. She studied in London. Her first film '
+          'was made with Dr.',
+        ).biographyShown,
+        'She is a director. She studied in London.',
+      );
+    });
+
+    test('with no sentence before the cut worth keeping, say they go on', () {
+      expect(
+        about(
+          'Short. Then a very long sentence that goes on and on about '
+          'the work he did in the U.S.',
+        ).biographyShown,
+        'Short. Then a very long sentence that goes on and on about '
+        'the work he did in the U.S. …',
+      );
+      expect(about('Born in the U.S.').biographyShown, 'Born in the U.S. …');
     });
   });
 

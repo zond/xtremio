@@ -542,7 +542,7 @@ void main() {
       await press(tester, LogicalKeyboardKey.select);
       await press(tester, LogicalKeyboardKey.arrowDown);
       await press(tester, LogicalKeyboardKey.arrowRight);
-      expect(focusedLabel(tester), "Judith O'Dea");
+      expect(focusedLabel(tester), 'John A. Russo');
     }
 
     testWidgets('is where the screen opens the next time, with its rung '
@@ -555,7 +555,7 @@ void main() {
       await open(tester, film(), prefs: prefs);
 
       expect(find.byType(CreditsRow), findsOneWidget);
-      expect(focusedLabel(tester), "Judith O'Dea");
+      expect(focusedLabel(tester), 'John A. Russo');
     });
 
     testWidgets('and when the title names nobody any more, the remote goes '

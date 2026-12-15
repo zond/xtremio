@@ -111,13 +111,6 @@ final class PersonTitle {
   /// Who they played, or what they did, in the server's words.
   final String? role;
 
-  /// The line under the name on the person's page: the role and the year,
-  /// whichever of them there are.
-  String? get caption {
-    final parts = [?role, if (year case final year?) '$year'];
-    return parts.isEmpty ? null : parts.join(' · ');
-  }
-
   @override
   bool operator ==(Object other) =>
       other is PersonTitle &&
@@ -150,8 +143,100 @@ final class PersonSection {
   /// The heading over the titles.
   final String label;
 
-  /// Newest first, each title once.
+  /// Each title once, in the server's order: newest first. The page draws
+  /// them [inViewingOrder].
   final List<PersonTitle> titles;
+
+  /// [titles] as the page shows them in [thisYear]: what has come out
+  /// first, newest first, then what is still to come, soonest first, then
+  /// what has no year.
+  ///
+  /// The server's newest-first put a film two years off, which nobody can
+  /// watch, ahead of everything the person is known for. A year is all
+  /// there is to go by, so a title of [thisYear] counts as out.
+  ///
+  /// [thisYear] is handed in: nothing here reads a clock.
+  List<PersonTitle> inViewingOrder({required int thisYear}) {
+    final out = <PersonTitle>[];
+    final coming = <PersonTitle>[];
+    final undated = <PersonTitle>[];
+    for (final title in titles) {
+      final year = title.year;
+      (year == null
+              ? undated
+              : year > thisYear
+              ? coming
+              : out)
+          .add(title);
+    }
+    return [
+      ..._byYear(out, newestFirst: true),
+      ..._byYear(coming, newestFirst: false),
+      ...undated,
+    ];
+  }
+
+  /// [dated] by year, two titles of one year left in the order they came
+  /// in: a sort that says nothing about ties is given their places to
+  /// break them with.
+  static List<PersonTitle> _byYear(
+    List<PersonTitle> dated, {
+    required bool newestFirst,
+  }) {
+    final places = [for (var at = 0; at < dated.length; at++) at];
+    places.sort((a, b) {
+      final byYear = dated[a].year!.compareTo(dated[b].year!);
+      if (byYear != 0) return newestFirst ? -byYear : byYear;
+      return a.compareTo(b);
+    });
+    return [for (final at in places) dated[at]];
+  }
+
+  /// The line under [title]'s name: the year, then what the person did on
+  /// it where that says more than the heading over the row does.
+  ///
+  /// **The year comes first.** The line is one line under a narrow poster
+  /// and is cut at its end, and a character's name may be cut where a year
+  /// may not: "2019 · Jojo's mo…" still says when.
+  ///
+  /// **A job the heading already names is left out.** Under "Director",
+  /// every tile said "Director". What is left is the job that differs
+  /// ("Screenplay" under "Writer") and, for an actor, the character.
+  String? captionOf(PersonTitle title) {
+    final parts = [
+      if (title.year case final year?) '$year',
+      ?_saidBy(title.role),
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
+
+  /// [role] less whatever the heading says already, or null when nothing
+  /// is left.
+  String? _saidBy(String? role) {
+    if (role == null) return null;
+    // The server joins several jobs with a comma.
+    final kept = [
+      for (final part in role.split(', '))
+        if (!_headingSays(part.trim())) part.trim(),
+    ].where((part) => part.isNotEmpty);
+    return kept.isEmpty ? null : kept.join(', ');
+  }
+
+  bool _headingSays(String part) {
+    final said = part.toLowerCase();
+    if (said == label.toLowerCase()) return true;
+    return key == 'self' && _asThemselves.contains(said);
+  }
+
+  /// What a database calls a part that is the person: the row's heading,
+  /// "As themselves", has said it.
+  static const Set<String> _asThemselves = {
+    'self',
+    'himself',
+    'herself',
+    'themself',
+    'themselves',
+  };
 
   /// The heading for [key]. The app's own words for the keys it knows,
   /// and the server's [fallback] for one added since this build.
@@ -216,6 +301,34 @@ final class Person {
     if (to != null) return 'Died $to';
     return null;
   }
+
+  /// [biography] ending where a sentence does.
+  ///
+  /// The server sends the first few sentences, and finds their ends by a
+  /// full stop and a space. An abbreviation has both: De Niro's ended
+  /// "…the Presidential Medal of Freedom by U.S.", cut before "President".
+  /// A text that ends on an abbreviation is cut back to the sentence
+  /// before it, or failing one is marked as going on.
+  String? get biographyShown {
+    final text = biography;
+    if (text == null || !_cutShort.hasMatch(text)) return text;
+    final before = text.substring(0, text.lastIndexOf(' ') + 1);
+    final ends = _sentenceEnd.allMatches(before).toList();
+    if (ends.isNotEmpty && ends.last.end * 2 > text.length) {
+      return text.substring(0, ends.last.end).trimRight();
+    }
+    return '$text …';
+  }
+
+  /// A text whose last word is an abbreviation rather than the end of a
+  /// sentence: initials ("U.S.", "J.") or a title ("Dr.", "Jr.").
+  static final RegExp _cutShort = RegExp(
+    r'(?:^|[\s(])(?:(?:[A-Z]\.)+|(?:Mr|Mrs|Ms|Dr|Jr|Sr|St|Prof|Lt|Col|Gen|Sgt|Capt|Rev|vs)\.)$',
+  );
+
+  /// A full stop, question or exclamation mark, with any closing quote,
+  /// before a space.
+  static final RegExp _sentenceEnd = RegExp(r'''[.!?][”"')\]]?(?=\s)''');
 
   static String? _yearOf(String? date) {
     if (date == null || date.length < 4) return null;
