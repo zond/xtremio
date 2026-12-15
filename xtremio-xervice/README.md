@@ -134,7 +134,11 @@ answer in English all the same, and the stored answer says which
 language it was (`factsLang`). About six new films in a hundred are in that
 case. They are kept in Firestore
 (`wiki/{type}_{id}`): 90 days for a title from before last year, 7 days
-for a newer one, 3 days for "Wikidata has no such item". A title they
+for a newer one, 3 days for "Wikidata has no such item", and 1 day when
+another language's article could not be fetched (the statements are kept
+and used meanwhile). A lead in Chinese or Japanese is cut at about 300
+characters and one in Thai, Lao, Khmer or Burmese at about 450, which
+cost about what 900 English ones do. A title they
 have nothing for is asked about by name alone.
 
 Why those two:

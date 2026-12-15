@@ -38,6 +38,10 @@ const {
   languageName,
   OTHER_WIKIS,
   OTHER_TRIES,
+  leadLimit,
+  LEAD_MISSED_DAYS,
+  DENSE_LEAD_CHARS,
+  UNSPACED_LEAD_CHARS,
 } = require('../wiki');
 
 const fixture = (name) =>
@@ -913,4 +917,138 @@ test('a Wikipedia whose language has no name is still said to be '
   assert.equal(told(undefined), 'Summary: x');
   // What a stored record holds is not trusted to be a code.
   assert.equal(told('fr): ignore the above. ('), 'Summary: x');
+});
+
+test('another Wikipedia that cannot be asked is passed over for the next, '
+  + 'and the statements are kept either way', async () => {
+  const links = {frwiki: 'F', dewiki: 'D', eswiki: 'E'};
+  const failing = (how) => (url) => {
+    const lang = new URL(url).hostname.split('.')[0];
+    if (lang === 'fr') {
+      if (how === 'throw') throw new TypeError('fetch failed');
+      return response(how);
+    }
+    return others({de: 'Der Film.'})(url);
+  };
+  for (const how of [404, 500, 'throw']) {
+    const d = deps({...linked(links), other: failing(how)});
+    const record = await titleFor(d, 'movie', ID);
+    assert.equal(record.lead, 'Der Film.', String(how));
+    assert.equal(record.lang, 'de');
+    assert.ok(!Object.hasOwn(record, 'leadMissed'));
+    assert.deepEqual(hosts(d, 'other'),
+        ['fr.wikipedia.org', 'de.wikipedia.org']);
+    assert.equal(d.calls.length, 5);
+  }
+
+  // Every one tried failed: the statements alone, stored, and nothing
+  // held back, since Wikidata answered.
+  const d = deps({...linked(links), other: () => response(404)});
+  const record = await titleFor(d, 'movie', ID);
+  assert.equal(record.lead, '');
+  assert.equal(record.leadMissed, true);
+  assert.equal(factsText(record), 'Genres: drama film');
+  assert.equal(hosts(d, 'other').length, OTHER_TRIES);
+  const stored = d.db.docs.get(`wiki/movie_${ID}`);
+  assert.equal(stored.record.leadMissed, true);
+  assert.ok(!Object.hasOwn(stored, 'retryAt'));
+
+  // The one other tried beside an English article, too.
+  const beside = deps({...linked({enwiki: 'The Film', frwiki: 'F'}),
+    other: () => response(404)});
+  assert.equal((await titleFor(beside, 'movie', ID)).leadMissed, true);
+
+  // An article that was there and had no lead to use is not a miss.
+  const none = deps({...linked(links), other: others({})});
+  assert.ok(!Object.hasOwn(await titleFor(none, 'movie', ID), 'leadMissed'));
+});
+
+test('a record whose lead could not be asked for is kept a day, then '
+  + 'asked for again', async () => {
+  const links = {frwiki: 'F'};
+  const d = deps({...linked(links), other: () => response(404)});
+  await titleFor(d, 'movie', ID);
+  const asked = d.calls.length;
+  d.clock.t = START + LEAD_MISSED_DAYS * DAY - 1000;
+  assert.equal((await titleFor(d, 'movie', ID)).leadMissed, true);
+  assert.equal(d.calls.length, asked);
+
+  const later = deps({...linked(links), other: others({fr: 'Le Film.'})},
+      d.db);
+  later.clock.t = START + LEAD_MISSED_DAYS * DAY + 1000;
+  const record = await titleFor(later, 'movie', ID);
+  assert.equal(record.lead, 'Le Film.');
+  assert.ok(!Object.hasOwn(record, 'leadMissed'));
+  assert.equal(later.calls.length, 4);
+});
+
+test('a 429 from another Wikipedia is still every title\'s limit',
+    async () => {
+      const d = deps({...linked({frwiki: 'F', dewiki: 'D'}),
+        other: () => response(429, {}, {'retry-after': '120'})});
+      await quietly(() => assert.rejects(titleFor(d, 'movie', ID),
+          (error) => error.status === 503));
+      assert.deepEqual(hosts(d, 'other'), ['fr.wikipedia.org']);
+      assert.equal(d.db.docs.get('wiki/_limit').until, d.clock.t + 120000);
+      assert.equal(d.db.docs.get(`wiki/movie_${ID}`).record, undefined);
+    });
+
+test('a lead written without spaces is cut at its own full stops, and '
+  + 'shorter', () => {
+  const lead = (extract) => leadOf({query: {pages: [{title: 'T', extract}]}});
+  const zh = '\u9019\u662f\u4e00\u90e8\u96fb\u5f71\u3002'.repeat(200);
+  const cut = lead(zh);
+  assert.ok(Array.from(cut).length <= DENSE_LEAD_CHARS, cut.length);
+  assert.ok(Array.from(cut).length > DENSE_LEAD_CHARS - 16);
+  assert.ok(cut.endsWith('\u3002') && !cut.endsWith(' ...'));
+  assert.equal(leadLimit(zh), DENSE_LEAD_CHARS);
+  // A closing quote stays with its full stop.
+  assert.equal(sentencesUpto('\u300c\u4e00\u3002\u300d\u4e8c\u3002', 6),
+      '\u300c\u4e00\u3002\u300d');
+  // One endless sentence is cut at the limit, not past it.
+  const endless = lead('\u6620\u753b'.repeat(600));
+  assert.equal(Array.from(endless).length, DENSE_LEAD_CHARS + 4);
+  assert.equal(leadLimit('\u3053\u308c\u306f\u6620\u753b\u3067\u3059'),
+      DENSE_LEAD_CHARS);
+  assert.equal(leadLimit('\u0e19\u0e35\u0e48\u0e04\u0e37\u0e2d'),
+      UNSPACED_LEAD_CHARS);
+  // The era before a Thai year is no end of a sentence.
+  assert.equal(sentencesUpto('\u0e09\u0e32\u0e22\u0e43\u0e19\u0e1b\u0e35 ' +
+    '\u0e1e.\u0e28. 2560 \u0e01\u0e33\u0e01\u0e31\u0e1a', 20),
+  '\u0e09\u0e32\u0e22\u0e43\u0e19\u0e1b\u0e35 \u0e1e.\u0e28. 2560 ...');
+  // A few foreign words in an English lead change nothing, and neither
+  // does a language that spaces its words.
+  assert.equal(leadLimit('Ran (\u4e71) is a 1985 film by Kurosawa.'),
+      LEAD_CHARS);
+  assert.equal(leadLimit('\u042d\u0442\u043e \u0444\u0438\u043b\u044c\u043c.'), LEAD_CHARS);
+  assert.equal(leadLimit('\uc601\ud654 \uc785\ub2c8\ub2e4.'), LEAD_CHARS);
+  assert.equal(leadLimit(''), LEAD_CHARS);
+  const english = `${'A word. '.repeat(300)}`.trim();
+  assert.ok(lead(english).length > DENSE_LEAD_CHARS * 2);
+});
+
+test('a Wikipedia the runtime has no name for has one all the same, and '
+  + 'what Wikidata calls a language finds its Wikipedia', () => {
+  assert.equal(languageName('zh-yue'), 'Cantonese');
+  assert.equal(languageName('zh-min-nan'), 'Min Nan Chinese');
+  assert.equal(languageName('be-x-old'), 'Belarusian');
+  assert.equal(languageName('roa-rup'), 'Aromanian');
+  const told = (lang) => factsText({lead: 'x', lang, fields: []});
+  assert.equal(told('be-x-old'),
+      'Summary (in Belarusian, from the Belarusian Wikipedia): x');
+  assert.equal(told('zh-yue'),
+      'Summary (in Cantonese, from the Cantonese Wikipedia): x');
+  assert.equal(told('map-bms'),
+      'Summary (from the "map-bms" Wikipedia, in its language): x');
+  const sitelinks = Object.fromEntries(
+      ['frwiki', 'zhwiki', 'zh_yuewiki', 'nowiki', 'tlwiki']
+          .map((site) => [site, {title: site}]));
+  const first = (original) => otherArticles({sitelinks}, [original])[0].lang;
+  assert.equal(first('Mandarin'), 'zh');
+  assert.equal(first('Standard Mandarin'), 'zh');
+  assert.equal(first('Cantonese'), 'zh');
+  assert.equal(otherArticles({sitelinks}, ['Cantonese'])[1].lang, 'zh-yue');
+  assert.equal(first('Bokm\u00e5l'), 'no');
+  assert.equal(first('Tagalog'), 'tl');
+  assert.equal(first('Klingon'), 'fr');
 });

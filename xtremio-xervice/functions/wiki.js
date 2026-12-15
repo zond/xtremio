@@ -33,7 +33,12 @@
  * reader is a model, which reads the language, and is told it is another
  * (`summaryLabel`). The record is kept as any other, so an English
  * article written later is found when the record is next fetched
- * ([RECENT_DAYS] for a new title). A 429
+ * ([RECENT_DAYS] for a new title). An article in another language that
+ * could not be asked for (its host answered an error, or not at all) is
+ * passed over for the next, and does not lose the statements: the record
+ * is stored without a lead, marked `leadMissed`, and kept only
+ * [LEAD_MISSED_DAYS]. A lead in a script written without spaces is cut
+ * shorter ([leadLimit]), since each character costs more. A 429
  * waits as long as it says and asks again, while the caller's [seconds]
  * allow; Wikimedia's usually says 25 seconds, which no caller here allows,
  * so in practice a 429 is a failure.
@@ -85,6 +90,37 @@ const OTHER_WIKIS = ['fr', 'de', 'es', 'it', 'pt', 'ru', 'ja', 'zh', 'nl',
  * five requests.
  */
 const OTHER_TRIES = 2;
+
+/**
+ * English names of Wikipedias whose code the runtime's language names do
+ * not know (Node 22 throws on each of these), for the few that are large
+ * enough to matter. Any other such code keeps the label that quotes the
+ * code.
+ */
+const LANGUAGE_NAMES = {
+  'zh-yue': 'Cantonese',
+  'zh-min-nan': 'Min Nan Chinese',
+  'zh-classical': 'Classical Chinese',
+  'be-x-old': 'Belarusian',
+  'roa-rup': 'Aromanian',
+  'bat-smg': 'Samogitian',
+  'fiu-vro': 'Võro',
+};
+
+/**
+ * What Wikidata calls a title's original language (P364) where that is
+ * not the name of the Wikipedia it is written in: Wikidata names the
+ * spoken language, a Wikipedia the written one. Lower case.
+ */
+const ALSO_CALLED = {
+  'zh': ['mandarin', 'mandarin chinese', 'standard mandarin',
+    'standard chinese', 'taiwanese mandarin', 'cantonese'],
+  'no': ['bokmål', 'norwegian bokmål'],
+  'tl': ['tagalog'],
+  'fa': ['farsi'],
+  'pt': ['brazilian portuguese'],
+  'hi': ['hindustani'],
+};
 
 /**
  * Sitelinks that end in `wiki` and are not a Wikipedia in a language of
@@ -239,6 +275,26 @@ const KINDS = {
 
 /** How much of the lead is sent, and how many of the cast, as the bench. */
 const LEAD_CHARS = 900;
+
+/**
+ * The same for a lead written without spaces between words. Nine hundred
+ * English characters are about 150 words, some 200 tokens. Chinese and
+ * Japanese say a word in under two characters and cost a token or more
+ * each, so 300 of them say as much and cost about what the English lead
+ * does where 900 would cost four times that. Thai, Lao, Khmer and Burmese
+ * spell a word in about four characters with its marks, two or three to a
+ * token: 450.
+ */
+const DENSE_LEAD_CHARS = 300;
+const UNSPACED_LEAD_CHARS = 450;
+
+/**
+ * How long a record is kept whose lead could not be asked for, in days:
+ * the statements are worth having now, and the lead is asked for again
+ * the next time the title is, which a reader that could not reach
+ * Wikimedia also waits a day for.
+ */
+const LEAD_MISSED_DAYS = 1;
 const CAST = 6;
 
 /**
@@ -309,17 +365,44 @@ function excerpt(text, limit) {
   return `${cut.replace(/[,;:-]+$/, '')} ...`;
 }
 
+/** Sentence ends that need no space after them, and what may close one. */
+const STOPS = '\u3002\uff01\uff1f\uff61\u104b\u17d4';
+const CLOSERS = '\u300d\u300f\uff09\u201d\u2019\u3011\u300b';
+
+const DENSE = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/u;
+const UNSPACED = /[\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/u;
+
+/**
+ * About how many characters of [text] make a lead: [LEAD_CHARS], and
+ * fewer when most of its letters are of a script written without spaces
+ * ([DENSE_LEAD_CHARS], [UNSPACED_LEAD_CHARS]). Pure.
+ */
+function leadLimit(text) {
+  const letters = Array.from(text).filter((c) => /\p{L}/u.test(c));
+  const share = (script) =>
+    letters.filter((c) => script.test(c)).length * 2 > letters.length;
+  if (share(DENSE)) return DENSE_LEAD_CHARS;
+  return share(UNSPACED) ? UNSPACED_LEAD_CHARS : LEAD_CHARS;
+}
+
 /**
  * Whole sentences of [text] up to about [limit] characters; a first
  * sentence longer than that is cut at a word (`sentences_upto`).
  */
 function sentencesUpto(text, limit) {
-  const pieces = text.split(new RegExp(`(?<=[.!?])${SPACE}+`, 'u'));
+  // A full stop of Chinese, Japanese, Burmese or Khmer ends a sentence
+  // with no space after it; any closing quote or bracket goes with it.
+  const pieces = text.split(new RegExp(`(?<=[.!?])${SPACE}+|` +
+    `(?<=[${STOPS}][${CLOSERS}]*)(?![${STOPS}${CLOSERS}])${SPACE}*`, 'u'))
+      .filter(Boolean);
   const ends = new RegExp(
       `(?<![\\p{L}\\p{N}_])(?:${ABBREVIATIONS.join('|')}|[A-Z])\\.$`, 'u');
   const sentences = [];
   for (const piece of pieces) {
-    if (sentences.length && ends.test(sentences[sentences.length - 1])) {
+    // Thai ends no sentence with a full stop, so one after a Thai letter
+    // is an abbreviation's: the era before nearly every year, for one.
+    if (sentences.length && (ends.test(sentences[sentences.length - 1]) ||
+      /\p{sc=Thai}\.$/u.test(sentences[sentences.length - 1]))) {
       sentences[sentences.length - 1] += ` ${piece}`;
     } else {
       sentences.push(piece);
@@ -355,10 +438,13 @@ function isOwnArticle(answer, page) {
  * `''` when the code names none this runtime knows. Pure.
  */
 function languageName(lang) {
+  if (Object.hasOwn(LANGUAGE_NAMES, lang)) return LANGUAGE_NAMES[lang];
   try {
     const name = new Intl.DisplayNames(['en'], {type: 'language'})
         .of(String(lang));
-    return typeof name === 'string' && name.toLowerCase() !== lang ?
+    // A runtime with no name gives the code back, or a part of it.
+    return typeof name === 'string' &&
+      ![lang, ...String(lang).split('-')].includes(name.toLowerCase()) ?
       name : '';
   } catch (_) {
     return '';
@@ -387,7 +473,10 @@ function otherArticles(entity, original = []) {
     found.push({lang, title});
   }
   const rank = ({lang}) => {
-    if (wanted.includes(languageName(lang).toLowerCase())) return -1;
+    if (wanted.includes(languageName(lang).toLowerCase()) ||
+      (ALSO_CALLED[lang] ?? []).some((name) => wanted.includes(name))) {
+      return -1;
+    }
     const at = OTHER_WIKIS.indexOf(lang);
     return at < 0 ? OTHER_WIKIS.length : at;
   };
@@ -405,7 +494,7 @@ function leadOf(answer) {
   if (!isOwnArticle(answer, first)) return '';
   const text = oneSpaced(typeof first?.extract === 'string' ?
     first.extract : '');
-  return text ? sentencesUpto(text, LEAD_CHARS) : '';
+  return text ? sentencesUpto(text, leadLimit(text)) : '';
 }
 
 // --- The statements --------------------------------------------------------
@@ -494,7 +583,8 @@ function kindOf(entity) {
  * it has (P2437). [labels] is `{item: English name}`; an item with no
  * English name is left out. Pure.
  */
-function recordOf(type, qid, entity, labels, lead, lang = 'en') {
+function recordOf(type, qid, entity, labels, lead, lang = 'en',
+    leadMissed = false) {
   const series = type === 'series';
   const named = (prop) => itemIds(entity, prop)
       .map((id) => labels?.[id])
@@ -524,6 +614,8 @@ function recordOf(type, qid, entity, labels, lead, lang = 'en') {
     lead: typeof lead === 'string' ? lead : '',
     // The Wikipedia the lead is from, when it is not the English one.
     ...(typeof lang === 'string' && lang !== 'en' ? {lang} : {}),
+    // An article there was, whose lead could not be asked for: [lifetime].
+    ...(leadMissed && !lead ? {leadMissed: true} : {}),
     year,
     fields: fields.filter(([, v]) => v).map(([k, v]) => ({k, v})),
   };
@@ -536,7 +628,7 @@ function recordOf(type, qid, entity, labels, lead, lang = 'en') {
  */
 function summaryLabel(lang) {
   if (typeof lang !== 'string' || !lang || lang === 'en') return 'Summary';
-  if (!/^[a-z]{2,3}(-[a-z]{2,8}){0,2}$/.test(lang)) return 'Summary';
+  if (!/^[a-z]{2,3}(-[a-z]{1,8}){0,2}$/.test(lang)) return 'Summary';
   const name = languageName(lang);
   return name ? `Summary (in ${name}, from the ${name} Wikipedia)` :
     `Summary (from the "${lang}" Wikipedia, in its language)`;
@@ -700,17 +792,28 @@ async function fetchRecord(deps, type, id, deadline) {
       .filter(Boolean);
   const others = otherArticles(entity, original)
       .slice(0, english ? OTHER_TRIES - 1 : OTHER_TRIES);
+  let missed = false;
   for (const other of others) {
     await pause();
-    const found = await leadFor(deps, other.lang, other.title, deadline);
+    let found = '';
+    try {
+      found = await leadFor(deps, other.lang, other.title, deadline);
+    } catch (error) {
+      // A limit is the caller's with every Wikimedia host, and is
+      // recorded as one. Any other failure is this article's alone, and
+      // the statements already in hand are not thrown away with it.
+      if (error?.limitedFor) throw error;
+      missed = true;
+    }
     if (found) return recordOf(type, qid, entity, labels, found, other.lang);
   }
-  return recordOf(type, qid, entity, labels, '');
+  return recordOf(type, qid, entity, labels, '', 'en', missed);
 }
 
 /** How long a record fetched at [now] is kept, in ms. */
 function lifetime(record, now) {
   if (!record) return UNKNOWN_DAYS * DAY;
+  if (record.leadMissed) return LEAD_MISSED_DAYS * DAY;
   const thisYear = new Date(now).getUTCFullYear();
   const settled = Number.isInteger(record.year) && record.year < thisYear - 1;
   return (settled ? SETTLED_DAYS : RECENT_DAYS) * DAY;
@@ -774,6 +877,10 @@ module.exports = {
   factsText,
   otherArticles,
   languageName,
+  leadLimit,
+  LEAD_MISSED_DAYS,
+  DENSE_LEAD_CHARS,
+  UNSPACED_LEAD_CHARS,
   OTHER_WIKIS,
   OTHER_TRIES,
   kindOf,
