@@ -33,8 +33,8 @@
  * caller whose User-Agent follows the policy gets 200. See [USER_AGENT].
  *
  * **Nothing here is secret.** No key is sent. A request carries the
- * title's IMDb id or its article's name and [USER_AGENT], and nothing of
- * any viewer.
+ * title's IMDb id or its article's name and who asks ([userAgent]), and
+ * nothing of any viewer.
  *
  * **What a failure costs.** A title Wikidata has no item for is an answer
  * (`null`), kept [UNKNOWN_DAYS]. Any other failure holds the title back
@@ -52,18 +52,53 @@ const WIKIDATA = 'https://www.wikidata.org/w/api.php';
 const WIKIPEDIA = 'https://en.wikipedia.org/w/api.php';
 
 /**
- * What every request says is asking. **A placeholder that names nothing,
- * and not one to deploy with**: Wikimedia counts a generic User-Agent as
- * no identification (10 requests a minute for the address, and its policy
- * allows refusing it outright). The policy's form is
- * `name/version (contact) library/version`, the contact a website or an
- * email address. Which contact to publish is the owner's to decide.
+ * Where Wikimedia can find out what this is: the public repository.
+ */
+const CONTACT_PAGE = 'https://github.com/zond/xtremio';
+
+/**
+ * The environment variable that adds an email address to the contact
+ * (`functions/.env`, which Firebase loads into the function's
+ * environment). The source names no address: whose it is and whether to
+ * publish it is the owner's to set, and without it the repository alone
+ * is the contact, which the policy accepts.
+ */
+const CONTACT_ENV = 'WIKIMEDIA_CONTACT';
+
+/** An email address and nothing else: what [CONTACT_ENV] must hold. */
+const MAIL = /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/;
+
+/**
+ * What every request to Wikimedia says is asking, with the repository as
+ * its contact, in the form the policy gives (Policy:Wikimedia Foundation
+ * User-Agent Policy on foundation.wikimedia.org, read 2026-12-15):
+ * `<client name>/<version> (<contact information>)`, the contact "an
+ * email address, a website, or a wiki user", as in its own example
+ * `CoolBot/0.0 (https://example.org/coolbot/; coolbot@example.org)`.
+ * A generic User-Agent counts as no identification: 10 requests a minute
+ * for the address, and the policy allows refusing it outright.
  *
  * `predeploy.js` refuses to deploy while [userAgentProblem] finds fault
- * with this, so the placeholder cannot reach production by oversight.
+ * with this, so a User-Agent that names nobody cannot reach production
+ * by oversight.
  */
-const USER_AGENT =
-  'film-facts-fetcher/1.0 (server-side; one cached lookup per title)';
+const USER_AGENT = `xtremio-xervice/1.0 (${CONTACT_PAGE})`;
+
+/**
+ * The User-Agent a request carries: [USER_AGENT], with the address in
+ * [CONTACT_ENV] beside the repository when [env] holds one. Anything
+ * there that is not a plain email address is left out, so nothing else
+ * can ride in the header. Pure.
+ *
+ * **It goes to Wikimedia's two hosts and nowhere else**: no log line, no
+ * error, no stored document, no request to a model or to the catalogue
+ * may carry the contact.
+ */
+function userAgent(env = process.env) {
+  const mail = String(env?.[CONTACT_ENV] ?? '').trim();
+  if (!MAIL.test(mail)) return USER_AGENT;
+  return `xtremio-xervice/1.0 (${CONTACT_PAGE}; ${mail})`;
+}
 
 /**
  * What is wrong with [agent] as a User-Agent under Wikimedia's policy
@@ -129,6 +164,10 @@ const LIMIT_CAP_SECONDS = 60 * 60;
  * What a Wikidata item can be an instance of (P31) that says which kind
  * of title it is. Only kinds that leave no doubt: a television special or
  * a video is in neither list, and decides nothing.
+ *
+ * Each id was read from Wikidata on 2026-12-15 and is the item of the
+ * name beside it; `test/fixtures/wiki-kinds.json` holds those names and
+ * the P31 of thirteen real titles, and a test holds this list to both.
  */
 const NOT_A_TITLE = [
   'Q21191270', // television series episode
@@ -440,7 +479,10 @@ async function get(deps, base, params, deadline) {
     let response;
     try {
       response = await deps.fetch(url, {
-        headers: {'Accept': 'application/json', 'User-Agent': USER_AGENT},
+        headers: {
+          'Accept': 'application/json',
+          'User-Agent': userAgent(deps.env),
+        },
         signal: AbortSignal.timeout(Math.min(CALL_SECONDS * 1000, left)),
       });
     } catch (error) {
@@ -619,6 +661,8 @@ module.exports = {
   wantedIds,
   Refusal,
   USER_AGENT,
+  CONTACT_ENV,
+  userAgent,
   SETTLED_DAYS,
   RECENT_DAYS,
   UNKNOWN_DAYS,

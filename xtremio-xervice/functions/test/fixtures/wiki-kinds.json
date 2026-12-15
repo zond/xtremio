@@ -1,0 +1,352 @@
+{
+ "read": "2026-12-15",
+ "from": "wbgetentities props=claims on www.wikidata.org; P31 only, each statement cut down to its rank and item id. kinds: the English label of each item wiki.js names, from wbgetentities props=labels, and the kind wiki.js reads it as",
+ "titles": [
+  {
+   "qid": "Q14625947",
+   "imdb": "tt0959621",
+   "name": "Pilot",
+   "kind": "episode",
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "id": "Q21191270"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "qid": "Q1079",
+   "imdb": "tt0903747",
+   "name": "Breaking Bad",
+   "kind": "series",
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "id": "Q5398426"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "qid": "Q208048",
+   "imdb": "tt0185906",
+   "name": "Band of Brothers",
+   "kind": "series",
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "id": "Q1259759"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "qid": "Q155653",
+   "imdb": "tt0245429",
+   "name": "Spirited Away",
+   "kind": "movie",
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "id": "Q20650540"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "qid": "Q101096725",
+   "imdb": "tt11280740",
+   "name": "Severance",
+   "kind": "series",
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "id": "Q5398426"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "qid": "Q478360",
+   "imdb": "tt0306414",
+   "name": "The Wire",
+   "kind": "series",
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "id": "Q5398426"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "qid": "Q28443710",
+   "imdb": "tt5753856",
+   "name": "Dark",
+   "kind": "series",
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "id": "Q5398426"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "qid": "Q118215862",
+   "imdb": "tt18224594",
+   "name": "Blade Runner 2099",
+   "kind": "series",
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "id": "Q1259759"
+        }
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "id": "Q5398426"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "qid": "Q135470331",
+   "imdb": "tt36786185",
+   "name": "The Altruists",
+   "kind": "series",
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "id": "Q5398426"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "qid": "Q133861919",
+   "imdb": "tt36475261",
+   "name": "Pride and Prejudice",
+   "kind": "series",
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "id": "Q1259759"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "qid": "Q137926888",
+   "imdb": "tt36958312",
+   "name": "The Devil's Mouth",
+   "kind": "movie",
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "id": "Q11424"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "qid": "Q129165193",
+   "imdb": "tt32268156",
+   "name": "The Last House",
+   "kind": "movie",
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "id": "Q11424"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "qid": "Q141336617",
+   "imdb": "tt45368240",
+   "name": "You Can See Everything",
+   "kind": "movie",
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "id": "Q11424"
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "kinds": {
+  "Q21191270": {
+   "label": "television series episode",
+   "kind": "episode"
+  },
+  "Q3464665": {
+   "label": "television series season",
+   "kind": "episode"
+  },
+  "Q1983062": {
+   "label": "episode",
+   "kind": "episode"
+  },
+  "Q11424": {
+   "label": "film",
+   "kind": "movie"
+  },
+  "Q24862": {
+   "label": "short film",
+   "kind": "movie"
+  },
+  "Q506240": {
+   "label": "television film",
+   "kind": "movie"
+  },
+  "Q202866": {
+   "label": "animated film",
+   "kind": "movie"
+  },
+  "Q20650540": {
+   "label": "anime film",
+   "kind": "movie"
+  },
+  "Q24869": {
+   "label": "feature film",
+   "kind": "movie"
+  },
+  "Q93204": {
+   "label": "documentary film",
+   "kind": "movie"
+  },
+  "Q5398426": {
+   "label": "television series",
+   "kind": "series"
+  },
+  "Q1259759": {
+   "label": "miniseries",
+   "kind": "series"
+  },
+  "Q63952888": {
+   "label": "anime television series",
+   "kind": "series"
+  },
+  "Q117467246": {
+   "label": "animated television series",
+   "kind": "series"
+  },
+  "Q581714": {
+   "label": "animated series",
+   "kind": "series"
+  }
+ }
+}

@@ -20,6 +20,8 @@ const {
   sentencesUpto,
   Refusal,
   USER_AGENT,
+  CONTACT_ENV,
+  userAgent,
   userAgentProblem,
   kindOf: kindIn,
   LIMIT_DOC,
@@ -90,6 +92,8 @@ function deps(answers, db = fakeDb()) {
   const d = {
     db,
     clock,
+    // No address of the machine's own: the tests say which they send.
+    env: {},
     calls: [],
     slept: [],
     now: () => clock.t,
@@ -198,6 +202,53 @@ test('a User-Agent passes when it is a name, a version and a contact',
         'film-facts-fetcher/1.0 (server-side; one cached lookup per title)',
       ]) {
         assert.equal(typeof userAgentProblem(bad), 'string', String(bad));
+      }
+    });
+
+test('the User-Agent every request carries follows the policy and names '
+  + 'no address of its own', () => {
+  // The rule, not the wording: a name, a version, and a contact that is
+  // somewhere Wikimedia can read about this.
+  assert.equal(userAgentProblem(USER_AGENT), null);
+  assert.match(USER_AGENT, /^[\w.-]+\/[\w.-]+ \(https:\/\/[^\s;()]+\)$/);
+  // Whose address goes beside it is the owner's to set, outside the source.
+  assert.ok(!USER_AGENT.includes('@'));
+  assert.equal(userAgent({}), USER_AGENT);
+  assert.equal(userAgent(undefined), userAgent(process.env));
+});
+
+test('an address in the environment joins the contact, and nothing else '
+  + 'can', () => {
+  const with_ = userAgent({[CONTACT_ENV]: ' someone@example.org '});
+  assert.equal(userAgentProblem(with_), null);
+  assert.ok(with_.startsWith(USER_AGENT.slice(0, -1) + '; '));
+  assert.ok(with_.endsWith('; someone@example.org)'));
+  for (const bad of [
+    '',
+    'not an address',
+    'someone@example.org\r\nX-Injected: 1',
+    'someone@example.org) evil/1.0 (',
+    'someone@example.org; https://example.org/elsewhere',
+    'a@b',
+    42,
+    null,
+  ]) {
+    assert.equal(userAgent({[CONTACT_ENV]: bad}), USER_AGENT, String(bad));
+  }
+});
+
+test('every request to Wikimedia carries the environment\'s contact',
+    async () => {
+      const d = deps(FILM);
+      d.env = {[CONTACT_ENV]: 'someone@example.org'};
+      await titleFor(d, 'movie', ID);
+      assert.equal(d.calls.length, 4);
+      for (const call of d.calls) {
+        assert.equal(call.init.headers['User-Agent'], userAgent(d.env));
+        assert.ok(call.init.headers['User-Agent']
+            .includes('someone@example.org'));
+        // In the header only: never in the address asked.
+        assert.ok(!call.url.includes('example.org'), call.url);
       }
     });
 
@@ -568,6 +619,31 @@ test('other failures are the title\'s alone', async () => {
 });
 
 // --- What kind of title an item is -----------------------------------------
+
+test('real titles say the kind Wikidata had them as, and each kind\'s id '
+  + 'is the item of that name', () => {
+  // `fixtures/wiki-kinds.json`: what Wikidata answered on the day it says.
+  const real = JSON.parse(fixture('wiki-kinds.json'));
+  assert.ok(real.titles.length >= 10);
+  for (const title of real.titles) {
+    assert.equal(kindIn(title), title.kind, `${title.name} (${title.qid})`);
+  }
+  for (const kind of ['episode', 'movie', 'series']) {
+    assert.ok(real.titles.some((t) => t.kind === kind), kind);
+  }
+  // Every id the code names, by itself, and under the label read there.
+  const source = fs.readFileSync(path.join(__dirname, '..', 'wiki.js'), 'utf8');
+  const block = source.slice(source.indexOf('const NOT_A_TITLE'),
+      source.indexOf('/** How much of the lead is sent'));
+  const named = [...block.matchAll(/'(Q\d+)', \/\/ (.+)/g)]
+      .map(([, id, label]) => [id, label]);
+  assert.deepEqual(named.map(([id]) => id).sort(),
+      Object.keys(real.kinds).sort());
+  for (const [id, label] of named) {
+    assert.equal(label, real.kinds[id].label, id);
+    assert.equal(kindIn({claims: {P31: [item(id)]}}), real.kinds[id].kind, id);
+  }
+});
 
 test('an item says which kind of title it is, when it leaves no doubt',
     () => {

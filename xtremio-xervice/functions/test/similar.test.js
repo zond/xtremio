@@ -1753,6 +1753,83 @@ test('a re-ask that never reaches the model is not counted',
       assert.equal(db.docs.get(DOC).model, 'gemini-old');
     }));
 
+// --- The contact goes to Wikimedia and to nobody else ----------------------
+
+test('the contact Wikimedia is given reaches no model, no catalogue, no '
+  + 'log and no stored document', async () => {
+  const {USER_AGENT, CONTACT_ENV, userAgent} = require('../wiki');
+  const MAIL = 'zqx-contact@example.org';
+  // The repository's address, which the source carries, and the address
+  // the environment adds: neither may leave by another road.
+  const page = /\((https:[^\s;()]+)/.exec(USER_AGENT)[1];
+  const secret = [MAIL, page, USER_AGENT];
+  const lines = [];
+  const [log, warn, error] = [console.log, console.warn, console.error];
+  console.log = console.warn = console.error =
+    (...args) => lines.push(args.join(' '));
+  const runs = [];
+  try {
+    // Wikimedia answering, knowing nothing, failing and limiting; the
+    // model answering and failing over; and the scheduled pass.
+    const limited = () => ({status: 429, ok: false,
+      headers: {get: () => '40'}, json: async () => ({})});
+    for (const wiki of [wikiKnows, wikiKnowsNothing, wikiDown, limited]) {
+      for (const answers of [[luna('Ghost in the Shell')],
+        [response(500, {})]]) {
+        const d = deps(fakeDb(), answers);
+        d.env = {[CONTACT_ENV]: MAIL};
+        d.fallback = [gemini('Ghost in the Shell')];
+        d.wiki = wiki;
+        const res = await get(d);
+        assert.equal(res.statusCode, 200);
+        lines.push(JSON.stringify(res.body ?? null),
+            JSON.stringify(res.headers ?? null));
+        runs.push(d);
+      }
+    }
+    const db = fakeDb();
+    storeOld(db);
+    const pass = deps(db, [luna('Ghost in the Shell')]);
+    pass.env = {[CONTACT_ENV]: MAIL};
+    pass.wiki = wikiKnows;
+    await revalidatePass(pass, KEYS);
+    runs.push(pass);
+  } finally {
+    console.log = log;
+    console.warn = warn;
+    console.error = error;
+  }
+  let toWikimedia = 0;
+  for (const d of runs) {
+    for (const call of d.calls) {
+      const sent = [call.url, JSON.stringify(call.init?.headers ?? {}),
+        String(call.init?.body ?? '')].join('\n');
+      if (isWiki(call.url)) {
+        toWikimedia++;
+        assert.equal(call.init.headers['User-Agent'], userAgent(d.env));
+        assert.ok(call.init.headers['User-Agent'].includes(MAIL));
+        // In that one header, and not in the address asked.
+        assert.ok(!secret.some((s) => call.url.includes(s)), call.url);
+        continue;
+      }
+      for (const s of secret) {
+        assert.ok(!sent.includes(s),
+            `${new URL(call.url).hostname} was sent the contact`);
+      }
+    }
+    for (const [path, doc] of d.db.docs) {
+      for (const s of secret) {
+        assert.ok(!JSON.stringify(doc).includes(s), `${path} holds it`);
+      }
+    }
+  }
+  assert.ok(toWikimedia > 0);
+  assert.ok(runs.some((d) => d.asked > 0) && runs.some((d) => d.fellBack > 0));
+  for (const line of lines) {
+    for (const s of secret) assert.ok(!line.includes(s), line);
+  }
+});
+
 // --- Nothing of TMDB's reaches a model, by any road ------------------------
 
 test('text from Cinemeta and from TMDB reaches no model, through any '

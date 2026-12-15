@@ -3,8 +3,8 @@
 //
 // Today that is one thing. Every request to Wikipedia and Wikidata says
 // who is asking (`USER_AGENT` in `wiki.js`), and Wikimedia's policy wants
-// a name, a version and a contact there. The source carries a placeholder
-// until the owner has chosen which contact to publish.
+// a name, a version and a contact there. A value that names nobody gets
+// a twentieth of the requests, so it must not go out by oversight.
 
 const {USER_AGENT, userAgentProblem} = require('./wiki');
 

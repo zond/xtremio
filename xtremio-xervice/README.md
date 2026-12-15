@@ -152,12 +152,16 @@ Why those two:
 together, and a title takes four requests. A caller with a generic
 User-Agent gets 10 requests a minute for its address. One whose
 User-Agent follows Wikimedia's policy (a name, a version and a contact: a
-website or an email address) gets 200. `USER_AGENT` in `wiki.js` is a
-placeholder that names nothing. **Set it to a policy-compliant value
-before deploying**: at 10 a minute, shared with whatever else leaves
-Google's addresses, most titles would be answered by name alone.
-`firebase deploy` runs `functions/predeploy.js` first, which refuses while
-the value is not of that form. A fetch that fails holds that title back
+website or an email address) gets 200. `USER_AGENT` in `wiki.js` names
+this service and the repository as its contact, which is that form. An
+email address joins the contact when `WIKIMEDIA_CONTACT` holds one
+(`functions/.env`, which Firebase loads into the function); the source
+names none. The contact goes to Wikimedia's two hosts in that one header
+and nowhere else: not to a model, the catalogue, a log or a stored
+document. `firebase deploy` runs `functions/predeploy.js` first, which
+refuses while `USER_AGENT` is not of that form: at 10 a minute, shared
+with whatever else leaves Google's addresses, most titles would be
+answered by name alone. A fetch that fails holds that title back
 15 minutes. A 429 that cannot be waited out holds every title back for as
 long as it says (`wiki/_limit`), since the limit is on the caller.
 
