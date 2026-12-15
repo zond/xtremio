@@ -301,6 +301,17 @@ since the model is told. It measures whether sending the facts with the
 title would help the app. With more than one run, the table also gives
 the lowest and highest per-run mean and their standard deviation.
 
+Three more told levels go with it. `T0` is the app's question alone,
+with a separate call that asks who directed the film and what it is
+about, so each answer is marked known or not known. `T2L` adds up to
+four earlier films of each director and writer, as N2 does. `T3` adds
+the key's `card` under "What viewers and critics say it is like:".
+`KEYS_DIR=keys_recent` runs against another directory of keys. A key
+with a `tmdb` id is described from that film, without a search, and the
+unrated titles go to that directory's own pool,
+`pool_unrated_recent.json`. `PAUSE=2` spaces the calls for OpenRouter's
+limit.
+
 **`knowledge_edge.py`** asks where a model's knowledge of films ends. It
 takes the most voted films on TMDB for each month from January 2025 to
 November 2026, two a month. Each model gets the title and year only, and
@@ -346,8 +357,8 @@ carry `match`, or nothing is written.
 
 `tests/` holds offline tests for the matching, the scoring, the pool and
 its lock, the run files, both lists, the blind descriptions and their
-scrubbing, the nameless levels, the told level, the knowledge edge and
-the unknown-film screen. They reach no network and need no key:
+scrubbing, the nameless levels, the told levels, the keys directory, the knowledge
+edge and the unknown-film screen. They reach no network and need no key:
 
 ```bash
 python3 -m unittest discover -s tests
@@ -386,6 +397,155 @@ chosen here and named in `xtremio-xervice/functions/similar.js`, and these
 numbers are what that choice rests on.
 
 ## What was measured
+
+### 2026-12-15, six films the models do not know
+
+This is the test the rounds below could not run: suggestions for a film
+the model has never met. `keys_recent/` holds keys for six films of 2026.
+The unknown-film screen found that neither model knows *The Last
+House*, *The Devil's Mouth* or *You Can See Everything*. Flash-lite also
+does not know *Obsession*, *Send Help* or *Disclosure Day*, which Luna
+knows. The keys were built by Claude Fable 5.2 from reviews and
+interviews, before any model's suggestions were seen. Each has a `card`:
+what the film is like to watch, and what is at its centre.
+
+`KEYS_DIR=keys_recent` runs `blind_bench.py` against these keys. It
+describes each film from the key's TMDB id, and pools unrated titles in
+`pool_unrated_recent.json`. Every level asks the app's question about
+the film by name, word for word, and adds more after it:
+
+* **T0** is the question alone, as the app asks it today. A separate
+  call asks who directed the film and what it is about. An answer counts
+  as known when the director is right and the premise is a premise.
+* **T2** adds the TMDB facts, as in the round on the title with the
+  facts below.
+* **T2L** adds up to four earlier films of each director and writer:
+  "From the director of: ...".
+* **T3** adds the key's card under "What viewers and critics say it is
+  like:". It stands for an online research step. The card was written
+  by the key's author, so T3 is an upper bound on what a description
+  can buy.
+
+Luna and Flash-lite ran three times at each level. Astra ran once at T0
+and T2L. The raw answers are in `results/2026-12-15-recent/`. The round
+cost $0.35.
+
+The knowledge probe agreed with the screen on every answer. Luna knew
+*Obsession*, *Send Help* and *Disclosure Day* in all 9 answers, and
+none of the other three. Flash-lite knew none in 18. Astra knew the
+same three as Luna.
+
+Lift over chance, the mean over films, then the lowest and highest
+per-run mean, then the share of the answer the keys rate. A star marks
+a share under 0.6: those scores rest on a small part of the answer.
+
+| unknown to both | T0 | T2 | T2L | T3 |
+|---|---|---|---|---|
+| `gpt-6-luna` | no score, in key 0.02* | +0.22 (0.21-0.22), 0.79 | +0.24 (0.21-0.27), 0.77 | +0.24 (0.23-0.25), 0.89 |
+| `gemini-3.1-flash-lite` | no score, in key 0.02* | +0.22 (0.20-0.25), 0.79 | +0.21 (0.20-0.22), 0.92 | +0.24 (0.22-0.24), 0.80 |
+| `gpt-6.3-astra` | no score, in key 0.03* | | +0.24, 0.93 | |
+
+| unknown to Flash-lite only | T0 | T2 | T2L | T3 |
+|---|---|---|---|---|
+| `gpt-6-luna` (knows them) | +0.26 (0.26-0.27), 0.83 | +0.25 (0.24-0.26), 0.81 | +0.23 (0.23-0.23), 0.76 | +0.23 (0.21-0.25), 0.74 |
+| `gemini-3.1-flash-lite` | +0.02 (-0.03-0.12), 0.10* | +0.20 (0.17-0.23), 0.59* | +0.23 (0.20-0.26), 0.60 | +0.20 (0.18-0.30), 0.53* |
+| `gpt-6.3-astra` (knows them) | +0.30, 0.90 | | +0.29, 0.97 | |
+
+"No score" means the T0 answers named almost nothing the keys rate. Of
+180 T0 titles for the films unknown to both, 4 are rated. All four are
+*It Comes at Night*, a 5 for *The Last House*, named by all three
+models. Those answers wait on the pool. By film, lift / in key:
+
+| film | chance | Luna T0 | Luna T2 | Luna T2L | Luna T3 | Flash T0 | Flash T2 | Flash T2L | Flash T3 |
+|---|---|---|---|---|---|---|---|---|---|
+| *The Last House* | 0.38 | (1 title) | +0.26 / 0.57* | +0.28 / 0.53* | +0.26 / 0.87 | (2 titles) | +0.31 / 0.63 | +0.28 / 0.83 | +0.31 / 0.73 |
+| *The Devil's Mouth* | 0.44 | none | +0.23 / 0.97 | +0.26 / 1.00 | +0.26 / 0.97 | none | +0.20 / 0.93 | +0.18 / 0.97 | +0.20 / 0.97 |
+| *You Can See Everything* | 0.46 | none | +0.16 / 0.83 | +0.17 / 0.77 | +0.20 / 0.83 | none | +0.17 / 0.80 | +0.16 / 0.97 | +0.19 / 0.70 |
+| *Obsession* | 0.44 | +0.17 / 0.83 | +0.14 / 0.60 | +0.08 / 0.50* | +0.08 / 0.53* | -0.04 / 0.03* | +0.09 / 0.63 | +0.15 / 0.60 | +0.01 / 0.10* |
+| *Send Help* | 0.41 | +0.29 / 0.83 | +0.29 / 0.90 | +0.28 / 0.87 | +0.27 / 0.80 | -0.11 / 0.10* | +0.19 / 0.50* | +0.21 / 0.53* | +0.27 / 0.70 |
+| *Disclosure Day* | 0.36 | +0.33 / 0.83 | +0.32 / 0.93 | +0.34 / 0.90 | +0.34 / 0.90 | +0.21 / 0.17* | +0.32 / 0.63 | +0.34 / 0.67 | +0.32 / 0.80 |
+
+Astra at T0 and T2L: *The Last House* (1 title) and +0.25, *The Devil's
+Mouth* none and +0.25, *You Can See Everything* none and +0.21,
+*Obsession* +0.27 and +0.25, *Send Help* +0.30 and +0.28, *Disclosure
+Day* +0.33 and +0.35. No answer named its own film.
+
+What T0 does with a film it does not know. Every model guessed from
+the words of the title, and the guess was the wrong kind of film:
+
+* *The Devil's Mouth*, a shark in flooded caves, got folk horror and
+  possession: *The Wicker Man*, *The Witch*, *Hagazussa*, *When Evil
+  Lurks*. Flash-lite gave slow crime and arthouse: *Cure*, *Burning*,
+  *Memories of Murder*. No T0 answer named a shark, cave or creature
+  film.
+* *The Last House*, a family sealed in by a monstrous rain, got haunted
+  houses: *The Lodge*, *The Night House*, *The Others*.
+* *You Can See Everything*, Nathan Fielder's film about Elizabeth
+  Holmes, got quiet arthouse: Hong Sang-soo for Luna, *Past Lives* and
+  *Aftersun* for Flash-lite and Astra. No T0 answer named a documentary.
+* Flash-lite read *Send Help* as a sitcom title (*Insecure*, *Atlanta*,
+  *The Bear*) and *Obsession* as an erotic thriller (*Damage*,
+  *Unfaithful*). 65 of its 180 T0 titles were series.
+* Luna sometimes refuses instead. 3 of its 9 T0 answers for the films
+  it does not know were empty lists.
+
+With T2L the same models answered with the right kind of film: shark
+and cave films for *The Devil's Mouth* (*47 Meters Down: Uncaged*,
+*The Descent*), *A Quiet Place* and *10 Cloverfield Lane* for *The Last
+House*, *The Rehearsal* and *The Jinx* for *You Can See Everything*.
+
+What this supports:
+
+* **Title only fails for an unknown film.** It answers a different film,
+  one the title's words suggest. The keys rate 2 to 3 percent of those
+  answers, so the lift cannot be given yet. By eye few of those titles
+  will rate well. Flash-lite on the three films only it does not know
+  scores +0.02, with 0.10 of its answer rated.
+* **The facts recover most of it.** At T2 the films unknown to both
+  score +0.22 for both models. On the three films only Flash-lite does
+  not know, Flash-lite at T2 to T2L (+0.20 to +0.23) is near Luna told
+  (+0.26), which knows them.
+* **Lineage adds nothing clear.** T2L is within the run ranges of T2
+  for both models, up or down by 0.03 at most. Astra at T2L scores as
+  the others do.
+* **The card adds little beyond the facts.** On the films unknown to
+  both, T3 is level with T2L for Luna and 0.03 above it for Flash-lite,
+  at the edge of its run range. On *Obsession* the card took Flash-lite
+  to titles the key does not rate: its share in the key fell from 0.60
+  to 0.10. Rating the pool may change that.
+* **A model that does not know a film behaves like any other.** On the
+  films unknown to both, Luna, Flash-lite and Astra all score +0.21 to
+  +0.24 with the facts. At T0 all three guess from the title. Luna's
+  lead over Flash-lite comes from knowing films, and it is gone when
+  neither knows the film.
+* **Facts cost a model that knows the film little.** Luna on its three
+  known films goes from +0.26 told to +0.23 to +0.25. That is within
+  0.03, except *Obsession*, whose score at T2L and T3 is soft.
+
+Read with care:
+
+* **The keys were built from research, not from watching.** Claude Fable
+  5.2 wrote them, and the cards, from reviews and interviews. Some
+  entries came from the director's filmography, so a lineage line can
+  name a rated title.
+* **The keys had never met a model's suggestions.** 256 titles are
+  unrated: 41 to 59 per film, and 21 for *Disclosure Day*. Until they
+  are rated, T0 for the unknown films has no score, and every starred
+  score can move. TMDB confirmed 254 of the 256. The other two are *The
+  Blackcoat's Daughter* (2015), which TMDB dates 2017.
+* **Three runs and six films.** The two groups are three films each.
+  The *You Can See Everything* overview names Elizabeth Holmes, which
+  says more than most overviews.
+* **Lineage is thin where TMDB is.** Nathan Fielder's line names four
+  short films, since *The Rehearsal* is a series. *Obsession*'s director
+  has one earlier film.
+
+**What follows.** Rate `pool_unrated_recent.json`, then score the
+saved answers again with `KEYS_DIR=keys_recent blind_bench.py --rescore
+results/2026-12-15-recent/calls_recent_*.jsonl`. That gives T0 its
+number. Until then the evidence says: for a film the model does not
+know, send the facts. Any of these models then does about as well as
+the others.
 
 ### 2026-12-15, films the models do not know
 
@@ -1043,11 +1203,13 @@ otherwise pass as a real result:
   repeated bench, 95 only from the blind runs, 55 from the nameless
   runs, which wander further than a told answer, and 12 from the T2
   runs. Two are older.
-* **The blind case is measured only on films the models know.** Taking
-  every name out did not change that: the models still named the films.
-  `results/2026-12-15-unknown/unknown_films.tsv` lists 43 films neither
-  model could name and 65 only Flash-lite could not. Nobody has written
-  keys for them yet.
+* **Six films the models do not know have keys now** (`keys_recent/`,
+  the 2026-12-15 round on them). The other films in
+  `results/2026-12-15-unknown/unknown_films.tsv` have none.
+* **The recent keys' pool is unrated.** The 2026-12-15 round on films
+  the models do not know left 256 titles in `pool_unrated_recent.json`
+  (not committed). T0 for the films unknown to both models has no score
+  until they are rated.
 * **The facts with the title are unshipped.** They lift Flash-lite by
   0.08 on the obscure four and cost Luna nothing (the 2026-12-15 section
   on the title with the facts). The function would need TMDB to send

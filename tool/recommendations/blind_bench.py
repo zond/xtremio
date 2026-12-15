@@ -34,12 +34,28 @@ model has never heard of. Four nameless levels take the names away:
       Without an article or those sections, N3 is N1 and the notes say so.
   N4  N2 and N3 together.
 
-One told level asks whether the facts help a model that is also told
-the title:
+Four told levels ask the app's own question about the film, by name,
+word for word, and add more after it each time:
 
-  T2  the app's own question about the film, by name, word for word,
-      then "What is known about it:" and L2 with the title left in.
-      There is no recognition call at T2: the model is told.
+  T0  the app's question alone: the title and the year, as production
+      asks today. A second, separate call asks the model who directed
+      the film and what it is about, "unknown" allowed
+      (`knowledge_edge.py`'s question), so each answer is marked known
+      or not known by that model that day.
+  T2  then "What is known about it:" and L2 with the title left in.
+  T2L T2, then one line per principal naming up to four earlier films,
+      as N2 does: "From the director of: ...". Here a co-director or
+      co-writer is named, since the credits above name them anyway.
+  T3  T2L, then "What viewers and critics say it is like:" and the
+      key's `card`. The card stands for a research step a function
+      could not do by itself, so T3 is an upper bound on what a
+      description can buy.
+
+There is no recognition call at a told level: the model is told.
+
+`KEYS_DIR=keys_recent` scores against another directory of keys
+(`recommend_bench.KEYS_DIR`). A key with a `tmdb` id is described from
+that TMDB film, not from a search by title.
 
 The film's own title, and its obvious variants, are replaced by "this
 film" in every text the model sees at L1 to N4 (`scrub`). A target with no reviews
@@ -62,9 +78,10 @@ pool, as the bench does:
   python3 blind_bench.py [provider:model ...]            RUNS=3 LEVELS=1,2,3
   LEVELS=N1,N2,N3,N4 python3 blind_bench.py [provider:model ...]
   LEVELS=T2 RUNS=5 python3 blind_bench.py [provider:model ...]
+  KEYS_DIR=keys_recent LEVELS=T0,T2,T2L,T3 python3 blind_bench.py [provider:model ...]
   python3 blind_bench.py --describe [out.json]            prints the descriptions
   python3 blind_bench.py --rescore runs/blind-....jsonl   asks nothing
-  LEVELS=... python3 blind_bench.py --again runs/blind-....jsonl
+  PAUSE=2 LEVELS=... python3 blind_bench.py --again runs/blind-....jsonl
                           asks the failed calls again; LEVELS must name
                           every level in the file
 """
@@ -76,9 +93,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, "cache")
 DEFAULT_MODELS = rb.DEFAULT_MODELS
 RUNS = int(os.environ.get("RUNS", "3"))
+# Seconds between calls. OpenRouter limits a new account's calls a minute.
+PAUSE = float(os.environ.get("PAUSE", "1"))
 NAMELESS = ("N1", "N2", "N3", "N4")
-# Told levels: the title is given, and the facts with it.
-TOLD = ("T2",)
+# Told levels: the title is given, and from T2 on the facts with it.
+TOLD = ("T0", "T2", "T2L", "T3")
 
 
 def parse_levels(text):
@@ -93,8 +112,10 @@ def parse_levels(text):
             out.append(int(item.lstrip("L")))
         elif item in NAMELESS or item in TOLD:
             out.append(item)
+        elif item == "T2+L":
+            out.append("T2L")
         else:
-            sys.exit(f"LEVELS: {item!r} is not 1, 2, 3, N1, N2, N3, N4 or T2")
+            sys.exit(f"LEVELS: {item!r} is not 1, 2, 3, N1, N2, N3, N4, T0, T2, T2L or T3")
     return out
 
 
@@ -129,6 +150,8 @@ RECOGNISE = ("Which film is this? Answer JSON only: "
              '{"title":"","year":0}. If you cannot tell, answer '
              '{"title":"unknown","year":0}.')
 RECOGNISE_SYSTEM = "You identify films. JSON only."
+# T3's heading for the key's card.
+CARD_HEADING = "What viewers and critics say it is like:"
 
 
 def prompt_for(description):
@@ -145,13 +168,25 @@ def told_prompt(target, description):
 
 
 def description(subj, level):
-    """The text [subj] is described with at [level]. T2's is L2 with the
-    title left in, kept apart from `levels`, which never name the film."""
-    return subj["told"] if level in TOLD else subj["levels"][level]
+    """The text [subj] is described with at [level]. A told level's text
+    names the film, so it is kept apart from `levels`, which never do.
+    T0 has none."""
+    if level == "T0":
+        return ""
+    if level == "T2":
+        return subj["told"]
+    if level in TOLD:
+        if level not in subj.get("told_levels", {}):
+            raise LookupError(f"{subj['target']} has no {level}: build it with told={level!r}")
+        return subj["told_levels"][level]
+    return subj["levels"][level]
 
 
 def question(subj, level):
-    """What the model is asked about [subj] at [level]."""
+    """What the model is asked about [subj] at [level]. T0 is the app's
+    question alone, word for word."""
+    if level == "T0":
+        return rb.prompt_for(subj["target"])
     if level in TOLD:
         return told_prompt(subj["target"], description(subj, level))
     return prompt_for(subj["levels"][level])
@@ -353,14 +388,18 @@ def describe(d, level):
     return "\n".join(lines), notes
 
 
-def subject(target, directory=None, nameless=False, rewrite=None):
+def subject(target, directory=None, nameless=False, rewrite=None, tmdb_id=None, card=None,
+            told=()):
     """Everything the bench needs about [target]: TMDB's detail, the names
     to scrub, and the scrubbed description at each level, with notes.
 
     With [nameless], the levels N1 to N4 too (see [nameless_levels]);
-    [rewrite] stands in for the rewriting model, for a test."""
+    [rewrite] stands in for the rewriting model, for a test. [tmdb_id],
+    when the key gives one, is the film; otherwise TMDB is searched by
+    title and year. [told] names the told levels beyond T2 to build
+    (T2L, T3); T3 needs [card]."""
     title, year = name_and_year(target)
-    movie_id = find(title, year, directory)
+    movie_id = tmdb_id or find(title, year, directory)
     if movie_id is None:
         raise LookupError(f"TMDB has no film {target}")
     d = details(movie_id, directory)
@@ -371,11 +410,26 @@ def subject(target, directory=None, nameless=False, rewrite=None):
         levels[level] = scrub(text, names)
     subj = {"target": target, "tmdb_id": movie_id, "title": title, "year": year,
             "names": names, "levels": levels, "notes": notes,
-            "told": describe(d, 2)[0],
+            "told": describe(d, 2)[0], "date": d.get("release_date") or "",
             "director": [c["name"] for c in d.get("credits", {}).get("crew", [])
                          if c.get("job") == "Director"]}
+    if "T2L" in told or "T3" in told:
+        if "T3" in told and not str(card or "").strip():
+            raise LookupError(f"{target}: the key has no card, so there is no T3")
+        told_levels(subj, d, directory, card if "T3" in told else None)
     if nameless:
         nameless_levels(subj, d, directory, rewrite or rewrite_with_model)
+    return subj
+
+
+def told_levels(subj, d, directory, card=None):
+    """Add T2L, and T3 when there is a [card], to [subj]: the L2 facts
+    with the title, then the principals' earlier films by name, then
+    the card."""
+    t2l = subj["told"] + "\n" + "\n".join(lineage(d, directory, named=True))
+    subj["told_levels"] = {"T2L": t2l}
+    if card:
+        subj["told_levels"]["T3"] = f"{t2l}\n{CARD_HEADING}\n{str(card).strip()}"
     return subj
 
 
@@ -518,12 +572,16 @@ def principals(d):
     return [("director", p) for p in directors] + [("writer", p) for p in writers]
 
 
-def lineage(d, directory=None):
+def lineage(d, directory=None, named=False):
     """One line per principal of TMDB detail [d], naming their earlier
-    films and never them."""
+    films. The principal is never named, unless [named] is set and there
+    is more than one of that role: then "the co-director Ada Reel"
+    says whose films they are."""
     people = principals(d)
     directors = sum(1 for role, _ in people if role == "director")
     writers = len(people) - directors
+    crew = (d.get("credits") or {}).get("crew", [])
+    name_of = {c.get("id"): c.get("name") for c in crew}
     found = []
     for role, person in people:
         films = earlier_films(person_credits(person, directory), role,
@@ -532,12 +590,17 @@ def lineage(d, directory=None):
         same = next((f for f in found if f[0] == role and f[2] == films), None)
         if same:
             same[1] += 1
+            same[3].append(name_of.get(person))
         else:
-            found.append([role, 1, films])
+            found.append([role, 1, films, [name_of.get(person)]])
     lines = []
-    for role, count, films in found:
+    for role, count, films, who_named in found:
         many = (directors if role == "director" else writers) > 1
-        who = (f"the co-{role}s" if count > 1 else f"a co-{role}") if many else f"the {role}"
+        if named and many and all(who_named):
+            who = (f"the co-{role}s {' and '.join(who_named)}" if count > 1
+                   else f"the co-{role} {who_named[0]}")
+        else:
+            who = (f"the co-{role}s" if count > 1 else f"a co-{role}") if many else f"the {role}"
         if films:
             lines.append(f"From {who} of: {', '.join(films)}.")
         else:
@@ -723,13 +786,32 @@ def drop_itself(record, subj):
     return rb.drop_itself(record, itself(subj))
 
 
+def knowledge(spec, subj):
+    """The T0 probe, a separate call: title and year only, who directed
+    it and what is it about (`knowledge_edge.ask`). `known` is True when
+    the director is right and the premise does not admit to knowing
+    nothing (`unknown_screen.admits_nothing`), False when the model
+    does not know the film, and None when the call failed."""
+    import knowledge_edge as ke, unknown_screen as us
+    film = {"id": subj["tmdb_id"], "title": subj["title"],
+            "date": subj.get("date") or f"{subj['year']}", "directors": subj["director"]}
+    r = ke.ask(spec, film)
+    out = {k: r.get(k) for k in ("director", "premise", "verdict", "seconds", "cost", "error")}
+    out["admits_nothing"] = None if r.get("error") else us.admits_nothing(r.get("premise"))
+    out["known"] = None if r.get("error") else (r.get("verdict") == "right"
+                                               and not out["admits_nothing"])
+    return out
+
+
 def ask(spec, subj, level, run):
-    """One blind answer and its recognition check, as one record."""
+    """One answer, and its recognition check or knowledge probe, as one record."""
     record = rb.ask(spec, subj["target"], question(subj, level), script="blind_bench.py")
     record.update(level=level, run=run, notes=subj["notes"])
     drop_itself(record, subj)
     # Told the title, there is nothing to recognise.
     record["recognition"] = None if level in TOLD else recognise(spec, subj, level)
+    if level == "T0":
+        record["knowledge"] = knowledge(spec, subj)
     return record
 
 
@@ -743,7 +825,7 @@ def collect(spec, subjects, log, levels=None, runs=None):
                 records.append(record)
                 if record["error"]:
                     print(f"    {subj['target']} {label(level)}: {record['error'][:90]}")
-                time.sleep(1)
+                time.sleep(PAUSE)
     return records
 
 
@@ -762,10 +844,13 @@ def again(records, subjects, log):
         subj = by_target[r["target"]]
         if failed(r.get("error")):
             r = ask(r["model"], subj, r["level"], r["run"])
-            time.sleep(1)
+            time.sleep(PAUSE)
         elif failed((r.get("recognition") or {}).get("error")):
             r = {**r, "recognition": recognise(r["model"], subj, r["level"])}
-            time.sleep(1)
+            time.sleep(PAUSE)
+        elif failed((r.get("knowledge") or {}).get("error")):
+            r = {**r, "knowledge": knowledge(r["model"], subj)}
+            time.sleep(PAUSE)
         log.write(r)
         out.append(r)
     return out
@@ -855,11 +940,14 @@ def table(by_model, keys, reality):
             pool += result["pool"]
             ob, al, nob, nal = lifts(result, keys)
             seen = sum(bool((r.get("recognition") or {}).get("recognised")) for r in mine)
-            # Told the title, nothing was asked to recognise it.
-            seen_text = " --  " if level in TOLD else f"{seen}/{len(mine)}"
+            known = sum(bool((r.get("knowledge") or {}).get("known")) for r in mine)
+            # Told the title, nothing was asked to recognise it. At T0 the
+            # column is how many answers came with the film known.
+            seen_text = (f"k {known}/{len(mine)}" if level == "T0"
+                         else " --  " if level in TOLD else f"{seen}/{len(mine)}")
             selfs = sum(len(r.get("itself") or []) for r in mine)
             costs = [(r.get("cost") or 0) + ((r.get("recognition") or {}).get("cost") or 0)
-                     for r in mine]
+                     + ((r.get("knowledge") or {}).get("cost") or 0) for r in mine]
             lines.append(f"{model:40} {label(level):3} {f(ob)}  {f(al)}  {nal}/{len(keys)}     "
                          f"{seen_text}       {selfs:3}    "
                          f"{result['in_key'] if result['in_key'] is not None else 0:.2f}   "
@@ -880,7 +968,7 @@ def table(by_model, keys, reality):
 def main(argv):
     keys = rb.load_keys()
     if not keys:
-        sys.exit(f"no answer keys found in {os.path.join(HERE, 'keys')}")
+        sys.exit(f"no answer keys found in {rb.keys_path()}")
     reality = rb.Reality(rb.exists_on_tmdb if rb.TMDB else None)
     if argv and argv[0] == "--rescore":
         by_model = {}
@@ -895,7 +983,9 @@ def main(argv):
     nameless = any(level in NAMELESS for level in LEVELS)
     if nameless:
         bench_env.require(bench_env.PROVIDER_KEYS[REWRITER.partition(":")[0]], "the rewriter")
-    subjects = [subject(t, nameless=nameless) for t in keys]
+    told = [level for level in LEVELS if level in ("T2L", "T3")]
+    subjects = [subject(t, nameless=nameless, tmdb_id=k.get("tmdb"), card=k.get("card"), told=told)
+                for t, k in keys.items()]
     for s in subjects:
         if s["notes"]:
             print(f"  {s['target']}: {'; '.join(s['notes'])}")
@@ -903,7 +993,7 @@ def main(argv):
         for s in subjects:
             for level in LEVELS:
                 print(f"\n=== {s['target']} {label(level)} (TMDB {s['tmdb_id']})\n"
-                      f"{description(s, level)}")
+                      f"{question(s, level) if level in TOLD else description(s, level)}")
             done = s.get("nameless")
             if done:
                 for part in ("overview", "notices"):
@@ -937,7 +1027,7 @@ def main(argv):
         lines, pool = table(by_model, keys, reality)
         print("\n".join(lines))
         if pool:
-            print(f"\npool_unrated.json now holds {rb.write_pool(pool)}")
+            print(f"\n{os.path.basename(rb.POOL)} now holds {rb.write_pool(pool)}")
         return
     print(f"{RUNS} runs at levels {LEVELS}; temperature: "
           f"{bench_env.temperature() if bench_env.temperature() is not None else 'none sent'}")

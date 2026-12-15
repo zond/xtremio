@@ -4,3 +4,7 @@ runs/
 cache/
 # The lock blind_bench.py and recommend_bench.py hold while they merge into the pool.
 pool_unrated.json.lock
+# The pool of another keys directory (KEYS_DIR=keys_recent writes pool_unrated_recent.json),
+# and its lock. Like pool_unrated.json, an input to rating, not a result.
+pool_unrated_*.json
+pool_unrated_*.json.lock

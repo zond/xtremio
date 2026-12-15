@@ -48,7 +48,26 @@ DEFAULT_MODELS = ["google:gemini-3.1-flash-lite"]
 RUNS = int(os.environ.get("RUNS", "3"))
 WANTED = int(os.environ.get("WANTED", "10"))
 HERE = os.path.dirname(os.path.abspath(__file__))
-POOL = os.path.join(HERE, "pool_unrated.json")
+# Which keys to score against: `keys/`, or another directory of gold_*.json
+# files such as `keys_recent/`. Each directory has its own unrated pool, so
+# suggestions for one set of targets never mix with another's.
+KEYS_DIR = os.environ.get("KEYS_DIR", "keys")
+
+
+def pool_path(keys_dir=None):
+    """The unrated pool for [keys_dir]: `pool_unrated.json` for `keys`,
+    `pool_unrated_recent.json` for `keys_recent`, and so on."""
+    name = os.path.basename(os.path.normpath(keys_dir or KEYS_DIR))
+    suffix = "" if name == "keys" else "_" + (name[5:] if name.startswith("keys_") else name)
+    return os.path.join(HERE, f"pool_unrated{suffix}.json")
+
+
+def keys_path(keys_dir=None):
+    """[keys_dir] (KEYS_DIR by default) as a path, relative to this directory."""
+    return os.path.join(HERE, keys_dir or KEYS_DIR)
+
+
+POOL = pool_path()
 # What the app would ask for. Stated here rather than buried in the call,
 # because the wording is a thing we are measuring, not a detail.
 ASK_FOR_FEEL = os.environ.get("ASK_FOR_FEEL", "1") == "1"
@@ -95,9 +114,12 @@ def load_keys(directory=None):
     flatter a model for the company its targets keep. So every score is
     reported beside what chance would have got, and what is compared
     across targets is the distance between them.
+
+    A key may carry `tmdb`, the target's TMDB id, and `card`, a short
+    account of what the target is like. Both are kept when present.
     """
     keys = {}
-    directory = directory or os.path.join(HERE, "keys")
+    directory = directory or keys_path()
     for path in sorted(glob.glob(os.path.join(directory, "gold_*.json"))):
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
@@ -107,6 +129,8 @@ def load_keys(directory=None):
         keys[data["target"]] = {
             "index": index,
             "chance": statistics.fmean(e["match"] for e in entries) / 10,
+            "tmdb": data.get("tmdb"),
+            "card": data.get("card"),
         }
     return keys
 
@@ -500,7 +524,7 @@ def main(argv):
     # Loudly: a glob that matches nothing is not an empty measurement, it is
     # no measurement at all.
     if not keys:
-        sys.exit(f"no answer keys found in {os.path.join(HERE, 'keys')}")
+        sys.exit(f"no answer keys found in {keys_path()}")
     print(f"{len(keys)} answer keys: " + ", ".join(keys))
     reality = Reality(exists_on_tmdb if TMDB else None)
     if not TMDB:
