@@ -15,8 +15,8 @@ import 'package:material_ui/material_ui.dart';
 /// screen.
 ///
 /// Only the bottom. The status bar is the app bars' to clear, and they do.
-/// A side margin would also catch a camera cutout, which is not in the way
-/// of anything on a phone held upright.
+/// The sides are each page's ([PageSideClearance]), because the player is
+/// a page that reaches them on purpose.
 ///
 /// The player hides the bars while it plays, and a hidden bar takes no
 /// room, so the picture still reaches the edge.
@@ -35,4 +35,73 @@ abstract final class NavigationBarClearance {
       child: SafeArea(top: false, left: false, right: false, child: content),
     );
   }
+}
+
+/// Keeps every page clear of what stands at its sides: the navigation bar of
+/// a phone turned on its side, and a camera cutout there.
+///
+/// Turned, a phone with three-button navigation puts the bar at one side,
+/// and the page ran under the buttons there: a person's page, a title's
+/// streams, the ends of every row of posters. Only an app bar kept clear.
+///
+/// It is put round each page by the page's transition, which every
+/// [MaterialPageRoute] builds through the theme. So it covers every page,
+/// including ones not written yet, the way [NavigationBarClearance] does
+/// for the bottom. It is per page rather than round the whole app for one
+/// page: the player, which is edge to edge on purpose ([edgeToEdge] names
+/// it). Its bars are hidden while it plays, so they take no room. A cutout
+/// still would, and the picture would stop short of it.
+///
+/// A television never gets one: its overscan band comes down the same way
+/// and each screen keeps clear of it itself (`TvSafeArea`).
+class PageSideClearance extends PageTransitionsBuilder {
+  const PageSideClearance(this.inner, {this.edgeToEdge = const {}});
+
+  /// The transition the page would have had without the margin.
+  final PageTransitionsBuilder inner;
+
+  /// The route names ([RouteSettings.name]) of pages that reach the sides
+  /// on purpose.
+  final Set<String> edgeToEdge;
+
+  /// [base] with every platform's transition wrapped.
+  static PageTransitionsTheme theme(
+    PageTransitionsTheme base, {
+    Set<String> edgeToEdge = const {},
+  }) => PageTransitionsTheme(
+    builders: {
+      for (final platform in TargetPlatform.values)
+        platform: PageSideClearance(
+          base.builders[platform] ?? const ZoomPageTransitionsBuilder(),
+          edgeToEdge: edgeToEdge,
+        ),
+    },
+  );
+
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition =>
+      inner.delegatedTransition;
+
+  @override
+  Duration get transitionDuration => inner.transitionDuration;
+
+  @override
+  Duration get reverseTransitionDuration => inner.reverseTransitionDuration;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => inner.buildTransitions(
+    route,
+    context,
+    animation,
+    secondaryAnimation,
+    edgeToEdge.contains(route.settings.name)
+        ? child
+        : SafeArea(top: false, bottom: false, child: child),
+  );
 }

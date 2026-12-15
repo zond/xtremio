@@ -251,7 +251,9 @@ class XtremioApp extends StatefulWidget {
 
   /// The theme the whole app runs under: the dark scheme it has always
   /// had, the ten-foot density on a television ([TvDensity.theme]), and on
-  /// one the focus floor for [emphasis] ([FocusTheme.apply]).
+  /// one the focus floor for [emphasis] ([FocusTheme.apply]). Anywhere else
+  /// every page but the player keeps clear of the sides
+  /// ([PageSideClearance]).
   ///
   /// A static so that a widget test can mount one screen under exactly the
   /// theme the app would have given it. A test that builds its own
@@ -275,7 +277,13 @@ class XtremioApp extends StatefulWidget {
       // with 8 px corners, which drew a squared-off fill inside the ring.
       chipTheme: const ChipThemeData(shape: StadiumBorder()),
     );
-    return isTv ? FocusTheme.apply(TvDensity.theme(base), emphasis) : base;
+    if (isTv) return FocusTheme.apply(TvDensity.theme(base), emphasis);
+    return base.copyWith(
+      pageTransitionsTheme: PageSideClearance.theme(
+        base.pageTransitionsTheme,
+        edgeToEdge: const {PlayerScreen.routeName},
+      ),
+    );
   }
 
   @override
