@@ -204,6 +204,7 @@ extension _MetaDetailsTvSources on _MetaDetailsScreenState {
                     sources: sourceCount,
                     drive: driveCount,
                     local: localCount,
+                    saidBelow: nothing != null,
                   ),
             // The heading's own small spinner had nowhere left to go once
             // the heading became this line, and a line that says how many
@@ -388,11 +389,15 @@ extension _MetaDetailsTvSources on _MetaDetailsScreenState {
   /// grouped layout would otherwise say: one release two addons both
   /// offered is one thing a viewer can watch, and the pills below it say
   /// the same by both wearing it.
+  ///
+  /// When the rung at the foot of the ladder says that nothing plays
+  /// ([saidBelow]), this line does not say it too.
   String _sourcesSummary(
     MetaDetailsState state, {
     required int sources,
     required int drive,
     required int local,
+    required bool saidBelow,
   }) {
     final addons = state.allStreamGroups
         .where((group) => group.streams.any((stream) => stream.isPlayable))
@@ -407,7 +412,10 @@ extension _MetaDetailsTvSources on _MetaDetailsScreenState {
     // what the row holds, or two addons are credited with a file that came
     // off the viewer's own Drive.
     return [
-      if (sources == 0 && listed) kNoneThatPlayHere else '$sources from $from',
+      if (sources == 0 && listed)
+        ?(saidBelow ? null : kNoneThatPlayHere)
+      else
+        '$sources from $from',
       if (drive > 0) '$drive from $driveSourceLabel',
       if (local > 0) '$local $localSourceLabel',
     ].join(' · ');
@@ -439,8 +447,10 @@ extension _MetaDetailsTvSources on _MetaDetailsScreenState {
         isEpisode,
         listedUnplayable: listedUnplayable,
       ),
+      // Streams listed that none can play: the heading says so, and the
+      // card under it is what to do about it, a press away.
       sources: [
-        if (hasStreamAddon)
+        if (hasStreamAddon && !listedUnplayable)
           _accountingCard(
             icon: Icons.search_off,
             title: explanation,

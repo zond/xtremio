@@ -939,14 +939,64 @@ void main() {
       walkIn: false,
     );
 
-    expect(find.text(kNoneThatPlayHere), findsOneWidget);
     expect(find.textContaining('from 1 addon'), findsNothing);
-    expect(find.text(NoStreamsNotice.unplayableTitle), findsOneWidget);
     expect(find.text('No streams for this title'), findsNothing);
     expect(
       find.text('None of your addons had a stream for this film.'),
       findsNothing,
     );
+    // Said once: by the heading of the rung at the foot. Neither the
+    // Streams line nor the card under that heading says it again.
+    // (A card's text carries invisible break points: taken out here.)
+    int saying(String words) => tester
+        .widgetList<Text>(find.byType(Text))
+        .where(
+          (text) => (text.data ?? text.textSpan?.toPlainText() ?? '')
+              .replaceAll('\u200B', '')
+              .contains(words),
+        )
+        .length;
+    expect(find.text(NoStreamsNotice.unplayableTitle), findsOneWidget);
+    expect(find.text(kNoneThatPlayHere), findsNothing);
+
+    // The card is the rung's one stop, and what to do about it.
+    for (
+      var i = 0;
+      i < 12 && focusedLabel(tester) != NoStreamsNotice.unplayableTitle;
+      i++
+    ) {
+      await press(tester, LogicalKeyboardKey.arrowDown);
+    }
+    expect(focusedLabel(tester), NoStreamsNotice.unplayableTitle);
+    if (find.text(NoStreamsNotice.addonsLabel).evaluate().isEmpty) {
+      await press(tester, LogicalKeyboardKey.select);
+    }
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusedLabel(tester), NoStreamsNotice.addonsLabel);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('tv-nothing-found')),
+        matching: find.text(
+          breakableRelease('Find one whose streams play here.'),
+        ),
+      ),
+      findsOneWidget,
+    );
+    // With every rung's text built, the heading is still the one saying it.
+    expect(saying('can be played'), 1);
+    expect(saying('can play'), 0);
+    for (final key in [
+      LogicalKeyboardKey.arrowRight,
+      LogicalKeyboardKey.arrowLeft,
+      LogicalKeyboardKey.arrowDown,
+    ]) {
+      await press(tester, key);
+      expect(focusedLabel(tester), NoStreamsNotice.addonsLabel, reason: '$key');
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(AddonsScreen), findsOneWidget);
   });
 
   testWidgets('the count is of what can be played, and of the addons that '

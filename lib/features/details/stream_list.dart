@@ -73,11 +73,12 @@ class NoStreamsNotice extends StatelessWidget {
       'None of these streams can be played here';
 
   /// What a television's card under that title says, when an installed
-  /// addon could have answered with something that plays. A phone draws the
-  /// title alone then ([NoStreamsNotice.explanation] is null): the streams
-  /// are listed right under it, and this line only said the title again.
+  /// addon could have answered with something that plays. The card opens
+  /// the addons, so it says what to look for there, not the title again. A
+  /// phone draws the title alone then ([NoStreamsNotice.explanation] is
+  /// null): the streams are listed right under it.
   static const String unplayableExplanation =
-      'Your addons listed streams. None of them is a kind xtremio can play.';
+      'Find one whose streams play here.';
 
   /// Why, on a profile with no stream addon for this kind of title. The
   /// title has already said that nothing listed plays, so this says only
