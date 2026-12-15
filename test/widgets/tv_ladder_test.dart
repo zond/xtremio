@@ -433,4 +433,35 @@ void main() {
     await press(tester, LogicalKeyboardKey.arrowDown);
     expect(_focused(), 'd', reason: 'a row that declines is passed over');
   });
+
+  testWidgets('a stop with stops inside it comes before them, and they '
+      'before the stop after it', (tester) async {
+    final scope = FocusNode(debugLabel: 'scope');
+    final outer = FocusNode(debugLabel: 'outer');
+    final inner = FocusNode(debugLabel: 'inner');
+    final after = FocusNode(debugLabel: 'after');
+    addTearDown(() {
+      for (final node in [scope, outer, inner, after]) {
+        node.dispose();
+      }
+    });
+    await tester.pumpWidget(
+      Focus(
+        focusNode: scope,
+        child: Column(
+          children: [
+            Focus(
+              focusNode: outer,
+              child: Focus(focusNode: inner, child: const SizedBox()),
+            ),
+            Focus(focusNode: after, child: const SizedBox()),
+          ],
+        ),
+      ),
+    );
+    expect(
+      [for (final stop in stopsInWidgetOrder(scope)) stop.debugLabel],
+      ['outer', 'inner', 'after'],
+    );
+  });
 }

@@ -560,10 +560,14 @@ unless it says otherwise.
   nearest one before it has been on any. Search's rows forget with the
   query (`PosterRows.subject`), and Discover's with the type: both then
   start from their first posters. A search opened over another takes the
-  one `search` field, and Back asks for the first one's query again. Its
-  rows stay on the panel until that answer comes (`_SearchScreenState._kept`),
-  or the remote lost its poster and the first select pressed nothing
-  (`search_layout_test.dart`). A row that is still loading has one stop,
+  one `search` field, and Back asks for the first one's query again. The
+  engine answers that at once with every catalog planned, then loading, so
+  each row keeps its posters until its own addon has answered
+  (`_SearchScreenState._kept`), or the remote lost its poster and the first
+  select pressed nothing (`search_layout_test.dart`). Every screen that
+  loads a shared field again on Back does the same: Discover's grid
+  (`_DiscoverScreenState._lastShown`) and a title (`waitsBehind` on
+  `SharedFieldScreen`). A row that is still loading has one stop,
   its first placeholder, which takes the remote at start-up as a first
   poster would.
 - **A row of posters moves sideways only for a step along it.** A row that

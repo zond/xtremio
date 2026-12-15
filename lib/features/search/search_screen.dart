@@ -88,16 +88,18 @@ class _SearchScreenState extends State<SearchScreen> {
   /// The query whose planned catalogs have been requested with `LoadRange`.
   String? _rangeRequestedFor;
 
-  /// The last results the field held for this screen's query. They are
-  /// drawn while the field holds something else and the same query is
-  /// asked for again ([_resultsFor]).
+  /// The last results drawn for this screen's query, row by row. A row
+  /// the field has no items for yet is drawn from here ([_resultsFor]).
   ///
   /// A search opened over this one (a name on a title's cast) takes the
-  /// one `search` field. Back then asks for this screen's query again, and
-  /// until the answer came the rows were taken off the panel. The poster
-  /// the remote was on went with them, so the first select after Back
-  /// pressed nothing. The rows the viewer left are still the right ones,
-  /// so they stay until the answer replaces them.
+  /// one `search` field. Back then asks for this screen's query again. The
+  /// engine answers that at once with every catalog planned, then loading,
+  /// then filled as each addon answers. Drawn as they came, the rows went
+  /// to placeholders, and the poster the remote was on went with them, so
+  /// the first select after Back pressed nothing. The rows the viewer left
+  /// are still the right ones, so each stays until its addon answers
+  /// again. Only a row that has settled replaces the one kept here: a
+  /// half-loaded answer never replaces a good one.
   CatalogsWithExtraState? _kept;
 
   /// Whether this screen's route is the one on top. Two of these can be on
@@ -283,16 +285,39 @@ class _SearchScreenState extends State<SearchScreen> {
     _client?.dispatch(CoreActions.loadSearchRange(0, state.rows.last.index));
   }
 
-  /// What is drawn for [query]: the field's results for it, else the ones
-  /// kept from the last time it held them ([_kept]), else nothing yet.
+  /// What is drawn for [query]: the field's results for it ([live]), with
+  /// each row it has no items for yet taken from [_kept] when that holds
+  /// the same query; with no [live] results, all of [_kept]; else nothing
+  /// yet.
   CatalogsWithExtraState? _resultsFor(
     String? query,
     CatalogsWithExtraState? live,
   ) {
-    if (live != null || query == null) return live;
     final kept = _kept;
-    return kept != null && queryOf(kept) == query ? kept : null;
+    final usable = kept != null && query != null && queryOf(kept) == query
+        ? kept
+        : null;
+    if (live == null) return usable;
+    if (usable == null) return live;
+    final keptRows = {for (final row in usable.rows) row.index: row};
+    return CatalogsWithExtraState(
+      selectedType: live.selectedType,
+      selectedExtra: live.selectedExtra,
+      isLoaded: live.isLoaded,
+      rows: [
+        for (final row in live.rows)
+          if (keptRows[row.index] case final old? when !_hasSettled(row))
+            old
+          else
+            row,
+      ],
+    );
   }
+
+  /// Whether the addon has answered for [row]: with items, with nothing,
+  /// or with an error. A row planned, or loading its first page, has not.
+  static bool _hasSettled(CatalogRow row) =>
+      row.items.isNotEmpty || row.error != null;
 
   /// The walk of a television's rows of results, which the field above
   /// them sends the remote down into.
@@ -330,8 +355,8 @@ class _SearchScreenState extends State<SearchScreen> {
         // Results are for the query in flight only; anything else the engine
         // holds (a previous query, nothing at all) counts as loading.
         final live = state != null && queryOf(state) == query ? state : null;
-        if (live != null) _kept = live;
         final current = _resultsFor(query, live);
+        if (live != null) _kept = current;
         final isLoading =
             query != null &&
             (live == null ||

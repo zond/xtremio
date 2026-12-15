@@ -586,15 +586,15 @@ void main() {
   });
 
   testWidgets('a row whose remembered poster has left it takes the remote '
-      'on the tile under the one it came from', (tester) async {
+      'on its first poster, not the one under the remote', (tester) async {
     final core = fakeCore();
     await pumpShell(tester, core);
     await press(tester, down);
     await presses(tester, right, 12);
     expect(where(tester), '0:12');
     await press(tester, down);
-    expect(where(tester), startsWith('1:'));
-    final column = FocusManager.instance.primaryFocus!.rect.center.dx;
+    await presses(tester, right, 5);
+    expect(where(tester), '1:5');
 
     // The row above loses the poster the remote was on, and those round it.
     final json = board();
@@ -608,14 +608,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await press(tester, up);
-    final place = where(tester);
-    expect(place, startsWith('0:'));
-    expect(place, isNot('0:12'));
-    expect(
-      (FocusManager.instance.primaryFocus!.rect.center.dx - column).abs(),
-      lessThan(60),
-      reason: 'straight up: within half a tile of the column',
-    );
+    expect(where(tester), '0:0');
   });
 
   testWidgets('left on the menu stays on the menu', (tester) async {

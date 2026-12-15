@@ -56,6 +56,16 @@ mixin SharedFieldScreen<T extends StatefulWidget, S> on State<T> {
   /// A new own state is in (and rendered).
   void didReceiveOwnState(S state) {}
 
+  /// Whether [next], an own state, waits behind [shown] instead of
+  /// replacing it, typically because the engine has not answered for it
+  /// yet. False by default.
+  ///
+  /// [reloadField] is answered at once with nothing loaded yet, and drawn
+  /// as it came the screen went blank. What the remote was on went with
+  /// it, so the first select after Back pressed nothing. What the viewer
+  /// left is still right until the engine has answered again.
+  bool waitsBehind(S shown, S next) => false;
+
   /// The field's last state that was this screen's. It is what is rendered,
   /// also while another screen holds the field.
   S? ownState;
@@ -92,6 +102,8 @@ mixin SharedFieldScreen<T extends StatefulWidget, S> on State<T> {
     // Another screen's state (or the field unloaded): keep rendering our own.
     if (!isOwnState(state)) return;
     _ownJson = json;
+    final shown = ownState;
+    if (shown != null && waitsBehind(shown, state)) return;
     ownState = state;
     if (mounted) setState(() {});
     didReceiveOwnState(state);

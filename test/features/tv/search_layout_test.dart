@@ -431,13 +431,98 @@ void main() {
       expect(find.byType(SearchScreen), findsOneWidget);
       expect(searches(core).last, recorded, reason: 'asked for again');
 
-      // The answer has not come back yet: the rows are the ones the remote
-      // left, and select opens the poster it is on.
-      expect(focusedTileName(tester), poster);
+      // The engine answers the Load at once with every catalog planned,
+      // then asks them all, then fills them as the addons answer. Until a
+      // row's addon answers, the rows are the ones the remote left.
+      Map<String, dynamic> answer(Map<String, dynamic>? content) {
+        final state = loadSearchFixture();
+        for (final pages in state['catalogs'] as List<dynamic>) {
+          for (final page in pages as List<dynamic>) {
+            (page as Map<String, dynamic>)['content'] = content;
+          }
+        }
+        return state;
+      }
+
+      Future<void> stillOnThePoster(String step) async {
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(SearchScreen), findsOneWidget, reason: step);
+        expect(focusedTileName(tester), poster, reason: step);
+      }
+
+      await stillOnThePoster('asked');
+      core.setState(CoreField.search, answer(null));
+      await stillOnThePoster('planned');
+      core.setState(CoreField.search, answer({'type': 'Loading'}));
+      await stillOnThePoster('loading');
+
+      // Select in the gap opens the poster the remote is on.
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(find.byType(MetaDetailsScreen), findsOneWidget);
+      final opened = tester.widget<MetaDetailsScreen>(
+        find.byType(MetaDetailsScreen),
+      );
+      // The remote went down to the first row and right once: its second.
+      final firstRow = [
+        for (final pages in loadSearchFixture()['catalogs'] as List<dynamic>)
+          if ((pages as List<dynamic>).first
+              case {
+                'content': {
+                  'type': 'Ready',
+                  'content': final List<dynamic> items,
+                },
+              }
+              when items.isNotEmpty)
+            items.cast<Map<String, dynamic>>(),
+      ].first;
+      expect(firstRow[1]['name'], poster);
+      expect(opened.id, firstRow[1]['id'], reason: 'the poster selected');
+
+      // Back again: the answer this time arrives, and the remote stays.
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'flutter/navigation',
+        const JSONMethodCodec().encodeMethodCall(const MethodCall('popRoute')),
+        (_) {},
+      );
+      core.setState(CoreField.search, answer({'type': 'Loading'}));
+      await stillOnThePoster('loading again');
+      core.setState(CoreField.search, loadSearchFixture());
+      await stillOnThePoster('answered');
+
+      // A row whose addon has answered with nothing this time is gone,
+      // though rows were kept for it.
+      int rows() => tester
+          .widget<PosterRows>(find.byKey(const Key('search-results')))
+          .rows
+          .length;
+      final before = rows();
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'flutter/navigation',
+        const JSONMethodCodec().encodeMethodCall(const MethodCall('popRoute')),
+        (_) {},
+      );
+      final emptied = answer({'type': 'Loading'});
+      final first = (loadSearchFixture()['catalogs'] as List<dynamic>)
+          .indexWhere(
+            (pages) =>
+                ((pages as List<dynamic>).first
+                    as Map<String, dynamic>)['content']?['type'] ==
+                'Ready',
+          );
+      (((emptied['catalogs'] as List<dynamic>)[first] as List<dynamic>).first
+          as Map<String, dynamic>)['content'] = {
+        'type': 'Err',
+        'content': {'type': 'EmptyContent'},
+      };
+      core.setState(CoreField.search, emptied);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(rows(), before - 1);
     });
 
     testWidgets('Back on the keyboard\'s screen leaves the field and the tab '

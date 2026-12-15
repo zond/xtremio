@@ -1283,6 +1283,12 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
     return !(waitingForMeta && ownState?.meta != null);
   }
 
+  /// A title loading again shows what it had until its meta is in. (With
+  /// no meta there is nothing but a spinner to show either way.)
+  @override
+  bool waitsBehind(MetaDetailsState shown, MetaDetailsState next) =>
+      next.meta == null && next.metaError == null;
+
   /// Back on top: load this title again with the selection it had.
   ///
   /// The streams are asked again too, and the page is shorter until they

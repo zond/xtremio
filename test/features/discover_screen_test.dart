@@ -271,6 +271,43 @@ void main() {
         CoreActions.loadDiscover(topMovies).action,
       );
 
+      // The engine answers that at once with the first page loading. The
+      // catalog the viewer left stays until the page is in.
+      core.setState(CoreField.discover, {
+        ...fixture,
+        'catalog': [
+          {
+            'request': topMovies.toJson(),
+            'content': {'type': 'Loading'},
+          },
+        ],
+      });
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text(movieName), findsOneWidget, reason: 'loading again');
+
+      // A page that fails says so, kept posters or not.
+      core.setState(CoreField.discover, {
+        ...fixture,
+        'catalog': [
+          {
+            'request': topMovies.toJson(),
+            'content': {
+              'type': 'Err',
+              'content': {
+                'type': 'Env',
+                'content': {'code': 1, 'message': 'down'},
+              },
+            },
+          },
+        ],
+      });
+      await tester.pumpAndSettle();
+      expect(find.text(movieName), findsNothing, reason: 'failed');
+      core.setState(CoreField.discover, {...fixture});
+      await tester.pumpAndSettle();
+      expect(find.text(movieName), findsOneWidget);
+
       // Its own exit unloads the field as usual, once.
       await tester.pumpWidget(const SizedBox());
       expect(
@@ -573,6 +610,21 @@ void main() {
     await tester.tap(find.text('Series'));
     await tester.pump();
     expect(loads(core).last.action, CoreActions.loadDiscover(series).action);
+    // While the series load, the movies are not theirs to stand in for.
+    final movieName = DiscoverState.fromJson(fixture).items.first.name;
+    core.setState(CoreField.discover, {
+      ...stateWith(selected: series, selectable: fixture['selectable']),
+      'catalog': [
+        {
+          'request': series.toJson(),
+          'content': {'type': 'Loading'},
+        },
+      ],
+    });
+    await tester.pump();
+    await tester.pump();
+    expect(find.text(movieName), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
     core.setState(
       CoreField.discover,
       stateWith(
@@ -750,6 +802,25 @@ void main() {
     Navigator.of(tester.element(find.byType(SizedBox).last)).pop();
     await tester.pumpAndSettle();
     expect(loads(core), hasLength(2), reason: 'the catalog was loaded again');
+
+    // The first page is in flight, under the posters kept from before: the
+    // end of those is no reason to ask for the next.
+    core.setState(CoreField.discover, {
+      ...fixture,
+      'catalog': [
+        {
+          'request': (fixture['selected'] as Map<String, dynamic>)['request'],
+          'content': {'type': 'Loading'},
+        },
+      ],
+    });
+    await tester.pump();
+    await tester.pump();
+    await tester.drag(find.byType(GridView), const Offset(0, -4000));
+    await tester.pump();
+    await tester.drag(find.byType(GridView), const Offset(0, -400));
+    await tester.pump();
+    expect(nextPages(), hasLength(1), reason: 'the first page is not in');
 
     core.setState(CoreField.discover, {...fixture});
     await tester.pumpAndSettle();

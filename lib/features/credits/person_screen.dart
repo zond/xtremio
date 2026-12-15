@@ -281,10 +281,8 @@ class _PersonHeader extends StatelessWidget {
   /// and brings the whole header back on screen, and down or select goes
   /// to the titles.
   ///
-  /// The portrait and not the header's whole width. A row of posters
-  /// takes a remote that arrives from above on the poster under where it
-  /// came from, and under the middle of the header is the middle of the
-  /// row. Under the portrait is the first poster.
+  /// Down from it, the row lands where any row does: on the poster it was
+  /// left on, else its first ([TvLadderController.enterFromAbove]).
   final bool takesRemote;
 
   /// The remote starts on the portrait when the page is built.

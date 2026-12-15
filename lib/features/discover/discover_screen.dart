@@ -89,6 +89,15 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   /// The type the tab's rows (and catalog menu) are of; null is All.
   String? _type;
 
+  /// The last state of this screen's catalog that had posters in it.
+  ///
+  /// Back from a screen that took the field loads the catalog again, and
+  /// the engine answers that at once with its first page loading. Drawn as
+  /// it came, the grid went to a spinner, and the poster the remote was on
+  /// went with it, so the first select after Back pressed nothing. The
+  /// posters the viewer left stay until the page is in ([_buildCatalog]).
+  DiscoverState? _lastShown;
+
   /// The tab, which browses; a pushed Discover only ever shows a catalog.
   bool get _browses => widget.request == null;
 
@@ -361,7 +370,15 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   static Widget _tvGroup(bool isTv, Widget child) =>
       isTv ? FocusTraversalGroup(child: child) : child;
 
-  Widget _buildCatalog(DiscoverState state) {
+  Widget _buildCatalog(DiscoverState live) {
+    final kept = _lastShown;
+    final waiting =
+        live.items.isEmpty &&
+        live.lastError == null &&
+        kept != null &&
+        kept.selected == live.selected;
+    if (live.items.isNotEmpty) _lastShown = live;
+    final state = waiting ? kept : live;
     final items = state.items;
     final error = state.lastError;
     if (items.isEmpty) {
@@ -375,7 +392,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     // part of the first route): the first poster is where TV focus starts.
     final isPushed = !_browses && ModalRoute.of(context)?.isFirst == false;
     final grid = NotificationListener<ScrollNotification>(
-      onNotification: (n) => _onScroll(n, state),
+      // No next page is asked for while the first is: the engine has none
+      // to give, and this list's count of pages is the kept one's.
+      onNotification: (n) => !waiting && _onScroll(n, state),
       child: GridView.builder(
         padding: const EdgeInsets.all(12),
         gridDelegate: posterGridDelegateOf(context),
@@ -694,10 +713,10 @@ class _BrowseHeader extends StatelessWidget {
   ///
   /// **Over the rows, the first row takes the remote as it does from any
   /// other row** ([TvLadderController.enterFromAbove]): on the poster it was
-  /// left on, and under the control pressed from only when the remote has
-  /// not been in the row. The band is one more stop of the walk up and
-  /// down. Going up to it and back used to lose the poster, because the
-  /// rule below knows only where things are.
+  /// left on, else on its first, whichever control it was pressed from.
+  /// The band is one more stop of the walk up and down. Going up to it and
+  /// back used to lose the poster, because the rule below knows only where
+  /// things are.
   ///
   /// **Over a catalog's grid, and over rows with none to land on, it goes
   /// by place.** The menus sit at the band's right, and what is under them

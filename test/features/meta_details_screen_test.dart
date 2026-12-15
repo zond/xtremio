@@ -548,6 +548,43 @@ void main() {
           ).action,
         );
 
+        // The engine answers that at once with every addon asked again.
+        // The title stays as it was until its meta is in.
+        final loading = loadMetaDetailsFixture();
+        for (final key in ['metaItems', 'streams']) {
+          for (final item in loading[key] as List<dynamic>? ?? const []) {
+            (item as Map<String, dynamic>)['content'] = {'type': 'Loading'};
+          }
+        }
+        core.setState(CoreField.metaDetails, loading);
+        await tester.pump();
+        await tester.pump();
+        expect(
+          find.text('Night of the Living Dead'),
+          findsWidgets,
+          reason: 'loading again',
+        );
+        // A meta that fails to come back says so.
+        final failed = loadMetaDetailsFixture();
+        for (final item in failed['metaItems'] as List<dynamic>) {
+          (item as Map<String, dynamic>)['content'] = {
+            'type': 'Err',
+            'content': {
+              'type': 'Env',
+              'content': {'code': 2, 'message': 'HTTP 404'},
+            },
+          };
+        }
+        core.setState(CoreField.metaDetails, failed);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Could not load this title: HTTP 404'),
+          findsOneWidget,
+        );
+        core.setState(CoreField.metaDetails, loadMetaDetailsFixture());
+        await tester.pumpAndSettle();
+        expect(find.text('Night of the Living Dead'), findsWidgets);
+
         // Its own exit unloads the field as usual.
         await tester.pumpWidget(const SizedBox());
         expect(
