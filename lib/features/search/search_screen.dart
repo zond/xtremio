@@ -299,14 +299,16 @@ class _SearchScreenState extends State<SearchScreen> {
         : null;
     if (live == null) return usable;
     if (usable == null) return live;
-    final keptRows = {for (final row in usable.rows) row.index: row};
+    // By request, not by index: addons installed, removed or reordered
+    // since the kept answer move a catalog to another index.
+    final keptRows = {for (final row in usable.rows) row.firstRequest: row};
     return CatalogsWithExtraState(
       selectedType: live.selectedType,
       selectedExtra: live.selectedExtra,
       isLoaded: live.isLoaded,
       rows: [
         for (final row in live.rows)
-          if (keptRows[row.index] case final old? when !_hasSettled(row))
+          if (keptRows[row.firstRequest] case final old? when !_hasSettled(row))
             old
           else
             row,

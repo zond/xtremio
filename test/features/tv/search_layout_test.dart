@@ -525,6 +525,82 @@ void main() {
       expect(rows(), before - 1);
     });
 
+    testWidgets('a kept row stands in only for its own catalog when the '
+        'addons changed while another search was on top', (tester) async {
+      useTv(tester);
+      final core = await pumpApp(tester);
+      await openSearch(tester);
+      await searchFor(tester, core, recorded);
+
+      final navigator = Navigator.of(tester.element(find.byType(SearchScreen)));
+      unawaited(
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => const SearchScreen(query: 'living dead'),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final other = loadSearchFixture();
+      (((other['selected'] as Map<String, dynamic>)['extra'] as List<dynamic>)
+                  .single
+              as List<dynamic>)[1] =
+          'living dead';
+      core.setState(CoreField.search, other);
+      await tester.pumpAndSettle();
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'flutter/navigation',
+        const JSONMethodCodec().encodeMethodCall(const MethodCall('popRoute')),
+        (_) {},
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(searches(core).last, recorded, reason: 'asked for again');
+
+      // Meanwhile one catalog's addon was removed and the others reordered:
+      // the engine plans the public domain catalog, then Cinemeta's movies,
+      // both loading.
+      final recordedState = loadSearchFixture();
+      final catalogs = recordedState['catalogs'] as List<dynamic>;
+      final labels = recordedState['catalogLabels'] as List<dynamic>;
+      List<String> ids(int catalog) => [
+        for (final item
+            in ((catalogs[catalog] as List<dynamic>).first
+                    as Map<String, dynamic>)['content']['content']
+                as List<dynamic>)
+          (item as Map<String, dynamic>)['id'] as String,
+      ];
+      const order = [4, 0];
+      final changed = loadSearchFixture()
+        ..['catalogs'] = [
+          for (final i in order)
+            [
+              {
+                ...((catalogs[i] as List<dynamic>).first
+                    as Map<String, dynamic>),
+                'content': {'type': 'Loading'},
+              },
+            ],
+        ]
+        ..['catalogLabels'] = [for (final i in order) labels[i]];
+      core.setState(CoreField.search, changed);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      // Each catalog keeps its own posters, in the new order. The removed
+      // one's posters are not drawn, and none is drawn twice.
+      final drawn = tester
+          .widget<PosterRows>(find.byKey(const Key('search-results')))
+          .rows;
+      expect(
+        [
+          for (final row in drawn) [for (final item in row.items) item.id],
+        ],
+        [for (final i in order) ids(i)],
+      );
+    });
+
     testWidgets('Back on the keyboard\'s screen leaves the field and the tab '
         'as they were', (tester) async {
       useTv(tester);
