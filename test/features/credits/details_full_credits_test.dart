@@ -418,6 +418,44 @@ void main() {
       expect(focusedLabel(tester), 'George A. Romero');
     });
 
+    testWidgets('a press down made after the list has landed lands on its '
+        'first card, not on the first of the title\'s own names', (
+      tester,
+    ) async {
+      await mount(
+        tester,
+        FakeCreditsProvider(
+          answer: [
+            // Two directors the title does not name, ahead of the one it
+            // does: the title's own first card is third in the list.
+            for (var i = 0; i < 2; i++)
+              Credit(
+                name: 'Director $i',
+                role: CreditRole.director,
+                query: 'Director $i',
+                id: '${500 + i}',
+                job: 'Director',
+              ),
+            ...full,
+          ],
+        ),
+        onTv: true,
+      );
+      await stepDownToTheRung(tester);
+      await press(tester, LogicalKeyboardKey.select);
+      expect(namesInTheRow(tester).first, 'Director 0');
+
+      await press(tester, LogicalKeyboardKey.arrowDown);
+
+      expect(focusedLabel(tester), 'Director 0');
+      // And the walk along the row is the drawn order.
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusedLabel(tester), 'Director 1');
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusedLabel(tester), 'Director 1');
+    });
+
     testWidgets('a press down on a header nobody has just pressed select '
         'on is answered at once', (tester) async {
       await mount(tester, FakeCreditsProvider(answer: full), onTv: true);
@@ -468,6 +506,43 @@ void main() {
       // And the remote still walks from there.
       await press(tester, LogicalKeyboardKey.arrowRight);
       expect(focusedLabel(tester), namesInTheRow(tester)[place + 1]);
+    });
+
+    testWidgets('and so does one whose row the title\'s own names had '
+        'already changed', (tester) async {
+      final answer = Completer<List<Credit>>();
+      final core = await mount(
+        tester,
+        FakeCreditsProvider(answer: answer),
+        onTv: true,
+      );
+      await stepDownToTheRung(tester);
+      await press(tester, LogicalKeyboardKey.select);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+
+      // The title comes again naming a director ahead of the one it named.
+      final again = film();
+      final meta =
+          ((again['metaItems'] as List<dynamic>).first['content']
+                  as Map<String, dynamic>)['content']
+              as Map<String, dynamic>;
+      (meta['links'] as List<dynamic>).insert(0, {
+        'name': 'Somebody New',
+        'category': 'Directors',
+        'url': 'stremio:///search?search=Somebody%20New',
+      });
+      core.setState(CoreField.metaDetails, again);
+      await tester.pumpAndSettle();
+      expect(namesInTheRow(tester).first, 'Somebody New');
+
+      await stepRightTo(tester, 'John A. Russo');
+      final place = namesInTheRow(tester).indexOf('John A. Russo');
+      answer.complete(full);
+      await tester.pumpAndSettle();
+
+      expect(namesInTheRow(tester), isNot(contains('John A. Russo')));
+      expect(focusedTileName(tester), isNotNull);
+      expect(focusedLabel(tester), namesInTheRow(tester)[place]);
     });
 
     testWidgets('a card the list moves far along the row takes the row '

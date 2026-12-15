@@ -251,36 +251,38 @@ void main() {
       );
     });
 
-    testWidgets('down from the field is the poster left in the first row', (
-      tester,
-    ) async {
+    testWidgets('down from the field is the first row\'s first poster, and '
+        'then the poster left there', (tester) async {
       useTv(tester);
       final core = await pumpApp(tester);
       await openSearch(tester);
       expect(focusIn<TvTextField>(), isTrue);
       await searchFor(tester, core, recorded);
 
+      final field = FocusManager.instance.primaryFocus!.rect.center.dx;
       await press(tester, LogicalKeyboardKey.arrowDown);
       expect(focusIn<PosterTile>(), isTrue);
-      final under = focusedTileName(tester);
       // The row's first poster, at the panel's left: not the one under the
-      // middle of the field.
-      for (var i = 0; i < 40; i++) {
-        final was = focusedTileName(tester);
-        await press(tester, LogicalKeyboardKey.arrowLeft);
-        if (!focusIn<PosterTile>()) {
-          await press(tester, LogicalKeyboardKey.arrowRight);
-          expect(focusedTileName(tester), was);
-          break;
-        }
-      }
+      // middle of the field. Left from it is the rail.
       final first = focusedTileName(tester);
-      expect(first, isNot(under), reason: 'the fixture\'s row is long enough');
+      expect(
+        FocusManager.instance.primaryFocus!.rect.center.dx,
+        lessThan(field - 100),
+      );
+      await press(tester, LogicalKeyboardKey.arrowLeft);
+      expect(focusIn<NavigationRail>(), isTrue);
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusedTileName(tester), first);
 
+      // Along the row, up, and down again: the poster left.
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      final left = focusedTileName(tester);
+      expect(left, isNot(first));
       await press(tester, LogicalKeyboardKey.arrowUp);
       expect(focusIn<TvTextField>(), isTrue);
       await press(tester, LogicalKeyboardKey.arrowDown);
-      expect(focusedTileName(tester), first);
+      expect(focusedTileName(tester), left);
     });
 
     testWidgets('the next query\'s rows do not take the remote to the poster '
@@ -290,18 +292,14 @@ void main() {
       await openSearch(tester);
       await searchFor(tester, core, recorded);
       await press(tester, LogicalKeyboardKey.arrowDown);
-      // A first visit: the poster under the middle of the field. From it
-      // to the row's first, at the panel's left.
-      final under = FocusManager.instance.primaryFocus!.rect.center.dx;
-      expect(under, greaterThan(300));
-      for (var i = 0; i < 40; i++) {
-        await press(tester, LogicalKeyboardKey.arrowLeft);
-        if (!focusIn<PosterTile>()) break;
+      // A first visit: the row's first poster. From it, three along.
+      final start = FocusManager.instance.primaryFocus!.rect.center.dx;
+      for (var i = 0; i < 3; i++) {
+        await press(tester, LogicalKeyboardKey.arrowRight);
       }
-      await press(tester, LogicalKeyboardKey.arrowRight);
       expect(focusIn<PosterTile>(), isTrue);
       final left = FocusManager.instance.primaryFocus!.rect.center.dx;
-      expect(left, lessThan(under - 100));
+      expect(left, greaterThan(start + 100));
       await press(tester, LogicalKeyboardKey.arrowUp);
       expect(focusIn<TvTextField>(), isTrue);
       await press(tester, LogicalKeyboardKey.arrowDown);
@@ -336,7 +334,7 @@ void main() {
       expect(focusIn<PosterTile>(), isTrue);
       expect(
         FocusManager.instance.primaryFocus!.rect.center.dx,
-        closeTo(under, 1),
+        closeTo(start, 1),
         reason: 'as a first visit',
       );
     });

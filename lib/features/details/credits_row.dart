@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../shell/tv_density.dart';
 import '../../widgets/focusable_tile.dart';
 import '../../widgets/poster_tile.dart';
+import '../../widgets/tv_ladder.dart';
 import '../credits/credits.dart';
 import 'tv_source_row.dart';
 
@@ -111,7 +112,7 @@ class _CreditsRowState extends State<CreditsRow> {
     debugLabel: 'credits row',
   );
 
-  List<FocusNode> get _stops => _cards.traversalDescendants.toList();
+  List<FocusNode> get _stops => stopsInWidgetOrder(_cards);
 
   @override
   void dispose() {

@@ -185,17 +185,11 @@ void main() {
     // Far enough that the row has scrolled and the tile sits mid-panel.
     await presses(tester, right, 8);
     expect(where(tester), '0:8');
-    final column = FocusManager.instance.primaryFocus!.rect.center.dx;
 
-    // A first visit: the poster under the one the remote was on.
+    // A first visit: the row's first poster, whatever column the remote
+    // was in.
     await press(tester, down);
-    final first = where(tester);
-    expect(first, startsWith('1:'));
-    expect(
-      (FocusManager.instance.primaryFocus!.rect.center.dx - column).abs(),
-      lessThan(60),
-      reason: 'straight down: within half a tile of the column',
-    );
+    expect(where(tester), '1:0');
     // Every focus centres its tile, so two scrolled rows line their
     // focused tiles up and "the one above" is the one that was left. A
     // tile near a row's start is not centred: the upper row is left on its
@@ -256,10 +250,13 @@ void main() {
     expect(where(tester), '0:8');
 
     await press(tester, down);
-    // Two posters and See all, which is the nearest of the three.
-    expect(where(tester), '1:see-all', reason: 'the short row');
+    // Two posters and See all: the first of the three, as for any row the
+    // remote has not been in.
+    expect(where(tester), '1:0', reason: 'the short row');
+    await presses(tester, right, 2);
+    expect(where(tester), '1:see-all');
     await press(tester, down);
-    expect(where(tester), startsWith('2:'));
+    expect(where(tester), '2:0');
     await presses(tester, right, 3);
     final lower = where(tester);
 
@@ -457,7 +454,9 @@ void main() {
   });
 
   testWidgets('down from the band into a row the remote has not been in '
-      'goes straight down', (tester) async {
+      'lands on its first poster, whatever control it came from', (
+    tester,
+  ) async {
     final core = fakeCore(continueWatching: nothingToContinue);
     await pumpShell(tester, core);
     await presses(tester, right, 2);
@@ -465,6 +464,7 @@ void main() {
     await presses(tester, right, 3);
     expect(where(tester), 'band');
     final control = FocusManager.instance.primaryFocus!.rect.center.dx;
+    expect(control, greaterThan(200), reason: 'a control right of the start');
 
     // Another board under the band: the same rows in another order are
     // other rows, and the remote has been in none of them.
@@ -484,12 +484,10 @@ void main() {
     expect(focusIn<CatalogRows>(), isTrue);
     final tile = FocusManager.instance.primaryFocus!.rect;
     expect(tile.top, lessThan(panel.height / 2), reason: 'the first row');
-    expect(
-      (tile.center.dx - control).abs(),
-      lessThan(60),
-      reason: 'within half a tile of the control pressed from',
-    );
-    expect(tile.left, greaterThan(200), reason: 'not the row\'s first poster');
+    expect(tile.left, lessThan(control - 100), reason: 'not under the control');
+    // The row's first poster: left from it is the menu.
+    await press(tester, left);
+    expect(where(tester), 'menu:Discover');
   });
 
   testWidgets('the focused poster stays on the panel when Continue watching '
@@ -644,8 +642,8 @@ void main() {
       item.name,
   ];
 
-  testWidgets('another type is other rows: down from the band goes straight '
-      'down, into a row at its start', (tester) async {
+  testWidgets('another type is other rows: down from the band lands on '
+      'the first poster of a row at its start', (tester) async {
     // The engine here answers every type with the same board, which is the
     // case that matters: a catalog in the same place under both types.
     await pumpShell(tester, fakeCore(continueWatching: nothingToContinue));
@@ -670,14 +668,9 @@ void main() {
     );
 
     await press(tester, down);
-    expect(where(tester), startsWith('0:'));
-    expect(where(tester), isNot('0:14'), reason: 'not the poster of All');
+    expect(where(tester), '0:0', reason: 'not the poster of All');
     final tile = FocusManager.instance.primaryFocus!.rect;
-    expect(
-      (tile.center.dx - control).abs(),
-      lessThan(60),
-      reason: 'within half a tile of the control pressed from',
-    );
+    expect(tile.center.dx, lessThan(control), reason: 'not under the control');
   });
 
   testWidgets('another type\'s rows start at their first posters, the ones '
@@ -775,8 +768,22 @@ void main() {
             .position
             .pixels;
 
+    // Into the row and along it, which scrolls it, and back up. Then the
+    // row is put back at its start, so the poster the row remembers is
+    // whole on the panel and right of the middle.
     await press(tester, down);
-    expect(where(tester), startsWith('1:'));
+    expect(where(tester), '1:0');
+    await presses(tester, right, 5);
+    expect(where(tester), '1:5');
+    expect(along(), greaterThan(0));
+    final row = Scrollable.of(FocusManager.instance.primaryFocus!.context!);
+    await press(tester, up);
+    row.position.jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(first).dx, was);
+
+    await press(tester, down);
+    expect(where(tester), '1:5');
     final tile = FocusManager.instance.primaryFocus!.rect;
     expect(tile.left, greaterThan(0));
     expect(tile.right, lessThan(panel.width));

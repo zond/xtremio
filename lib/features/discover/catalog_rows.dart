@@ -1957,8 +1957,7 @@ class _RowWalk {
 ///    node in that direction instead, which was a poster of another row, a
 ///    type pill, or whichever menu item was level with the row.
 ///  * **Where the remote lands when it arrives** ([_arrive]): the tile it
-///    was last on in this row. The first time, the tile nearest the column
-///    it came from.
+///    was last on in this row. The first time, its first tile.
 ///  * **What it remembers**: the item, written as focus lands on it.
 class _HorizontalStrip extends StatefulWidget {
   const _HorizontalStrip({
@@ -2088,60 +2087,49 @@ class _HorizontalStripState extends State<_HorizontalStrip> {
   /// scrolls away from, and a whole row is unbuilt once it is far enough off
   /// the panel. The remote follows a frame later, when the tile exists.
   ///
-  /// Otherwise the tile nearest the column the remote came from, among the
-  /// ones on the panel, so a first press down goes straight down.
+  /// Otherwise, and when the row no longer has that item, its first tile.
+  /// Never the tile under the column the remote came from: which poster
+  /// that is depends on how far the row is scrolled and where the control
+  /// above it happens to sit. Down from the search field landed on the
+  /// fourth poster of a row nobody had been in.
   bool _arrive({required bool up}) {
     if (widget.itemCount == 0) return false;
-    final from = FocusManager.instance.primaryFocus?.rect;
     final remembered = widget.walk.memory[widget.walk.id];
+    var index = 0;
     if (remembered != null) {
-      for (var index = 0; index < widget.itemCount; index++) {
-        if (widget.idOf(index) != remembered) continue;
-        final stop = _stopAt(index);
-        if (stop != null) {
-          _land(stop);
-          return true;
-        }
-        if (!_bring(index)) break;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          final stop = _stopAt(index) ?? _nearest(from);
-          if (stop != null) _land(stop);
-        });
-        WidgetsBinding.instance.ensureVisualUpdate();
-        return true;
+      for (var at = 0; at < widget.itemCount; at++) {
+        if (widget.idOf(at) != remembered) continue;
+        index = at;
+        break;
       }
     }
-    final stop = _nearest(from);
-    if (stop == null) return false;
-    _land(stop);
+    final stop = _stopAt(index);
+    if (stop != null) {
+      _land(stop);
+      return true;
+    }
+    if (!_bring(index)) {
+      final first = _firstBuilt();
+      if (first == null) return false;
+      _land(first);
+      return true;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final stop = _stopAt(index) ?? _firstBuilt();
+      if (stop != null) _land(stop);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
     return true;
   }
 
-  /// The built tile nearest the column of [from] among those on the panel,
-  /// else the first one built.
-  FocusNode? _nearest(Rect? from) {
-    final box = context.findRenderObject();
-    final panel = box is RenderBox && box.hasSize
-        ? box.localToGlobal(Offset.zero) & box.size
-        : null;
-    FocusNode? best;
-    var bestDistance = double.infinity;
-    FocusNode? first;
+  /// The built tile furthest left, for a strip that cannot scroll yet.
+  FocusNode? _firstBuilt() {
     for (final index in _built.keys.toList()..sort()) {
       final stop = _stopAt(index);
-      if (stop == null) continue;
-      first ??= stop;
-      final at = stop.rect;
-      if (from == null || panel == null) continue;
-      if (at.center.dx < panel.left || at.center.dx > panel.right) continue;
-      final distance = (at.center.dx - from.center.dx).abs();
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        best = stop;
-      }
+      if (stop != null) return stop;
     }
-    return best ?? first;
+    return null;
   }
 
   /// Scrolls so the tile at [index] is in the middle of the strip, which

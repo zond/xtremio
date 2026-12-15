@@ -355,17 +355,8 @@ class TvLadderRowState extends State<TvLadderRow> {
   }
 
   /// This row's focus stops, in the order the D-pad walks them: the order
-  /// they were built in, unless the row says otherwise.
-  ///
-  /// Built order is drawn order nearly everywhere, because a row builds its
-  /// cards in the order it draws them. It is not drawn order where a stop
-  /// is built during *layout*: the details header's description measures
-  /// the words against the width it is given ([LayoutBuilder]), and a node
-  /// attached at layout is attached after everything beside it that was
-  /// attached at build. Left to that, the row's first stop would be the
-  /// bookmark drawn to the description's right, and a press down out of
-  /// the app bar would land there. A stop three metres away is read left
-  /// to right, not in the order the frame happened to be assembled in.
+  /// the widgets are in ([stopsInWidgetOrder]), unless the row says
+  /// otherwise.
   ///
   /// A row that knows better declares its order with [FocusTraversalOrder],
   /// the same annotation an [OrderedTraversalPolicy] above those stops
@@ -373,7 +364,7 @@ class TvLadderRowState extends State<TvLadderRow> {
   /// agreeing by luck. All of a row's stops or none of them: an order that
   /// covers half a row is two orders.
   List<FocusNode> get _stops {
-    final stops = _node.traversalDescendants.toList();
+    final stops = stopsInWidgetOrder(_node);
     final declared = [for (final stop in stops) _declaredOrder(stop)];
     if (!declared.any((order) => order != null)) return stops;
     assert(
@@ -574,6 +565,43 @@ class TvLadderStopId extends InheritedWidget {
 
   @override
   bool updateShouldNotify(TvLadderStopId oldWidget) => false;
+}
+
+/// The focus stops under [scope], in the order their widgets are in.
+///
+/// [FocusNode.traversalDescendants] is the order the nodes were *attached*
+/// in, which is not the order of the widgets. A card that keeps its node
+/// keeps its place among the nodes when the list it is in changes. So when
+/// a row's cards are replaced by a longer list (the cast and crew, when the
+/// whole list arrives), the cards that stayed come first, and the new ones
+/// after them, wherever they are drawn. The row's "first card" was then
+/// whichever of the old cards came first, the fifth card on the panel.
+/// A node attached during layout ([LayoutBuilder]) comes after everything
+/// built beside it in the same way.
+///
+/// The widgets are walked in order instead, which is the order a row
+/// builds and draws its cards in. A stop whose node belongs to no widget
+/// under [scope] goes last, in the order it had.
+List<FocusNode> stopsInWidgetOrder(FocusNode scope) {
+  final stops = scope.traversalDescendants.toList();
+  final root = scope.context;
+  if (stops.length < 2 || root is! Element) return stops;
+  final byElement = <Element, FocusNode>{
+    for (final stop in stops)
+      if (stop.context case final Element element) element: stop,
+  };
+  final ordered = <FocusNode>[];
+  void visit(Element element) {
+    if (ordered.length == byElement.length) return;
+    final stop = byElement[element];
+    if (stop != null) ordered.add(stop);
+    element.visitChildren(visit);
+  }
+
+  root.visitChildren(visit);
+  if (ordered.length == stops.length) return ordered;
+  final found = ordered.toSet();
+  return [...ordered, ...stops.where((stop) => !found.contains(stop))];
 }
 
 /// The row a control is in, for [TvLadderRow.moveFrom].

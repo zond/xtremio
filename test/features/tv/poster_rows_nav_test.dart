@@ -103,10 +103,14 @@ void main() {
     await presses(tester, right, 9);
     expect(where(tester), '0:9');
 
+    // A row the remote has not been in takes it on its first poster,
+    // whatever column it came from.
     await press(tester, down);
+    expect(where(tester), '1:0');
+    await press(tester, right);
     expect(where(tester), '1:1');
     await press(tester, down);
-    expect(where(tester), startsWith('2:'));
+    expect(where(tester), '2:0');
     await presses(tester, right, 2);
     final lower = where(tester);
 
@@ -216,6 +220,7 @@ void main() {
     await pumpRows(tester, subject: 'one');
     await presses(tester, right, 9);
     await press(tester, down);
+    await press(tester, right);
     expect(where(tester), '1:1');
     expect(first, findsNothing, reason: 'the row above is scrolled along');
     // The same query again: as it was.

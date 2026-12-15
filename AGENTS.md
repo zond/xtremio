@@ -546,10 +546,16 @@ unless it says otherwise.
   "below" depended on two unrelated scroll offsets, and a short row was
   skipped. A row lands on the item it was left on, remembered by item and by
   row identity (rows unbuild tiles, and rows appear above others), else on
-  the tile under the column pressed from. That holds from the control above
-  the rows too: Discover's band and Search's field send the remote down
-  through `TvLadderController.enterFromAbove`, and only a catalog's grid is
-  entered by geometry. Up from the first row is the band control the
+  its first item. Never on the tile under the column pressed from: which
+  tile that is depends on how far the row is scrolled. That holds from the
+  control above the rows too: Discover's band and Search's field send the
+  remote down through `TvLadderController.enterFromAbove`. Only a grid
+  keeps the column (a catalog's grid, the Library), because its rows scroll
+  together. A row's "first" is the first in widget order
+  (`stopsInWidgetOrder`), not in focus-node order: a card that keeps its
+  node keeps its place among the nodes when the list around it changes, so
+  the cast and crew row's first stop was its fifth card once the whole list
+  had landed (`details_full_credits_test.dart`). Up from the first row is the band control the
   remote was last on (`TvLadderController.returnFromBelow`), and the
   nearest one before it has been on any. Search's rows forget with the
   query (`PosterRows.subject`), and Discover's with the type: both then
