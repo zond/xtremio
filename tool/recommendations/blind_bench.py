@@ -65,6 +65,28 @@ away from what it knows (the 2026-12-15 fall on Obsession):
 
 There is no recognition call at a told level: the model is told.
 
+`FACTS=` says where the facts of T2, T2a and T2c come from. TMDB's API
+terms forbid using its content with an AI application, so production
+cannot send TMDB's text to a model. The other sources give the same
+labelled lines where they have them (`sourced_facts`):
+
+  tmdb  the default: L2 as above.
+  C     Stremio's Cinemeta entry for the film's IMDb id: its description
+        as the Overview, then year, genres, runtime, country, language,
+        director, writers, cast (Cinemeta lists few) and its awards line.
+  W     The lead of the English Wikipedia article, cut to about
+        LEAD_CHARS, as "Summary:", then from the Wikidata item with that
+        IMDb id (P345): year, genres, runtime, original language,
+        country, director, screenwriters, the first six cast members,
+        main subject and "based on".
+  CW    C's lines first, then Wikidata's for the fields Cinemeta lacks,
+        then the Wikipedia lead as a "Summary:" paragraph.
+
+The IMDb id comes from the TMDB record already cached for the key's film
+(an id, not text). Nothing else of TMDB's reaches the question at C, W
+or CW. A source with nothing at all for a film leaves the app's question
+alone, as T0, and the notes say so. Every record names its `facts`.
+
 `KEYS_DIR=keys_recent` scores against another directory of keys
 (`recommend_bench.KEYS_DIR`). A key with a `tmdb` id is described from
 that TMDB film, not from a search by title.
@@ -92,13 +114,14 @@ pool, as the bench does:
   LEVELS=T2 RUNS=5 python3 blind_bench.py [provider:model ...]
   KEYS_DIR=keys_recent LEVELS=T0,T2,T2L,T3 python3 blind_bench.py [provider:model ...]
   LEVELS=T2a,T2b,T2c python3 blind_bench.py [provider:model ...]
+  FACTS=CW LEVELS=T2a python3 blind_bench.py [provider:model ...]
   python3 blind_bench.py --describe [out.json]            prints the descriptions
   python3 blind_bench.py --rescore runs/blind-....jsonl   asks nothing
   PAUSE=2 LEVELS=... python3 blind_bench.py --again runs/blind-....jsonl
                           asks the failed calls again; LEVELS must name
                           every level in the file
 """
-import difflib, hashlib, html, json, os, re, statistics, sys, time, urllib.parse, urllib.request
+import difflib, hashlib, html, json, os, re, statistics, sys, time, urllib.error, urllib.parse, urllib.request
 
 import bench_env, providers, recommend_bench as rb, run_log, titles
 
@@ -144,6 +167,22 @@ def label(level):
 
 
 LEVELS = parse_levels(os.environ.get("LEVELS", "1,2,3"))
+# Where the told levels' facts come from, by every spelling FACTS accepts.
+FACT_SOURCES = {"TMDB": "tmdb", "C": "C", "CINEMETA": "C", "W": "W", "WIKI": "W",
+                "WIKIPEDIA": "W", "CW": "CW"}
+# The told levels whose facts are `told` and nothing else of TMDB's.
+SOURCED = ("T2", "T2a", "T2c")
+
+
+def parse_facts(text):
+    """`cw` as "CW", `tmdb` as "tmdb". Anything else stops the script."""
+    found = FACT_SOURCES.get(str(text or "tmdb").strip().upper())
+    if not found:
+        sys.exit(f"FACTS: {text!r} is not tmdb, C, W or CW")
+    return found
+
+
+FACTS = parse_facts(os.environ.get("FACTS", "tmdb"))
 # The four targets where models separate. The other three are controls.
 OBSCURE = ("Avalon", "The American Astronaut", "Wave Twisters", "The Call of Cthulhu")
 REVIEWS, REVIEW_CHARS, CAST = 5, 600, 6
@@ -161,6 +200,18 @@ NOT_NOTICES = re.compile(r"plot|synopsis|summary|premise|story|cast|characters|t
 # A full stop after these does not end a sentence.
 ABBREVIATIONS = ("Mr", "Mrs", "Ms", "Dr", "Jr", "Sr", "St", "vs", "No", "Vol")
 USER_AGENT = "xtremio-recommendation-lab/1.0 (film recommendation benchmark script)"
+WEB_PAUSE, WEB_TRIES = 1.0, 4
+CINEMETA = "https://v3-cinemeta.strem.io/meta"
+WIKIDATA = "https://www.wikidata.org/w/api.php"
+WIKIPEDIA = "https://en.wikipedia.org/w/api.php"
+# How much of the Wikipedia lead W and CW send, and how many cast members.
+LEAD_CHARS, WIKIDATA_CAST = 900, 6
+# The Wikidata properties W sends, as the description's labels, in order.
+WIKIDATA_ITEMS = (("Genres", "P136"), ("Original language", "P364"), ("Country", "P495"),
+                  ("Director", "P57"), ("Writers", "P58"), ("Cast", "P161"),
+                  ("Main subject", "P921"), ("Based on", "P144"))
+# Wikidata's units for a duration, in minutes.
+MINUTES_IN = {"Q7727": 1, "Q11574": 1 / 60, "Q25235": 60}
 
 # The words around the description. The question after it is the app's.
 PREAMBLE = ("This is a film you may not know: it may have been released after "
@@ -208,6 +259,8 @@ def description(subj, level):
     if level in ("T2", "T2a", "T2c"):
         return subj["told"]
     if level == "T2b":
+        if subj.get("told_no_overview") is None:
+            raise LookupError(f"{subj['target']} has no T2b with FACTS={subj.get('facts')}")
         return subj["told_no_overview"]
     if level in TOLD:
         if level not in subj.get("told_levels", {}):
@@ -220,6 +273,9 @@ def question(subj, level):
     """What the model is asked about [subj] at [level]. T0 is the app's
     question alone, word for word."""
     if level == "T0":
+        return rb.prompt_for(subj["target"])
+    if level in SOURCED and subj.get("facts", "tmdb") != "tmdb" and not subj["told"]:
+        # The source has nothing: the app would ask by name alone.
         return rb.prompt_for(subj["target"])
     if level == "T2a":
         return told_prompt(subj["target"], subj["told"], before=FALLBACK)
@@ -256,10 +312,21 @@ def tmdb_get(path, params=None):
 def web_get(url, params):
     """One GET to Wikipedia or Wikidata, as JSON, or raise. Split out so a
     test can stub it. The User-Agent says what asks, and nothing about who."""
-    req = urllib.request.Request(url + "?" + urllib.parse.urlencode(params),
+    query = "?" + urllib.parse.urlencode(params) if params else ""
+    req = urllib.request.Request(url + query,
                                  headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.load(r)
+    for attempt in range(WEB_TRIES):
+        # Wikimedia answers 429 to calls in quick succession, so they are
+        # spaced, and a 429 waits as long as it is told to and asks again.
+        time.sleep(WEB_PAUSE)
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or attempt == WEB_TRIES - 1:
+                raise
+            wait = e.headers.get("Retry-After") if e.headers else None
+            time.sleep(min(60.0, float(wait)) if str(wait or "").isdigit() else 10.0)
 
 
 def cached(name, fetch, directory=None):
@@ -326,6 +393,185 @@ def wikipedia_text(title, directory=None):
          "redirects": 1, "titles": title, "format": "json", "formatversion": 2}), directory)
     pages = (answer.get("query") or {}).get("pages") or []
     return (pages[0].get("extract") or "") if pages else ""
+
+
+# --- facts from sources other than TMDB -----------------------------------------
+
+def imdb_of(d, directory=None):
+    """The IMDb id of TMDB film [d]: its own `imdb_id`, else its external
+    ids. An id only: nothing TMDB wrote goes any further."""
+    if d.get("imdb_id"):
+        return d["imdb_id"]
+    ids = cached(f"tmdb/external-{d.get('id')}.json",
+                 lambda: tmdb_get(f"movie/{d.get('id')}/external_ids"), directory)
+    return ids.get("imdb_id") or None
+
+
+def names_in(value):
+    """The names in a Cinemeta field that is a list, or one comma-separated,
+    each once (`namesIn` in similar.js)."""
+    items = value if isinstance(value, list) else str(value or "").split(",")
+    return list(dict.fromkeys(n.strip() for n in items if isinstance(n, str) and n.strip()))
+
+
+def cinemeta_meta(imdb, directory=None):
+    """Cinemeta's entry for film [imdb], or {} when it has none."""
+    answer = cached(f"cinemeta/movie-{imdb}.json",
+                    lambda: web_get(f"{CINEMETA}/movie/{imdb}.json", {}), directory)
+    return (answer or {}).get("meta") or {}
+
+
+def cinemeta_lines(meta):
+    """(overview, [(label, value)]) from Cinemeta entry [meta]: what
+    similar.js's `factsOf` reads, and the language and awards lines."""
+    overview = " ".join(str(meta.get("description") or "").split())
+    year = re.search(r"\d{4}", str(meta.get("releaseInfo") or meta.get("year") or ""))
+    minutes = re.search(r"\d+", str(meta.get("runtime") or ""))
+    fields = [
+        ("Year", year.group(0) if year else ""),
+        ("Genres", ", ".join(names_in(meta.get("genres") or meta.get("genre")))),
+        ("Runtime", f"{int(minutes.group(0))} minutes"
+         if minutes and int(minutes.group(0)) > 0 else ""),
+        ("Language", ", ".join(names_in(meta.get("language")))),
+        ("Country", ", ".join(names_in(meta.get("country")))),
+        ("Director", ", ".join(names_in(meta.get("director")))),
+        ("Writers", ", ".join(names_in(meta.get("writer") or meta.get("writers")))),
+        ("Cast", ", ".join(names_in(meta.get("cast")))),
+        ("Awards", " ".join(str(meta.get("awards") or "").split()))]
+    return overview, [(k, v) for k, v in fields if v]
+
+
+def wikidata_qid(imdb, directory=None):
+    """The Wikidata item whose IMDb id (P345) is [imdb], or None."""
+    answer = cached(f"wiki/wikidata-imdb-{imdb}.json", lambda: web_get(WIKIDATA, {
+        "action": "query", "list": "search", "srsearch": f"haswbstatement:P345={imdb}",
+        "srnamespace": 0, "format": "json"}), directory)
+    hits = ((answer or {}).get("query") or {}).get("search") or []
+    return hits[0].get("title") if hits else None
+
+
+def wikidata_entity(qid, directory=None):
+    """Item [qid]'s statements and its English Wikipedia link."""
+    answer = cached(f"wiki/wikidata-claims-{qid}.json", lambda: web_get(WIKIDATA, {
+        "action": "wbgetentities", "ids": qid, "props": "claims|sitelinks",
+        "sitefilter": "enwiki", "format": "json"}), directory)
+    return ((answer or {}).get("entities") or {}).get(qid) or {}
+
+
+def wikidata_labels(ids, directory=None):
+    """{item: English label} for [ids], fifty to a call, cached by the set."""
+    ids = sorted(set(ids))
+    out = {}
+    for i in range(0, len(ids), 50):
+        chunk = ids[i:i + 50]
+        digest = hashlib.sha256("|".join(chunk).encode()).hexdigest()[:12]
+        answer = cached(f"wiki/wikidata-labels-{digest}.json", lambda chunk=chunk: web_get(
+            WIKIDATA, {"action": "wbgetentities", "ids": "|".join(chunk), "props": "labels",
+                       "languages": "en", "format": "json"}), directory)
+        for q, e in ((answer or {}).get("entities") or {}).items():
+            label = ((e.get("labels") or {}).get("en") or {}).get("value")
+            if label:
+                out[q] = label
+    return out
+
+
+def statements(entity, prop):
+    """The values of [entity]'s [prop], in its order, deprecated ones left out."""
+    out = []
+    for claim in (entity.get("claims") or {}).get(prop, []):
+        snak = claim.get("mainsnak") or {}
+        if claim.get("rank") != "deprecated" and snak.get("snaktype") == "value":
+            out.append((snak.get("datavalue") or {}).get("value"))
+    return out
+
+
+def item_ids(entity, prop):
+    ids = [v.get("id") for v in statements(entity, prop) if isinstance(v, dict) and v.get("id")]
+    ids = list(dict.fromkeys(ids))
+    return ids[:WIKIDATA_CAST] if prop == "P161" else ids
+
+
+def wikidata_lines(entity, directory=None):
+    """[(label, value)] from Wikidata item [entity], in the order L2 has them."""
+    wanted = {prop: item_ids(entity, prop) for _, prop in WIKIDATA_ITEMS}
+    labels = wikidata_labels([q for ids in wanted.values() for q in ids], directory) \
+        if any(wanted.values()) else {}
+    years = [int(m.group(1)) for v in statements(entity, "P577") if isinstance(v, dict)
+             for m in [re.match(r"[+]?(\d{4})-", str(v.get("time") or ""))] if m]
+    minutes = None
+    for v in statements(entity, "P2047"):
+        unit = str((v or {}).get("unit") or "").rsplit("/", 1)[-1]
+        if unit in MINUTES_IN:
+            minutes = round(float(v.get("amount")) * MINUTES_IN[unit])
+            break
+    named = {label: ", ".join(labels[q] for q in wanted[prop] if q in labels)
+             for label, prop in WIKIDATA_ITEMS}
+    fields = [("Year", str(min(years)) if years else ""), ("Genres", named["Genres"]),
+              ("Runtime", f"{minutes} minutes" if minutes else "")]
+    fields += [(label, named[label]) for label, _ in WIKIDATA_ITEMS if label != "Genres"]
+    return [(k, v) for k, v in fields if v]
+
+
+def wikipedia_lead(title, directory=None):
+    """The lead of English Wikipedia article [title] as one paragraph of
+    plain text, cut to about LEAD_CHARS at a sentence, or ""."""
+    safe = re.sub(r"[^A-Za-z0-9]+", "_", title)
+    answer = cached(f"wiki/lead-{safe}.json", lambda: web_get(WIKIPEDIA, {
+        "action": "query", "prop": "extracts", "exintro": 1, "explaintext": 1,
+        "redirects": 1, "titles": title, "format": "json", "formatversion": 2}), directory)
+    pages = ((answer or {}).get("query") or {}).get("pages") or []
+    text = " ".join(str((pages[0].get("extract") if pages else "") or "").split())
+    return sentences_upto(text, LEAD_CHARS) if text else ""
+
+
+def sourced_facts(source, d, directory=None):
+    """The told levels' facts about TMDB film [d] from [source] (C, W or
+    CW), and the record of what each source had: {"imdb", "cinemeta",
+    "wikidata", "article", "notes"}. The text is "" when the source has
+    nothing."""
+    imdb = imdb_of(d, directory)
+    found = {"source": source, "imdb": imdb, "cinemeta": False, "wikidata": None,
+             "article": None, "notes": []}
+    if not imdb:
+        found["notes"].append(f"no IMDb id, so {source} has nothing")
+        return "", found
+    overview, c_fields, w_fields, lead = "", [], [], ""
+    if "C" in source:
+        meta = cinemeta_meta(imdb, directory)
+        found["cinemeta"] = bool(meta)
+        overview, c_fields = cinemeta_lines(meta) if meta else ("", [])
+        if not meta:
+            found["notes"].append("no Cinemeta entry")
+        elif not overview:
+            found["notes"].append("no description on Cinemeta")
+    if "W" in source:
+        qid = wikidata_qid(imdb, directory)
+        found["wikidata"] = qid
+        entity = wikidata_entity(qid, directory) if qid else {}
+        w_fields = wikidata_lines(entity, directory) if entity else []
+        article = ((entity.get("sitelinks") or {}).get("enwiki") or {}).get("title")
+        found["article"] = article
+        lead = wikipedia_lead(article, directory) if article else ""
+        if not qid:
+            found["notes"].append("no Wikidata item with this IMDb id")
+        if not article:
+            found["notes"].append("no English Wikipedia article")
+    if source == "C":
+        lines = ([f"Overview: {overview or '(none)'}"] if meta else []) + \
+            [f"{k}: {v}" for k, v in c_fields]
+    elif source == "W":
+        lines = ([f"Summary: {lead}"] if lead else []) + [f"{k}: {v}" for k, v in w_fields]
+    else:
+        have = {k for k, _ in c_fields} | ({"Original language"} if any(
+            k == "Language" for k, _ in c_fields) else set())
+        lines = ([f"Overview: {overview or '(none)'}"] if found["cinemeta"] else []) + \
+            [f"{k}: {v}" for k, v in c_fields] + \
+            [f"{k}: {v}" for k, v in w_fields if k not in have] + \
+            ([f"Summary: {lead}"] if lead else [])
+    text = "\n".join(lines)
+    if not text:
+        found["notes"].append(f"{source} has nothing, so the question is T0's")
+    return text, found
 
 
 # --- the description --------------------------------------------------------
@@ -428,7 +674,7 @@ def describe(d, level, overview=True):
 
 
 def subject(target, directory=None, nameless=False, rewrite=None, tmdb_id=None, card=None,
-            told=()):
+            told=(), facts="tmdb"):
     """Everything the bench needs about [target]: TMDB's detail, the names
     to scrub, and the scrubbed description at each level, with notes.
 
@@ -436,7 +682,11 @@ def subject(target, directory=None, nameless=False, rewrite=None, tmdb_id=None, 
     [rewrite] stands in for the rewriting model, for a test. [tmdb_id],
     when the key gives one, is the film; otherwise TMDB is searched by
     title and year. [told] names the told levels beyond T2 to build
-    (T2L, T3); T3 needs [card]."""
+    (T2L, T3); T3 needs [card]. [facts] other than "tmdb" takes the
+    facts of T2, T2a and T2c from that source (`sourced_facts`), and
+    builds no told level that would send TMDB's."""
+    if facts != "tmdb" and set(told) - set(SOURCED):
+        raise LookupError(f"FACTS={facts} sends only {', '.join(SOURCED)}, not {', '.join(told)}")
     title, year = name_and_year(target)
     movie_id = tmdb_id or find(title, year, directory)
     if movie_id is None:
@@ -452,7 +702,13 @@ def subject(target, directory=None, nameless=False, rewrite=None, tmdb_id=None, 
             "told": describe(d, 2)[0], "told_no_overview": describe(d, 2, overview=False)[0],
             "date": d.get("release_date") or "",
             "director": [c["name"] for c in d.get("credits", {}).get("crew", [])
-                         if c.get("job") == "Director"]}
+                         if c.get("job") == "Director"], "facts": facts}
+    if facts != "tmdb":
+        # The told levels' facts from another source: nothing TMDB wrote
+        # is left where a told level could send it.
+        subj["told"], subj["sourced"] = sourced_facts(facts, d, directory)
+        subj["told_no_overview"] = None
+        subj["notes"] = list(subj["sourced"]["notes"])
     if "T2L" in told or "T3" in told:
         if "T3" in told and not str(card or "").strip():
             raise LookupError(f"{target}: the key has no card, so there is no T3")
@@ -847,7 +1103,7 @@ def ask(spec, subj, level, run):
     """One answer, and its recognition check or knowledge probe, as one record."""
     record = rb.ask(spec, subj["target"], question(subj, level), script="blind_bench.py",
                     keep=("knows",) if level == "T2c" else ())
-    record.update(level=level, run=run, notes=subj["notes"])
+    record.update(level=level, run=run, notes=subj["notes"], facts=subj.get("facts", "tmdb"))
     drop_itself(record, subj)
     # Told the title, there is nothing to recognise.
     record["recognition"] = None if level in TOLD else recognise(spec, subj, level)
@@ -883,6 +1139,9 @@ def again(records, subjects, log):
     out = []
     for r in records:
         subj = by_target[r["target"]]
+        if failed(r.get("error")) and r.get("facts", "tmdb") != subj.get("facts", "tmdb"):
+            raise ValueError(f"{r['target']} was asked with FACTS={r.get('facts', 'tmdb')}; "
+                             f"ask it again with the same")
         if failed(r.get("error")):
             r = ask(r["model"], subj, r["level"], r["run"])
             time.sleep(PAUSE)
@@ -986,8 +1245,12 @@ def table(by_model, keys, reality):
     lines.append(f"{'model':40} lvl  obscure  all7  scored  recognised  itself  in key  "
                  f"$ answer+check")
     for model, records in by_model.items():
-        for level in sorted({r["level"] for r in records}, key=lambda l: (isinstance(l, str), str(l))):
-            mine = [r for r in records if r["level"] == level]
+        # One row per level and fact source: an answer saved before FACTS
+        # existed was given TMDB's.
+        for level, facts in sorted({(r["level"], r.get("facts") or "tmdb") for r in records},
+                                   key=lambda lf: (isinstance(lf[0], str), str(lf[0]), lf[1])):
+            mine = [r for r in records if r["level"] == level
+                    and (r.get("facts") or "tmdb") == facts]
             result = rb.score(model, mine, keys, reality)
             pool += result["pool"]
             ob, al, nob, nal = lifts(result, keys)
@@ -1000,7 +1263,8 @@ def table(by_model, keys, reality):
             selfs = sum(len(r.get("itself") or []) for r in mine)
             costs = [(r.get("cost") or 0) + ((r.get("recognition") or {}).get("cost") or 0)
                      + ((r.get("knowledge") or {}).get("cost") or 0) for r in mine]
-            lines.append(f"{model:40} {label(level):3} {f(ob)}  {f(al)}  {nal}/{len(keys)}     "
+            shown = label(level) if facts == "tmdb" else f"{label(level)}/{facts}"
+            lines.append(f"{model:40} {shown:3} {f(ob)}  {f(al)}  {nal}/{len(keys)}     "
                          f"{seen_text}       {selfs:3}    "
                          f"{result['in_key'] if result['in_key'] is not None else 0:.2f}   "
                          f"{statistics.fmean(costs):.4f}")
@@ -1040,7 +1304,11 @@ def main(argv):
     if nameless:
         bench_env.require(bench_env.PROVIDER_KEYS[REWRITER.partition(":")[0]], "the rewriter")
     told = [level for level in LEVELS if level in ("T2L", "T3")]
-    subjects = [subject(t, nameless=nameless, tmdb_id=k.get("tmdb"), card=k.get("card"), told=told)
+    if FACTS != "tmdb" and [level for level in LEVELS if level not in SOURCED]:
+        sys.exit(f"FACTS={FACTS} goes only with LEVELS from {', '.join(SOURCED)}: "
+                 f"the others send TMDB's text")
+    subjects = [subject(t, nameless=nameless, tmdb_id=k.get("tmdb"), card=k.get("card"), told=told,
+                        facts=FACTS)
                 for t, k in keys.items()]
     for s in subjects:
         if s["notes"]:
@@ -1085,7 +1353,7 @@ def main(argv):
         if pool:
             print(f"\n{os.path.basename(rb.POOL)} now holds {rb.write_pool(pool)}")
         return
-    print(f"{RUNS} runs at levels {LEVELS}; temperature: "
+    print(f"{RUNS} runs at levels {LEVELS}; facts from {FACTS}; temperature: "
           f"{bench_env.temperature() if bench_env.temperature() is not None else 'none sent'}")
     log = run_log.RunLog("blind")
     by_model = {spec: collect(spec, subjects, log) for spec in bench_env.models(argv, DEFAULT_MODELS)}

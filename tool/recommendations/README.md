@@ -314,6 +314,31 @@ asks the answer to start with `"knows": true|false`, whether the model
 knows the film itself. The answer's `knows` is kept, and the T0
 knowledge probe is asked beside it.
 
+`FACTS=` says where T2, T2a and T2c get their facts. TMDB's API terms
+forbid using its content with an AI application, so these are the
+sources production could use instead. Each gives the same labelled
+lines where it has them:
+
+* `tmdb`, the default, is L2.
+* `C` is Stremio's Cinemeta entry for the film's IMDb id: its
+  description as the Overview, then the year, genres, runtime, country,
+  language, director, writers, cast (Cinemeta lists three) and awards.
+* `W` is the lead of the English Wikipedia article, cut to about 900
+  characters, as "Summary:". Then come these fields of the Wikidata item
+  with that IMDb id (P345): year, genres, runtime, original language,
+  country, director, screenwriters, the first six cast members, main
+  subject and "based on".
+* `CW` is C's lines, then Wikidata's for the fields Cinemeta lacks, then
+  the Wikipedia lead.
+
+The IMDb id comes from the TMDB record cached for the key's film. That
+is an id, and nothing TMDB wrote reaches the question. A source with
+nothing for a film leaves the question as T0's, and the notes say so.
+Any other level with `FACTS` set stops the script, because it would
+send TMDB's text. Every record names its `facts`, and the table gives
+each source its own row (`T2a/CW`). The Wikimedia calls are spaced a
+second apart, and a 429 waits as told and asks again.
+
 `KEYS_DIR=keys_recent` runs against another directory of keys. A key
 with a `tmdb` id is described from that film, without a search, and the
 unrated titles go to that directory's own pool,
@@ -365,7 +390,7 @@ carry `match`, or nothing is written.
 
 `tests/` holds offline tests for the matching, the scoring, the pool and
 its lock, the run files, both lists, the blind descriptions and their
-scrubbing, the nameless levels, the told levels, the keys directory, the knowledge
+scrubbing, the nameless levels, the told levels, the fact sources, the keys directory, the knowledge
 edge and the unknown-film screen. They reach no network and need no key:
 
 ```bash
@@ -405,6 +430,246 @@ chosen here and named in `xtremio-xervice/functions/similar.js`, and these
 numbers are what that choice rests on.
 
 ## What was measured
+
+### 2026-12-15, facts from sources other than TMDB
+
+Sending a film's facts with its title lifts the titles named for a film
+the model does not know from about 0.5 out of 10 to about 6. Those
+facts came from TMDB. TMDB's API terms forbid using its content with an
+AI application, so production cannot send them to a model. This round
+asks how much of the gain survives with facts from other sources.
+
+`FACTS=` in `blind_bench.py` (see the tests section above) builds T2a's
+facts three other ways:
+
+* **C**: Stremio's Cinemeta entry for the film's IMDb id.
+* **W**: the English Wikipedia lead, cut to about 900 characters, and
+  the Wikidata item with that IMDb id.
+* **CW**: C's lines, then Wikidata's for the fields Cinemeta lacks, then
+  the Wikipedia lead.
+
+The question is T2a's: the app's question, the fallback sentence, then
+the facts. Luna and Flash-lite ran three times with each source, on the
+seven older films and the six recent ones. T0 and TMDB are saved answers
+scored again on today's keys, not asked again. TMDB means T2a with
+TMDB's facts, from the round on three ways of sending the facts below.
+The raw answers are in `results/2026-12-15-fact-sources/`. The round
+cost $0.16, and no call failed.
+
+**What the sources say about this use.** These are their own pages, read
+on 2026-12-15. This is not a legal reading.
+
+* **Wikipedia.** The Wikimedia Terms of Use put the text under CC BY-SA
+  4.0, and the GFDL. They say "Reuse of content that we host is
+  welcome" and "these licenses do allow commercial uses". Reuse must
+  attribute the authors and grant the same freedom to derivative works.
+  The terms do not mention AI or machine learning. The APIs bind the
+  caller to the User-Agent policy. That policy asks for contact details
+  in the User-Agent and says a generic one may be blocked. The lab sends
+  a User-Agent with no contact details, as the brief asked, and was not
+  blocked. Wikidata answered 429 to unspaced calls, so the calls are now
+  a second apart.
+* **Wikidata.** The structured data is CC0: "released into the public
+  domain under Creative Commons Zero". The licensing page lists no
+  restriction on commercial or AI use.
+* **Cinemeta.** No terms for Cinemeta or its data were found. Stremio's
+  general terms (`meta.stremio.net/tos`) do not name Cinemeta. They call
+  the metadata catalogue "the Database" and say Stremio "is the sole
+  owner of all intellectual property rights that subsist in the
+  Database". They forbid "copying, or extracting information" from the
+  platform "whether done mechanically or by automated means". Whether
+  that covers the public addon endpoint, the page does not say.
+* **Cinemeta passes on TMDB's text.** Every Cinemeta entry carries a
+  `moviedb_id`. Its description is TMDB's overview word for word for
+  *Wave Twisters*, *The Devil's Mouth* and *Obsession*. For *The Last
+  House* and *You Can See Everything* it is a lightly edited copy (0.80
+  and 0.88 similar). For the other eight films it is different text. So
+  C and CW send TMDB's words for three of the six recent films.
+
+**What each source had.** Cinemeta, a Wikidata item and an English
+Wikipedia article exist for all 13 films. The thin places:
+
+* Cinemeta lists three cast members, and no writers for *Wave Twisters*
+  or *You Can See Everything*. It gives no language for any film but
+  *Wave Twisters*. Three of the six recent films have no awards line.
+* Wikidata has no runtime or writers for *The Devil's Mouth*. It has no
+  writers for *You Can See Everything*, and no writers or cast for *The
+  Call of Cthulhu* or *Wave Twisters*.
+* **Wikidata's cast for *You Can See Everything* is wrong.** It names
+  Amanda Seyfried and Christopher Abbott, who are not in this
+  documentary. *The Last House*'s cast leaves out Greta Lee, its lead.
+* Wikidata gives *Obsession* 2025, the year of its festival premiere.
+  The key says 2026.
+* The Wikipedia leads run from 250 characters (*Wave Twisters*) to the
+  900 cap. The recent films' leads are 351 to 878 characters.
+
+What each source sent for the three films no model knows. CW is C's
+lines, then "Original language: English", then W's Summary, for all
+three.
+
+*The Last House*:
+
+```
+C:
+Overview: A family of four is suddenly sealed inside their house with no way out and must work together to survive against both their dwindling resources and the mysterious, looming threat that is keeping them trapped.
+Year: 2026
+Genres: Action, Horror, Mystery
+Runtime: 110 minutes
+Country: United Kingdom, France, United States
+Director: Louis Leterrier
+Writers: Matthew Robinson
+Cast: Greta Lee, Wagner Moura, Riley Chung
+
+W:
+Summary: The Last House is a 2026 American science fiction horror film directed by Louis Leterrier and written by Matthew Robinson. It stars Greta Lee and Wagner Moura. The film follows a family that finds themselves inexplicably sealed in their home, with the whole world being affected by a mysterious disaster, forcing them to learn to survive. The Last House was released on Netflix on August 7, 2026.
+Year: 2026
+Genres: science fiction film, horror film, science fiction horror film, thriller film
+Runtime: 112 minutes
+Original language: English
+Country: United States
+Director: Louis Leterrier
+Writers: Matthew Robinson
+Cast: Kingsley Ben-Adir, Wagner Moura, Sam Lerner, Arden Cho
+```
+
+*The Devil's Mouth*:
+
+```
+C:
+Overview: A group of college friends' Thailand adventure turns deadly when they become trapped in submerged caves with a dangerous predator. As oxygen runs low, past conflicts emerge in their desperate fight for survival.
+Year: 2026
+Genres: Horror, Thriller
+Runtime: 106 minutes
+Country: United States
+Director: Jeff Wadlow
+Writers: Aja Gabel, Myung Joh Wesner, Jeff Wadlow
+Cast: Kathryn Newton, Gavin Casalegno, Lana Condor
+
+W:
+Summary: The Devil's Mouth is a 2026 American survival thriller film directed by Jeff Wadlow. The film stars Kathryn Newton, Lana Condor, Gavin Casalegno, and Nico Hiraga. In the film, a group of friends exploring an underwater cave system fight for survival against a ravenous bull shark. The Devil's Mouth was released on Amazon Prime Video on July 29, 2026.
+Year: 2026
+Genres: survival film, thriller film
+Original language: English
+Country: United States
+Director: Jeff Wadlow
+Cast: Kathryn Newton, Lana Condor, Gavin Casalegno, Nico Hiraga, Tayme Thapthimthong
+```
+
+*You Can See Everything*:
+
+```
+C:
+Overview: Thirty-four days before she's sent to prison, notorious Theranos founder Elizabeth Holmes invites a skeptical film crew to document her every move. What begins as an intimate portrait becomes a mind-bending three-year journey.
+Year: 2026
+Genres: Documentary, Biography
+Runtime: 175 minutes
+Country: United States
+Director: Nathan Fielder, Lance Oppenheim
+Cast: Billy Evans, Nathan Fielder, Elizabeth Holmes
+
+W:
+Summary: You Can See Everything is a 2026 American documentary film directed and produced by Nathan Fielder and Lance Oppenheim. It follows businesswoman Elizabeth Holmes and her partner, Billy Evans, in the days leading up to and during Holmes's 11-year prison sentence for defrauding investors through her defunct blood test start-up company Theranos. A24 distributed and co-produced the film. Holmes and Evans invited Fielder and Oppenheim's film crew into their home to begin documenting their family in the weeks before Holmes's sentence, promising the crew unprecedented access. Fielder, who initially chose to remain behind the camera while investigating the couple, appears extensively in the film as his interactions with them grow "strange".
+Year: 2026
+Genres: documentary film
+Runtime: 174 minutes
+Original language: English
+Country: United States
+Director: Lance Oppenheim, Nathan Fielder
+Cast: Amanda Seyfried, Nathan Fielder, Christopher Abbott
+```
+
+Each cell gives the mean rating of the titles named (0 to 10), then the
+lift over chance, then the lowest and highest per-run lift, then the
+share of the answers the keys rate. A share under 0.85 is marked
+*soft*. The unrated titles on these keys have mostly rated low, so a
+soft cell is more likely to fall than rise once they are rated.
+
+| `gpt-6-luna` | T0 | TMDB | C | W | CW |
+|---|---|---|---|---|---|
+| older seven | 7.3, +0.29 (0.27-0.30), 0.92 | 7.4, +0.30 (0.29-0.30), 0.93 | 7.5, +0.30 (0.29-0.31), 0.94 | 7.3, +0.28 (0.27-0.29), 0.94 | 7.3, +0.29 (0.28-0.31), 0.96 |
+| recent, known (3) | 6.3, +0.27 (0.26-0.29), 1.00 | 6.2, +0.25 (0.25-0.26), 0.97 | 6.0, +0.24 (0.23-0.25), 0.90 | 6.4, +0.28 (0.25-0.30), 0.96 | 6.2, +0.26 (0.23-0.27), 0.93 |
+| recent, not known (3) | 0.5, -0.28, 1.00 | 6.0, +0.27 (0.25-0.29), 0.93 | 5.7, +0.24 (0.22-0.26), 0.96 | 6.1, +0.28 (0.27-0.29), 0.94 | 6.0, +0.26 (0.24-0.28), 0.92 |
+| *Obsession* | 5.7, +0.20 (0.18-0.23), 1.00 | 5.0, +0.13 (0.11-0.15), 0.97 | 5.3, +0.16 (0.13-0.17), *0.80 soft* | 5.7, +0.20 (0.15-0.23), 1.00 | 5.8, +0.21 (0.19-0.22), 0.90 |
+
+| `gemini-3.1-flash-lite` | T0 | TMDB | C | W | CW |
+|---|---|---|---|---|---|
+| older seven | 6.2, +0.17 (0.15-0.19), 0.96 | 6.7, +0.22 (0.22-0.23), 0.94 | 6.3, +0.19 (0.18-0.20), 0.95 | 6.5, +0.21 (0.20-0.22), 0.95 | 6.7, +0.22 (0.21-0.23), 0.96 |
+| recent, all six not known | 0.8, -0.26 (-0.27 to -0.25), 1.00 | 5.5, +0.21 (0.20-0.22), 0.94 | 5.4, +0.19 (0.17-0.21), *0.84 soft* | 5.6, +0.21 (0.21-0.22), 0.87 | 5.6, +0.22 (0.21-0.24), 0.85 |
+| unknown to both (3) | 0.5, -0.28 (-0.30 to -0.28), 1.00 | 6.1, +0.27 (0.26-0.29), 0.92 | 5.8, +0.25 (0.22-0.28), *0.81 soft* | 6.1, +0.28 (0.26-0.30), 0.88 | 6.0, +0.27 (0.26-0.28), 0.87 |
+
+Flash-lite knows none of the six recent films, so it has no "known"
+row. Luna's T0 on the films it does not know has no range, since only
+one run answered all three. The T0 rows have five runs on the older
+films, and every other cell has three.
+
+What Luna named in run 0, with the key's rating ("?" is unrated):
+
+| | *The Last House* | *You Can See Everything* |
+|---|---|---|
+| T0 | *The Witch* (1), *The Lodge* (2), *The Night House* (1), *The Others* (3) | *The Day He Arrives* (0), *Paterson* (0), *Perfect Days* (0) |
+| TMDB | *A Quiet Place* (9), *Signs* (8), *It Comes at Night* (5), *The Mist* (6) | *The Rehearsal* (10), *The Jinx* (7), *The Imposter* (7), *The Inventor* (3) |
+| C | *10 Cloverfield Lane* (7), *The Lodge* (2), *The Others* (3), *The Night House* (1) | *The Rehearsal* (10), *The Jinx* (7), *The Curse* (7), *How To with John Wilson* (6) |
+| W | *10 Cloverfield Lane* (7), *It Comes at Night* (5), *Hidden* (7), *A Quiet Place* (9) | *The Rehearsal* (10), *The Curse* (7), *Nathan for You* (7), *The Act of Killing* (7) |
+| CW | *10 Cloverfield Lane* (7), *Hidden* (7), *A Quiet Place* (9), *Panic Room* (3) | *The Rehearsal* (10), *The Curse* (7), *The Imposter* (7), *The Jinx* (7) |
+
+For *The Devil's Mouth* every source gave shark and cave films (*The
+Descent*, *Sanctum*, *47 Meters Down*, *Crawl*), rated 5 to 9. Every
+answer is in `calls_fact_sources.jsonl`.
+
+What this supports:
+
+* **W keeps the whole gain for a film the model does not know.** On
+  the three films no model knows, W scores +0.28 for both models,
+  against +0.27 with TMDB's facts. The run ranges overlap. Titles rate
+  about 6 out of 10, against 0.5 told the title alone.
+* **C is the weakest source for an unknown film.** It scores +0.24 for
+  Luna and +0.25 for Flash-lite there, 0.03 and 0.02 under TMDB. On *The
+  Last House* Luna's C answer went back to haunted houses (+0.13,
+  against +0.23 with TMDB). Cinemeta's Overview there leaves out that
+  the threat is the world outside.
+* **W costs Luna nothing on *Obsession*.** W scores +0.20 and CW +0.21
+  there, the same as told (+0.20) and above TMDB (+0.13). CW's runs do
+  not overlap TMDB's. The Wikipedia lead calls it a "supernatural
+  horror film" whose friend "becomes dangerously obsessed". TMDB's and
+  Cinemeta's overview tells of a "hopeless romantic" and his "crush".
+  With W, *Fresh* (8) and *Companion* (9) come back into Luna's answers.
+* **On the older seven, W gives back a little.** Luna scores +0.28
+  with W, against +0.30 with TMDB, and Flash-lite +0.21 against +0.22.
+  Both are inside or at the edge of the run ranges. Luna's fall is
+  *Avalon* (+0.27 against +0.34). CW equals TMDB on the older seven for
+  both models.
+* **CW is level with W, and above it nowhere that matters.** It is
+  within 0.02 of W in every row. It also sends Cinemeta's text, which
+  is TMDB's for three of the six recent films.
+
+Read with care:
+
+* **The new answers are less rated than the old.** Flash-lite's W and
+  CW answers on the recent films are 0.85 to 0.88 in the keys, and its
+  C answers 0.81 to 0.84. The T0 and TMDB answers are 0.92 to 1.00. The
+  177 unrated titles are in the pools. Rating them is more likely to lower
+  the new columns than raise them. A difference of 0.03 or less here is
+  inside that doubt.
+* **These 13 films all have a Wikipedia article.** *The Last House*
+  and *The Devil's Mouth* are among the most voted of the 43 films no
+  model knows (`results/2026-12-15-unknown/`). Most of the 43 are
+  smaller. How many of them
+  have an article, or a Wikidata item with an IMDb id, was not
+  measured. A film without one gets only Wikidata's fields, or nothing.
+* **Wikidata can be wrong.** The wrong cast of *You Can See Everything*
+  did not hurt here, because the lead names the people that matter.
+  With no lead it would.
+* **Three runs, and three films per group.** The *Obsession* finding is
+  one film.
+
+**What follows.** Ship W: the Wikipedia lead and the Wikidata fields.
+Against TMDB it loses nothing on the films the model does not know. It
+loses about 0.02 on the older films, which is inside the noise. It also
+removes the fall on *Obsession* that every TMDB variant had. C is not a
+way around TMDB's terms, since its descriptions are often TMDB's. When W
+has nothing, the choice is between Cinemeta's text and asking by name
+alone. Neither was measured on a film with no Wikipedia article. That
+is the next test: the small unknown films, where W is likely thin.
 
 ### 2026-12-15, three ways of sending the facts
 
@@ -1373,6 +1638,11 @@ otherwise pass as a real result:
 * **The fact variants' answers are partly unrated.** 52 titles named
   on the older films and 41 on the recent ones. 17 were new to
   `pool_unrated.json`, which holds 269 now.
+* **The fact sources' answers are partly unrated.** The C, W and CW
+  answers of 2026-12-15 named 177 unrated titles, 107 distinct.
+  `pool_unrated.json` now holds 281, and `pool_unrated_recent.json` 95.
+* **W on a film without a Wikipedia article is unmeasured.** All 13
+  films here have one. The small films no model knows may not.
 * **Deciding outside the model whether to send the facts is
   unmeasured.** A knowledge probe first, then the question with or
   without the facts. The model's own `knows` cannot decide it (the
