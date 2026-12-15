@@ -385,6 +385,91 @@ void main() {
       expect(find.text('Barbra'), findsOneWidget);
     });
 
+    testWidgets('a press down made before the opened rung is drawn lands '
+        'on its first card', (tester) async {
+      await mount(tester, FakeCreditsProvider(answer: full), onTv: true);
+      await stepDownToTheRung(tester);
+
+      // Select and down in one motion: no frame between them, so the row
+      // of names is not there yet when down is pressed.
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      expect(find.byType(CreditsRow), findsNothing);
+      await tester.pumpAndSettle();
+
+      expect(rungCalled(tester, kCastAndCrewLabel).open, isTrue);
+      expect(focusedLabel(tester), namesInTheRow(tester).first);
+      expect(focusedLabel(tester), 'George A. Romero');
+    });
+
+    testWidgets('and the same press with the list landing in that frame '
+        'too', (tester) async {
+      final answer = Completer<List<Credit>>();
+      await mount(tester, FakeCreditsProvider(answer: answer), onTv: true);
+      await stepDownToTheRung(tester);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      answer.complete([actor('Somebody First', 'A Part', 900), ...full]);
+      await tester.pumpAndSettle();
+
+      // Who made the film still leads the whole list.
+      expect(namesInTheRow(tester).first, 'George A. Romero');
+      expect(focusedLabel(tester), 'George A. Romero');
+    });
+
+    testWidgets('a press down on a header nobody has just pressed select '
+        'on is answered at once', (tester) async {
+      await mount(tester, FakeCreditsProvider(answer: full), onTv: true);
+      await stepDownToTheRung(tester);
+      await press(tester, LogicalKeyboardKey.select);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      // No frame: the row was there to take it.
+      expect(
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<CreditsRow>(),
+        isNotNull,
+      );
+    });
+
+    testWidgets('a sideways press on the rung\'s header stays on the '
+        'header', (tester) async {
+      await mount(tester, FakeCreditsProvider(answer: full), onTv: true);
+      await stepDownToTheRung(tester);
+      await press(tester, LogicalKeyboardKey.select);
+
+      // The header is as wide as the panel, so the nearest stop to its
+      // right was a card in the middle of the row under it.
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusedLabel(tester), kCastAndCrewLabel);
+      await press(tester, LogicalKeyboardKey.arrowLeft);
+      expect(focusedLabel(tester), kCastAndCrewLabel);
+    });
+
+    testWidgets('a list without the card the remote is on leaves the '
+        'remote in the row, on the card that took its place', (tester) async {
+      final answer = Completer<List<Credit>>();
+      await mount(tester, FakeCreditsProvider(answer: answer), onTv: true);
+      await stepDownToTheRung(tester);
+      await press(tester, LogicalKeyboardKey.select);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      // The title names him a writer, and the list does not have him.
+      await stepRightTo(tester, 'John A. Russo');
+      final place = namesInTheRow(tester).indexOf('John A. Russo');
+
+      answer.complete(full);
+      await tester.pumpAndSettle();
+
+      expect(namesInTheRow(tester), isNot(contains('John A. Russo')));
+      expect(focusedLabel(tester), namesInTheRow(tester)[place]);
+      expect(focusedTileName(tester), isNotNull);
+
+      // And the remote still walks from there.
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusedLabel(tester), namesInTheRow(tester)[place + 1]);
+    });
+
     testWidgets('a card the list moves far along the row takes the row '
         'with it, so the remote is not left off the screen', (tester) async {
       final answer = Completer<List<Credit>>();

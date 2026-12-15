@@ -103,9 +103,20 @@ class _CreditsRowState extends State<CreditsRow> {
   /// out, when the screen's own width stands in for it.
   final ValueNotifier<double?> _reach = ValueNotifier(null);
 
+  /// Stands over the cards and takes no focus itself: what the row asks
+  /// for its stops, in order ([_stops]).
+  final FocusNode _cards = FocusNode(
+    canRequestFocus: false,
+    skipTraversal: true,
+    debugLabel: 'credits row',
+  );
+
+  List<FocusNode> get _stops => _cards.traversalDescendants.toList();
+
   @override
   void dispose() {
     _reach.dispose();
+    _cards.dispose();
     super.dispose();
   }
 
@@ -140,10 +151,26 @@ class _CreditsRowState extends State<CreditsRow> {
   void didUpdateWidget(CreditsRow oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (identical(oldWidget.credits, widget.credits)) return;
+    // Where the remote is in the row, when it is in it. The list that
+    // arrives may not have that card: a name the title spells one way
+    // and the list another is two cards to [_keysOf].
+    final was = _stops.indexWhere((stop) => stop.hasPrimaryFocus);
+    final gone =
+        was >= 0 &&
+        was < oldWidget.credits.length &&
+        !_keysOf(widget.credits).contains(_keysOf(oldWidget.credits)[was]);
     // The card the remote is on has moved along the row with the list
     // that arrived around it: the row follows it.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      final stops = _stops;
+      if (gone && stops.isNotEmpty && !_cards.hasFocus) {
+        // Its card is gone, and the remote with it, to wherever the
+        // screen last had it. It stays in the row, on the card that took
+        // the place.
+        stops[was.clamp(0, stops.length - 1)].requestFocus();
+        return;
+      }
       final card = FocusManager.instance.primaryFocus?.context;
       if (card == null || !card.mounted) return;
       if (card.findAncestorStateOfType<_CreditsRowState>() != this) return;
@@ -180,30 +207,34 @@ class _CreditsRowState extends State<CreditsRow> {
               _CreditCard.wordsGap +
               _linesHeight(context, theme.textTheme.labelSmall, 2)
         : 0.0;
-    return NotificationListener<ScrollMetricsNotification>(
-      onNotification: (notification) => _onMetrics(notification.metrics),
-      child: NotificationListener<ScrollNotification>(
+    return Focus(
+      focusNode: _cards,
+      includeSemantics: false,
+      child: NotificationListener<ScrollMetricsNotification>(
         onNotification: (notification) => _onMetrics(notification.metrics),
-        child: TvCardStrip(
-          // A long name takes two lines, and a row of cards of two heights
-          // reads as a row of two kinds of thing.
-          equalHeights: true,
-          children: [
-            for (final (index, credit) in credits.indexed)
-              SizedBox(
-                key: keys[index],
-                width: width,
-                child: _CreditCard(
-                  credit: credit,
-                  onOpen: () => widget.onOpen(credit),
-                  face: faces,
-                  wordsHeight: wordsHeight,
-                  // Its left edge, less the gaps between the cards: a
-                  // little early is the right side to be wrong on.
-                  near: _Near(_reach, at: index * width, fallback: screen),
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (notification) => _onMetrics(notification.metrics),
+          child: TvCardStrip(
+            // A long name takes two lines, and a row of cards of two heights
+            // reads as a row of two kinds of thing.
+            equalHeights: true,
+            children: [
+              for (final (index, credit) in credits.indexed)
+                SizedBox(
+                  key: keys[index],
+                  width: width,
+                  child: _CreditCard(
+                    credit: credit,
+                    onOpen: () => widget.onOpen(credit),
+                    face: faces,
+                    wordsHeight: wordsHeight,
+                    // Its left edge, less the gaps between the cards: a
+                    // little early is the right side to be wrong on.
+                    near: _Near(_reach, at: index * width, fallback: screen),
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

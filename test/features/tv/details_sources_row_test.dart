@@ -754,8 +754,11 @@ void main() {
       ]),
     );
 
+    // Select on the group goes on to its first card. (A press down as
+    // well went past the cards to the next rung's header, and this passed
+    // only because a sideways press there wandered back up into them.)
     await press(tester, LogicalKeyboardKey.select);
-    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusedLabel(tester), 'Release 0');
     expect(find.byType(TvSourceCard), findsNWidgets(20));
     for (var i = 0; i < 30 && focusedLabel(tester) != 'Release 19'; i++) {
       await press(tester, LogicalKeyboardKey.arrowRight);

@@ -165,6 +165,67 @@ void main() {
       for (final credit in leadingFirst(everybody, type: type)) credit.name,
     ];
 
+    test('a film\'s writers lead only where they wrote the film: who '
+        'wrote what it was taken from follows the cast', () {
+      Credit writer(String name, String? job) =>
+          Credit(name: name, role: CreditRole.writer, query: name, job: job);
+      final film = [
+        of('Actor One', CreditRole.cast),
+        writer('Novelist', 'Novel'),
+        writer('Screenwriter', 'Screenplay'),
+        writer('Drew The Comic', 'Characters'),
+        writer('Both', 'Characters, Story'),
+        writer('Named By The Title', null),
+        writer('Unheard Of', 'Some Job Added Since'),
+        of('Director', CreditRole.director),
+        of('Producer', CreditRole.producer),
+      ];
+      expect(
+        [for (final c in leadingFirst(film, type: 'movie')) c.name],
+        [
+          'Director',
+          'Screenwriter',
+          'Both',
+          'Named By The Title',
+          'Actor One',
+          'Novelist',
+          'Drew The Comic',
+          'Unheard Of',
+          'Producer',
+        ],
+      );
+      // Nobody is dropped, and a series never led with its writers.
+      expect(leadingFirst(film, type: 'series'), hasLength(film.length));
+      expect(leadingFirst(film, type: 'series').first.name, 'Actor One');
+
+      for (final job in [
+        'Screenplay',
+        'Writer',
+        'Story',
+        'Teleplay',
+        'Screenstory',
+        'Adaptation',
+        'Head Writer',
+        'screenplay',
+        'Screenplay, Novel',
+      ]) {
+        expect(writesTheTitle(job), isTrue, reason: job);
+      }
+      for (final job in [
+        'Novel',
+        'Book',
+        'Characters',
+        'Comic Book',
+        'Author',
+        'Original Story',
+        'Short Story',
+        'Lyricist',
+        'Story Editor',
+      ]) {
+        expect(writesTheTitle(job), isFalse, reason: job);
+      }
+    });
+
     test('a film leads with who directed and wrote it, then the cast as '
         'billed, then the rest', () {
       expect(names('movie'), [

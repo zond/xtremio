@@ -130,23 +130,65 @@ List<Credit> distinctCredits(Iterable<Credit> credits) {
 /// The cast came first once, and a film's director sat behind ninety
 /// actors, a hundred swipes along. Each group keeps the order it came in:
 /// the cast is in billing order.
+///
+/// **A film's writers here are who wrote the film** ([writesTheTitle]).
+/// The author of the novel it was taken from, and of the characters in
+/// it, is a writer of it too, and follows the cast with the rest: a film
+/// of a comic led with the eleven people who had ever drawn the comic.
 List<Credit> leadingFirst(Iterable<Credit> credits, {required String type}) {
   final lead = type == 'series'
       ? const [CreditRole.creator]
       : const [CreditRole.director, CreditRole.writer];
-  final order = [
-    ...lead,
-    CreditRole.cast,
-    for (final role in CreditRole.values)
-      if (role != CreditRole.cast && !lead.contains(role)) role,
-  ];
+  bool leads(Credit credit) =>
+      credit.role != CreditRole.writer || writesTheTitle(credit.job);
   final all = credits.toList();
   return [
-    for (final role in order)
+    for (final role in lead)
       for (final credit in all)
-        if (credit.role == role) credit,
+        if (credit.role == role && leads(credit)) credit,
+    for (final credit in all)
+      if (credit.role == CreditRole.cast) credit,
+    for (final role in CreditRole.values)
+      if (role != CreditRole.cast)
+        for (final credit in all)
+          if (credit.role == role && !(lead.contains(role) && leads(credit)))
+            credit,
   ];
 }
+
+/// Whether a writing credit worded [job] is for writing the title itself,
+/// and not for what it was taken from.
+///
+/// The server's list words a job as its source does, several joined by
+/// commas ("Screenplay, Story"), and any one of these is enough. A writer
+/// with no job is one the title's own metadata names, which names only
+/// its writers.
+///
+/// A list of what counts and not of what does not: the sources a title
+/// can be taken from are many ("Novel", "Book", "Characters", "Comic
+/// Book", "Short Story", "Theatre Play", "Original Story"…), and one
+/// this did not know would lead the row.
+bool writesTheTitle(String? job) {
+  if (job == null) return true;
+  return job
+      .split(',')
+      .any((part) => _writingJobs.contains(part.trim().toLowerCase()));
+}
+
+const _writingJobs = {
+  'screenplay',
+  'writer',
+  'co-writer',
+  'story',
+  'teleplay',
+  'screenstory',
+  'adaptation',
+  'head writer',
+  'staff writer',
+  'scenario writer',
+  'series composition',
+  'dialogue',
+};
 
 /// How many people [credits] name, counting somebody with two jobs once.
 int peopleIn(Iterable<Credit> credits) =>

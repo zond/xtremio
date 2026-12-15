@@ -314,6 +314,15 @@ A title's whole cast and crew, by its Cinemeta id.
 - `episodes` is there for a series only: how many episodes the person is
   in. A series lists the people of all its episodes together, the
   regulars first.
+- A series' creators are in `crew` under `creating`, with the job
+  `Creator` and no `episodes`. They come from the series itself (TMDB's
+  `created_by`): its list of episode credits has them only as writers,
+  directors and producers. A series stored before they were kept is
+  fetched again the next time it is asked for.
+- `writing` is who wrote the title and who wrote what it was taken from
+  (`Novel`, `Characters`). Which of them head a list is for the reader
+  of this answer to decide, by `job`. A lyricist, a storyboard artist and
+  the writers' assistants, which TMDB files under Writing, are `other`.
 - `photo` is a path, or `null`. The picture is at
   `imageBase + size + photo`, where size is one TMDB names: `w185` for a
   face in a row, `h632` for a portrait.
@@ -350,7 +359,7 @@ A person and their titles, by the `id` from `/credits`.
   | --- | --- | --- |
   | `acting` | Actor | Parts played, voices included |
   | `directing` | Director | Director, co-director, series director |
-  | `writing` | Writer | Everything TMDB files under Writing |
+  | `writing` | Writer | What TMDB files under Writing, less lyrics, storyboards and the writers' staff |
   | `creating` | Creator | Series created |
   | `producing` | Producer | Every kind of producer |
   | `other` | Other crew | Every other job, assistant directors and casting included |

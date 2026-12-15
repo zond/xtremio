@@ -444,7 +444,7 @@ function movieCredits(credits) {
  * once, with the role or job they have in the most episodes, and how many
  * episodes they are in.
  */
-function seriesCredits(credits) {
+function seriesCredits(credits, createdBy) {
   const most = (rows) => [...list(rows)]
       .sort((a, b) => (b.episode_count ?? 0) - (a.episode_count ?? 0))[0];
   const cast = shown(credits?.cast).map((c, i) => person(c, {
@@ -459,7 +459,27 @@ function seriesCredits(credits) {
     episodes: Number.isInteger(c.total_episode_count) ?
       c.total_episode_count : null,
   }));
-  return {cast, crew};
+  return {cast, crew: [...creators(createdBy), ...crew]};
+}
+
+/**
+ * Who created a series, as crew: TMDB's `created_by`, each a "Creator"
+ * in a department of that name, which is how it files the same credit
+ * on the person's own list.
+ *
+ * `aggregate_credits` does not have them. It is a roll-up of episodes,
+ * and nobody creates an episode: asked 2026-12-15, five well-known
+ * series each named their creators in `created_by` and listed the same
+ * people in the roll-up only as writers, directors and producers. So a
+ * series' list had no creator, and the people the app heads a series
+ * with were never there.
+ */
+function creators(createdBy) {
+  return shown(createdBy).map((c) => person(c, {
+    job: 'Creator',
+    department: 'Creator',
+    episodes: null,
+  }));
 }
 
 /**
@@ -499,7 +519,7 @@ const FEW = 30;
 function recordOf(type, d) {
   const series = type === 'series';
   const {cast, crew} = series ?
-    seriesCredits(d.aggregate_credits) :
+    seriesCredits(d.aggregate_credits, d.created_by) :
     movieCredits(d.credits);
   const named = (people) => people.filter((p) => p.name);
   const spoken = Object.fromEntries(list(d.spoken_languages)
@@ -681,6 +701,21 @@ async function titleAnswer(deps, key, type, id) {
       () => titleWork(deps, key, type, id));
 }
 
+/**
+ * Which shape of record a stored series is: 2 since its creators are
+ * among its crew ([creators]). A film's record has not changed.
+ *
+ * **A series stored in an older shape is fetched again the next time it
+ * is asked for**, like one past its [lifetime], and served as it is if
+ * TMDB cannot be asked. Without this a settled series would list no
+ * creator for up to [SETTLED_DAYS] more days.
+ */
+const SERIES_SHAPE = 2;
+
+/** Whether the stored [data] is in the shape records are made in now. */
+const inShape = (data) => data.record?.kind !== 'series' ||
+  (data.shape ?? 1) >= SERIES_SHAPE;
+
 /** When TMDB's own id in the stored [data] was found. */
 const foundOf = (data) => (typeof data.foundAt === 'number' ?
   Math.min(data.foundAt, data.fetchedAt) : data.fetchedAt);
@@ -705,7 +740,8 @@ async function titleWork(deps, key, type, id) {
     fetchedAt: stored.fetchedAt,
     until: titleUntil(stored),
   });
-  if (stored && at < stored.fetchedAt + lifetime(stored.record, at)) {
+  if (stored && inShape(stored) &&
+      at < stored.fetchedAt + lifetime(stored.record, at)) {
     return served(true);
   }
   if ((data?.retryAt ?? 0) > at) {
@@ -729,7 +765,7 @@ async function titleWork(deps, key, type, id) {
     const record = answer && answer.adult !== true ?
       recordOf(type, answer) : null;
     const kept = {record, fetchedAt: at,
-      foundAt: known ? foundOf(stored) : at};
+      foundAt: known ? foundOf(stored) : at, shape: SERIES_SHAPE};
     const until = titleUntil(kept);
     await ref.set({
       ...kept,
@@ -1262,6 +1298,7 @@ module.exports = {
   Refusal,
   MAX_AGE_DAYS,
   SETTLED_DAYS,
+  SERIES_SHAPE,
   RECENT_DAYS,
   UNKNOWN_DAYS,
   RETRY_MINUTES,

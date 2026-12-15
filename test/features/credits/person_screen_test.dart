@@ -173,38 +173,70 @@ void main() {
     expect(find.text('Our Flag Means Death'), findsOneWidget);
   });
 
-  testWidgets('a tile says when, and what they did where the heading has '
-      'not said it, under its name', (tester) async {
+  testWidgets('a tile says when, and under that what they did where the '
+      'heading has not said it', (tester) async {
     await mount(tester, FakeCreditsProvider(people: [taika()]));
     await tester.pumpAndSettle();
 
+    // The year on a line of its own, and the part under it.
+    expect(find.text('2022'), findsOneWidget);
+    expect(find.text('Blackbeard'), findsOneWidget);
+    expect(find.text('Screenplay'), findsOneWidget);
+    expect(find.textContaining(' · Blackbeard'), findsNothing);
+    final name = tester.getTopLeft(find.text('Our Flag Means Death')).dy;
+    final year = tester.getTopLeft(find.text('2022')).dy;
+    expect(year, greaterThan(name));
+    expect(tester.getTopLeft(find.text('Blackbeard')).dy, greaterThan(year));
+    // Whichever of the two there is.
+    expect(find.text('Viago'), findsOneWidget);
     // Under "Director", the year alone: every tile there is one they
     // directed.
     expect(find.text('2020'), findsOneWidget);
-    expect(find.textContaining('Director · '), findsNothing);
-    // The year first, where a cut at the end of the line cannot take it.
-    expect(find.text('2022 · Blackbeard'), findsOneWidget);
-    expect(find.text('2019 · Screenplay'), findsOneWidget);
-    // Whichever of the two there is.
-    expect(find.text('Viago'), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text('2022 · Blackbeard')).dy,
-      greaterThan(tester.getTopLeft(find.text('Our Flag Means Death')).dy),
+    expect(find.text('Director'), findsOneWidget, reason: 'the heading');
+  });
+
+  testWidgets('a row where no tile says more than its heading keeps no '
+      'empty line for it, and the rows that do are that much taller', (
+    tester,
+  ) async {
+    await mount(tester, FakeCreditsProvider(people: [taika()]));
+    await tester.pumpAndSettle();
+
+    PosterTile tileOf(String name) => tester.widget<PosterTile>(
+      find.ancestor(of: find.text(name), matching: find.byType(PosterTile)),
     );
-    // A tile with neither keeps the line's room, so the row is one shape.
-    await tester.scrollUntilVisible(
-      find.text('A Talk Show'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    final bare = tester.widget<PosterTile>(
-      find.ancestor(
-        of: find.text('A Talk Show'),
+    double rowHeight(String name) {
+      final tile = find.ancestor(
+        of: find.text(name),
         matching: find.byType(PosterTile),
+      );
+      return tester.getSize(tile).height;
+    }
+
+    // The directors' row: a year, and no room for a part.
+    expect(tileOf('Directed 0').detail, '2020');
+    expect(tileOf('Directed 0').noteLines, 0);
+    // The actors' row: one line, on every tile, the one with no year too.
+    final lines = tileOf('Our Flag Means Death').noteLines;
+    expect(lines, greaterThan(0));
+    expect(tileOf('An Undated Part').noteLines, lines);
+    expect(tileOf('An Undated Part').detail, isNull);
+    expect(tileOf('An Undated Part').detailLine, isTrue);
+    expect(
+      rowHeight('Our Flag Means Death') - rowHeight('Directed 0'),
+      PosterTile.detailHeight * lines,
+    );
+    // And the posters are one size in both.
+    Size posterOf(String name) => tester.getSize(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text(name),
+          matching: find.byType(PosterTile),
+        ),
+        matching: find.byType(PosterImage),
       ),
     );
-    expect(bare.detail, isNull);
-    expect(bare.detailLine, isTrue);
+    expect(posterOf('Our Flag Means Death'), posterOf('Directed 0'));
   });
 
   testWidgets('a row leads with what is out, and what is still to come '
@@ -321,16 +353,71 @@ void main() {
 
     expect(find.text('Born 1975 · Wellington, New Zealand'), findsOneWidget);
     final about = find.textContaining('Taika Waititi is a filmmaker');
-    expect(tester.widget<Text>(about).maxLines, 3);
     final shut = tester.getSize(about).height;
+    // Shut, it ends on a whole word and the mark that it goes on, and
+    // what opens it is written under it.
+    final shown = tester.widget<Text>(about).data!;
+    expect(shown, endsWith(' …'));
+    final kept = shown.substring(0, shown.length - 2);
+    final whole = taika().biography!;
+    expect(whole, startsWith(kept));
+    expect(whole[kept.length], ' ', reason: 'cut inside a word: "$kept"');
+    expect(kept, isNot(endsWith(' ')));
+    expect(tester.widget<Text>(about).maxLines, 5);
+    expect(find.text('More'), findsOneWidget);
+    expect(find.text('Less'), findsNothing);
 
-    await tester.tap(about);
+    await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
     expect(tester.getSize(about).height, greaterThan(shut));
+    expect(tester.widget<Text>(about).data, taika().biographyShown);
+    expect(find.text('Less'), findsOneWidget);
+    expect(find.text('More'), findsNothing);
 
-    await tester.tap(about);
+    await tester.tap(find.text('Less'));
     await tester.pumpAndSettle();
     expect(tester.getSize(about).height, shut);
+    expect(find.text('More'), findsOneWidget);
+  });
+
+  testWidgets('lines that fill their last line give up a whole word to '
+      'the mark that they go on, not letters', (tester) async {
+    // Two of these to a line with no room left over, so the mark does not
+    // fit after the last word the lines hold.
+    const word = 'Extraordinariness';
+    final long = Person(
+      id: 55934,
+      name: 'Taika Waititi',
+      biography: List.filled(30, word).join(' '),
+      sections: taika().sections,
+    );
+    await mount(tester, FakeCreditsProvider(people: [long]));
+    await tester.pumpAndSettle();
+
+    final shown = tester.widget<Text>(find.textContaining(word)).data!;
+    expect(shown, endsWith(' …'));
+    final kept = shown.substring(0, shown.length - 2).split(' ');
+    expect(kept, everyElement(word), reason: shown);
+    // And as many of them as there is room for.
+    expect(kept, hasLength(9));
+    expect(find.text('More'), findsOneWidget);
+  });
+
+  testWidgets('lines that fit whole have nothing under them to open', (
+    tester,
+  ) async {
+    final brief = Person(
+      id: 55934,
+      name: 'Taika Waititi',
+      biography: 'A filmmaker from New Zealand.',
+      sections: taika().sections,
+    );
+    await mount(tester, FakeCreditsProvider(people: [brief]));
+    await tester.pumpAndSettle();
+
+    expect(find.text('A filmmaker from New Zealand.'), findsOneWidget);
+    expect(find.text('More'), findsNothing);
+    expect(find.text('Less'), findsNothing);
   });
 
   testWidgets('a tap on a tile opens that title, over the page', (

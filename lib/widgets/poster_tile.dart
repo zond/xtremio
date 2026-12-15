@@ -83,6 +83,8 @@ class PosterTile extends StatelessWidget {
     this.defaultFocus = false,
     this.detail,
     this.detailLine = false,
+    this.note,
+    this.noteLines = 0,
     this.nameWhilePending = false,
   });
 
@@ -95,8 +97,9 @@ class PosterTile extends StatelessWidget {
   final bool nameWhilePending;
   final VoidCallback? onTap;
 
-  /// A line under the name, in a quieter voice: what somebody did on this
-  /// title, on their page. Drawn only with [detailLine].
+  /// A line under the name, in a quieter voice: the year of this title,
+  /// on a person's page. One line, never wrapped. Drawn only with
+  /// [detailLine].
   final String? detail;
 
   /// Keeps a line's room under the name for [detail], whether or not this
@@ -105,6 +108,19 @@ class PosterTile extends StatelessWidget {
   /// pays for the line.
   final bool detailLine;
 
+  /// Words under [detail], in the same voice, broken over as many as
+  /// [noteLines] lines: what somebody did on this title, on their page.
+  ///
+  /// Lines of its own and not the end of [detail]'s. A tile is as wide
+  /// as a poster, which is a dozen letters: sharing a line with the year
+  /// left a part three letters on a television and none on a phone.
+  final String? note;
+
+  /// How many lines of room [note] has under [detail], whether or not
+  /// this tile has a note. Whoever asks for it gives the tile
+  /// [noteHeightOf] more height. Zero draws no note.
+  final int noteLines;
+
   /// The room [detailLine] takes at text scale 1: one line of the small
   /// label.
   static const double detailHeight = 16;
@@ -112,6 +128,52 @@ class PosterTile extends StatelessWidget {
   /// [detailHeight] grown with the viewer's text, never below itself.
   static double detailHeightOf(BuildContext context) =>
       detailHeight * math.max(1, TvDensity.textFactorOf(context));
+
+  /// The room [lines] lines of [note] take.
+  static double noteHeightOf(BuildContext context, int lines) =>
+      detailHeightOf(context) * lines;
+
+  /// What [detail] and [note] are written in.
+  static TextStyle? _quietOf(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.textTheme.labelSmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+  }
+
+  /// How many lines the longest of [notes] takes on a tile [tileWidth]
+  /// wide, and never more than [most]: what a row gives every tile's
+  /// [noteLines], so the row is one height and no taller than its words.
+  ///
+  /// Measured, since where words break depends on the words. It stops at
+  /// the first note that takes [most], which in a row of an actor's parts
+  /// is an early one.
+  static int noteLinesFor(
+    BuildContext context,
+    Iterable<String> notes, {
+    required double tileWidth,
+    required int most,
+  }) {
+    final width = tileWidth - captionInset * 2;
+    if (most <= 0 || width <= 0) return 0;
+    final style = DefaultTextStyle.of(context).style.merge(_quietOf(context));
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: most,
+    );
+    var lines = 0;
+    for (final note in notes) {
+      if (note.isEmpty) continue;
+      painter
+        ..text = TextSpan(text: note, style: style)
+        ..layout(maxWidth: width);
+      lines = math.max(lines, painter.computeLineMetrics().length);
+      if (lines >= most) break;
+    }
+    painter.dispose();
+    return math.min(lines, most);
+  }
 
   /// See [FocusableTile.memoryId] and [FocusableTile.defaultFocus].
   final String? memoryId;
@@ -160,6 +222,7 @@ class PosterTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isTv = DeviceScope.isTv(context);
+    final quiet = _quietOf(context);
     return FocusableTile(
       onTap: onTap,
       memoryId: memoryId,
@@ -202,9 +265,20 @@ class PosterTile extends StatelessWidget {
                         maxLines: 1,
                         softWrap: false,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
+                        style: quiet,
+                      ),
+                    ),
+                  ),
+                if (noteLines > 0)
+                  SizedBox(
+                    height: noteHeightOf(context, noteLines),
+                    child: Align(
+                      alignment: AlignmentDirectional.topStart,
+                      child: Text(
+                        note ?? '',
+                        maxLines: noteLines,
+                        overflow: TextOverflow.ellipsis,
+                        style: quiet,
                       ),
                     ),
                   ),

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../shell/device_profile.dart';
 import 'focusable_tile.dart';
 import 'remote_press.dart';
+import 'tv_row_ends.dart';
 
 /// Vertical navigation on a television, by level rather than by distance.
 ///
@@ -120,6 +121,28 @@ class TvLadderController {
   /// for the walk itself.
   final Map<int, int> _remembered = {};
 
+  /// The rung header select was pressed on since the last frame was drawn
+  /// ([rungSelected]). Null once that frame has been.
+  int? _selected;
+
+  /// Select was pressed on the header at [level], and the screen has been
+  /// told. What it does about it, a rung opened or shut, is drawn by the
+  /// next frame.
+  ///
+  /// **A press down made before that frame waits for it** ([move]). The
+  /// rows an opening rung holds are not rows of this ladder until they are
+  /// built. A press that came sooner found nothing below the header, or
+  /// the next rung along, and a viewer who pressed select and down in one
+  /// motion was left on the header with the rung open under it.
+  void rungSelected(int level) {
+    _selected = level;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (_selected == level) _selected = null;
+    });
+    // Whatever select did, there is a frame to forget this after.
+    SchedulerBinding.instance.ensureVisualUpdate();
+  }
+
   void _register(int level, TvLadderRowState row) => _rows[level] = row;
 
   void _unregister(int level, TvLadderRowState row) {
@@ -132,6 +155,15 @@ class TvLadderController {
   /// Every row in that direction is tried in turn, so an empty one is
   /// stepped over rather than being a hole the walk falls into.
   bool move(int from, {required bool up}) {
+    if (!up && _selected == from) {
+      _selected = null;
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        // Still on the header: nothing else has moved the remote since.
+        if (_rows[from]?._node.hasFocus ?? false) move(from, up: false);
+      });
+      SchedulerBinding.instance.ensureVisualUpdate();
+      return true;
+    }
     final levels = _rows.keys.toList()..sort();
     final candidates = up
         ? levels.where((level) => level < from).toList().reversed
@@ -629,6 +661,7 @@ class TvLadderRung extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final ladder = TvLadder.maybeOf(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -637,55 +670,64 @@ class TvLadderRung extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(sidePadding, gap, sidePadding, 0),
           child: TvLadderRow(
             level: level,
-            child: FocusableTile(
-              onTap: onSelect,
-              borderRadius: _radius,
-              // A line the width of the panel: the ring and the dimming,
-              // and neither the zoom nor the shadow, which on something
-              // this wide would lift it over the rungs either side of it.
-              treatment: FocusTreatment.row,
-              child: Container(
-                height: headerHeight,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHigh,
-                  borderRadius: _radius,
-                ),
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    // Open and shut, said by the chevron as well as by
-                    // whether anything is drawn underneath: a rung whose
-                    // contents run off the bottom of the panel looks shut
-                    // from where the viewer is sitting.
-                    Icon(
-                      open ? Icons.expand_more : Icons.chevron_right,
-                      size: 20,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall,
+            // A row of one stop, and both its ends hold. The header is as
+            // wide as the panel, so the nearest stop to its right was a
+            // card in the middle of the row under it: a sideways press
+            // here put the remote there, or on a card off the screen.
+            child: TvRowEnds(
+              child: FocusableTile(
+                onTap: () {
+                  onSelect();
+                  ladder?.rungSelected(level);
+                },
+                borderRadius: _radius,
+                // A line the width of the panel: the ring and the dimming,
+                // and neither the zoom nor the shadow, which on something
+                // this wide would lift it over the rungs either side of it.
+                treatment: FocusTreatment.row,
+                child: Container(
+                  height: headerHeight,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHigh,
+                    borderRadius: _radius,
+                  ),
+                  child: Row(
+                    spacing: 8,
+                    children: [
+                      // Open and shut, said by the chevron as well as by
+                      // whether anything is drawn underneath: a rung whose
+                      // contents run off the bottom of the panel looks shut
+                      // from where the viewer is sitting.
+                      Icon(
+                        open ? Icons.expand_more : Icons.chevron_right,
+                        size: 20,
+                        color: scheme.onSurfaceVariant,
                       ),
-                    ),
-                    ?trailing,
-                    const Spacer(),
-                    if (summary.isNotEmpty)
                       Flexible(
                         child: Text(
-                          summary,
+                          label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.right,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
+                          style: theme.textTheme.titleSmall,
                         ),
                       ),
-                  ],
+                      ?trailing,
+                      const Spacer(),
+                      if (summary.isNotEmpty)
+                        Flexible(
+                          child: Text(
+                            summary,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.right,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -82,8 +83,12 @@ class CatalogRows extends StatefulWidget {
   static double rowExtentFor(double width, {bool isTv = false}) => isTv
       ? _RowLayout.tvBaseExtent
       : width >= 720
-      ? 260
+      ? roomyExtent
       : 200;
+
+  /// A wide window's row, for a narrow one whose posters have words under
+  /// them ([PosterRows.roomy]).
+  static const double roomyExtent = 260;
 
   /// The For you row's heading.
   static const String forYouTitle = 'For you';
@@ -714,6 +719,7 @@ class PosterRow {
     this.subtitle,
     this.posterShape = 'poster',
     this.details,
+    this.notes,
   });
 
   final String title;
@@ -721,10 +727,18 @@ class PosterRow {
   final List<MetaItemPreview> items;
 
   /// A line to draw under an item's name, by the item's id
-  /// ([PosterTile.detail]): on a person's page, what they did on the
-  /// title. When any row of a [PosterRows] has these, every row is a line
-  /// taller, so the posters stay the height they are everywhere else.
+  /// ([PosterTile.detail]): on a person's page, the year of the title. A
+  /// row that has these is a line taller, so its posters stay the height
+  /// they are everywhere else.
   final Map<String, String>? details;
+
+  /// Words to draw under that line, by the item's id ([PosterTile.note]):
+  /// on a person's page, what they did on the title. A row that has these
+  /// is taller by the lines its longest takes, up to
+  /// [PosterRows.mostNoteLines]. A row with none has no room for any: a
+  /// director's row under "Director" has nothing more to say, and a gap
+  /// where the words would be looked like words that had not loaded.
+  final Map<String, String>? notes;
 
   /// The `posterShape` the row's catalog declares, which sets the tiles'
   /// width ([PosterImage.aspectRatioFor]).
@@ -750,7 +764,23 @@ class PosterRows extends StatefulWidget {
     this.subject,
     this.ladder,
     this.namesWhilePending = false,
+    this.roomy = false,
   });
+
+  /// Posters the size a wide window's are, in a narrow one too
+  /// ([CatalogRows.roomyExtent]).
+  ///
+  /// A phone's row is sized to show five posters across, each as wide as
+  /// eight letters. That is a poster to recognise a title by, and no room
+  /// for words under it: a person's page, where what they did on each
+  /// title is under its poster, asks for this.
+  final bool roomy;
+
+  /// The most lines a row keeps for [PosterRow.notes]: three on a
+  /// television, whose one poster size holds a dozen letters a line, and
+  /// two elsewhere.
+  static int mostNoteLines(BuildContext context) =>
+      DeviceScope.isTv(context) ? 3 : 2;
 
   final List<PosterRow> rows;
   final ValueChanged<MetaItemPreview> onOpen;
@@ -815,6 +845,36 @@ class _PosterRowsState extends State<PosterRows> {
   /// As [_CatalogRowsState._strips]: another subject's rows get another.
   PageStorageBucket _strips = PageStorageBucket();
 
+  /// How many lines each row keeps for its notes, by the row's id, with
+  /// what that was measured from: the page is built again far more often
+  /// than its words change.
+  final Map<String, _NoteRoom> _noteRooms = {};
+
+  /// [PosterTile.noteLinesFor] for [row], measured once for the same
+  /// words at the same width and text size.
+  int _noteLinesOf(BuildContext context, String id, PosterRow row, double w) {
+    final notes = row.notes;
+    if (notes == null || notes.isEmpty) return 0;
+    final most = PosterRows.mostNoteLines(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final had = _noteRooms[id];
+    if (had != null &&
+        had.width == w &&
+        had.most == most &&
+        had.scaler == scaler &&
+        mapEquals(had.notes, notes)) {
+      return had.lines;
+    }
+    final lines = PosterTile.noteLinesFor(
+      context,
+      notes.values,
+      tileWidth: w,
+      most: most,
+    );
+    _noteRooms[id] = _NoteRoom(notes, w, most, scaler, lines);
+    return lines;
+  }
+
   @override
   void didUpdateWidget(PosterRows oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -857,7 +917,7 @@ class _PosterRowsState extends State<PosterRows> {
     // a row that arrives above the others moves them down as they are,
     // each with its own sideways scroll and the remote still on its tile.
     final places = {for (final (index, id) in ids.indexed) ValueKey(id): index};
-    final layout = _RowLayout.of(context);
+    final layout = _RowLayout.of(context, roomy: widget.roomy);
     final isTv = DeviceScope.isTv(context);
     final view = _rowsView(context, isTv, layout, rows, ids, places);
     // As the board: up and down between the rows go by the ladder.
@@ -876,19 +936,32 @@ class _PosterRowsState extends State<PosterRows> {
     List<String> ids,
     Map<ValueKey<String>, int> places,
   ) {
-    // A line under the names is height the rows gain, not height off the
-    // posters: the strip is whatever the row's extent leaves it.
-    final detailLine = rows.any((row) => row.details != null);
+    // Lines under the names are height a row gains, not height off its
+    // posters: the strip is whatever the row's extent leaves it. Each row
+    // by its own words, so the rows are not all one height.
+    final noteLines = [
+      for (final (index, row) in rows.indexed)
+        _noteLinesOf(
+          context,
+          ids[index],
+          row,
+          layout.tileWidthFor(row.posterShape),
+        ),
+    ];
+    _noteRooms.removeWhere((id, _) => !ids.contains(id));
+    double extentOf(int index) =>
+        layout.extent +
+        (rows[index].details != null ? PosterTile.detailHeightOf(context) : 0) +
+        PosterTile.noteHeightOf(context, noteLines[index]);
     final view = CustomScrollView(
       // As the board's: the strips reach the band, and [_BleedRight] is
       // the clip.
       clipBehavior: isTv ? Clip.none : Clip.hardEdge,
       slivers: [
         ...widget.before,
-        SliverFixedExtentList.builder(
-          itemExtent:
-              layout.extent +
-              (detailLine ? PosterTile.detailHeightOf(context) : 0),
+        SliverVariedExtentList.builder(
+          itemExtentBuilder: (index, _) =>
+              index < rows.length ? extentOf(index) : null,
           itemCount: rows.length,
           findChildIndexCallback: (key) => places[key],
           itemBuilder: (context, index) {
@@ -915,15 +988,17 @@ class _PosterRowsState extends State<PosterRows> {
                     idOf: (index) => row.items[index].id,
                     widthOf: (_) => tileWidth,
                     itemCount: row.items.length,
-                    itemBuilder: (context, index) {
-                      final item = row.items[index];
+                    itemBuilder: (context, at) {
+                      final item = row.items[at];
                       return SizedBox(
                         width: tileWidth,
                         child: PosterTile(
                           item: item,
                           onTap: () => widget.onOpen(item),
                           detail: row.details?[item.id],
-                          detailLine: detailLine,
+                          detailLine: row.details != null,
+                          note: row.notes?[item.id],
+                          noteLines: noteLines[index],
                           nameWhilePending: widget.namesWhilePending,
                         ),
                       );
@@ -941,6 +1016,18 @@ class _PosterRowsState extends State<PosterRows> {
     );
     return PageStorage(bucket: _strips, child: view);
   }
+}
+
+/// What a row's room for notes was measured from, and what it came to
+/// ([_PosterRowsState._noteLinesOf]).
+final class _NoteRoom {
+  const _NoteRoom(this.notes, this.width, this.most, this.scaler, this.lines);
+
+  final Map<String, String> notes;
+  final double width;
+  final int most;
+  final TextScaler scaler;
+  final int lines;
 }
 
 /// [child] clipped to its own box, except at the right, where it may paint
@@ -1090,10 +1177,15 @@ class _RowLayout {
   final bool inlineHeader;
 
   /// The row geometry [context] is in.
-  static _RowLayout of(BuildContext context) {
+  static _RowLayout of(BuildContext context, {bool roomy = false}) {
     final isTv = DeviceScope.isTv(context);
     return _RowLayout(
-      CatalogRows.rowExtentFor(MediaQuery.sizeOf(context).width, isTv: isTv),
+      roomy && !isTv
+          ? CatalogRows.roomyExtent
+          : CatalogRows.rowExtentFor(
+              MediaQuery.sizeOf(context).width,
+              isTv: isTv,
+            ),
       textFactor: math.max(1, TvDensity.textFactorOf(context)),
       focusSlack: isTv ? focusRoom : 0,
       inlineHeader: isTv,

@@ -1366,6 +1366,12 @@ everybody else. It is one row and not a row of cast over a row of crew: a
 second row is another level in the television's ladder, and the people a
 viewer looks for are at the front of one row either way. A series'
 directors and writers follow its cast, since they are of single episodes.
+A film's writers lead only where their job is writing the film
+(`writesTheTitle`: "Screenplay", "Story", "Teleplay"…). The author of what
+it was taken from ("Novel", "Characters") is a writer too, and follows the
+cast. The server's answer has a section and a job for each credit, and no
+way to say "a writer, but not one to lead with", so the app decides by
+job.
 
 A card from the server's list has a face, and the character or the job in
 TMDB's words. Every card of the row is built at once, since a remote can
@@ -1375,7 +1381,16 @@ height from the start**: a title the server is asked about keeps a face's
 room and two lines of name and two of role on every card
 (`TitleCredits.keepsFaceRoom`), so nothing under the row moves when the
 list lands. Cards are keyed by who they are, so the remote stays on its
-card when the list arrives around it.
+card when the list arrives around it. A card the list does not have (a
+name the title spells another way) hands the remote to the card that took
+its place in the row, never back up to the header.
+
+**A press down made in the same frame as the select that opens a rung
+waits for that frame** (`TvLadderController.rungSelected`). The rung's
+rows are not rows of the ladder until they are built, so the press found
+nothing under the header and was dropped. A rung's header also holds both
+its ends (`TvRowEnds`): it is as wide as the panel, and a sideways press
+on it found a card in the middle of the row below.
 
 A card whose person the list can name (`personIdOf`) opens the person's
 page (`PersonScreen`, `lib/features/credits/person_screen.dart`), from
@@ -1386,10 +1401,19 @@ appearances as themselves last. Within a row the app orders them
 (`PersonSection.inViewingOrder`): what is out, newest first, then what is
 still to come, then what has no year. The year it is now is handed in
 (`PersonScreen.now`), never read inside the ordering. The rows are
-`PosterRows`, Search's rows on a television, with a line under each name
-(`PersonSection.captionOf`, `PosterRow.details`): the year first, where a
-cut at the end of the line cannot take it, then the character or the job.
-A job the row's heading already names is left out. A poster's box has the
+`PosterRows`, Search's rows on a television, with two things under each
+name. The year is a line of its own (`PosterRow.details`). Under it is the
+character or the job (`PersonSection.roleOf`, `PosterRow.notes`), broken
+over up to two lines on a phone and three on a television
+(`PosterRows.mostNoteLines`). They were one line once, and a tile is a
+dozen letters wide: the part was cut to three letters on a television and
+to none on a phone. A row keeps as many lines as its longest part takes,
+measured in the font it is drawn in (`PosterTile.noteLinesFor`), on every
+tile, so a row is one height. A job the row's heading already names is
+left out, and a row with nothing left to say keeps no line for it: rows
+are not all one height (`SliverVariedExtentList`). On a phone the posters
+are the size a wide window's are (`PosterRows.roomy`), which is the room
+the words need. A poster's box has the
 title's name in it until the poster arrives (`PosterTile.nameWhilePending`).
 A tile opens the ordinary details screen. The server answers a long list
 in parts, and `personFilling` asks again every three seconds, eight times
@@ -1403,6 +1427,10 @@ first row, and up from the first row comes back and brings the header
 whole onto the screen. While the page is on its way it shows the name it
 was opened with. Lines about the person that the server cut at an
 abbreviation are ended at the sentence before (`Person.biographyShown`).
+A phone shows the first five of them, which with the word under them is
+the portrait's height, ended at a whole word. "More" under them opens the
+rest and becomes "Less". Lines that fit whole have no word under them. A
+television draws them whole: it has nothing to press there.
 
 The app never asks TMDB anything itself. It fetches pictures from the
 image address the server's answer names, and keeps them thirty days

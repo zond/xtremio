@@ -90,9 +90,26 @@ const KNOWN = {
 };
 
 /**
+ * Jobs TMDB files under Writing that are not writing the title: the
+ * words of its songs, its storyboards, and the writers' room's staff.
+ * A film's lyricist was listed as one of its writers, and on the
+ * lyricist's own page every musical was under "Writer".
+ *
+ * Everything else in the department stays `writing`, the source it was
+ * taken from included ("Novel", "Characters", "Comic Book"): its author
+ * is a writer of it, on the title and on their own page. Which writers
+ * head a title's list is the app's to say, by `job`, since a section is
+ * all this answer has to say it with.
+ */
+const NOT_WRITING = new RegExp('^(Lyricist|Storyboard( Artist)?|' +
+  'Story Artist|Story Coordinator|Story Manager|Script Coordinator|' +
+  'Writers\' (Assistant|Production)|Creative Producer)$', 'i');
+
+/**
  * The section a crew credit belongs in. TMDB files an assistant director
- * and a script supervisor under Directing and a casting director under
- * Production, so the job decides for those two departments.
+ * and a script supervisor under Directing, a casting director under
+ * Production and a lyricist under Writing, so the job decides for those
+ * three departments.
  */
 function sectionOf(department, job) {
   const j = String(job ?? '');
@@ -101,7 +118,7 @@ function sectionOf(department, job) {
       return /^(Co-)?Director$|^Series Director$/.test(j) ?
         'directing' : 'other';
     case 'Writing':
-      return 'writing';
+      return NOT_WRITING.test(j) ? 'other' : 'writing';
     case 'Creator':
       return 'creating';
     case 'Production':

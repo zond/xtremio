@@ -23,6 +23,7 @@ const {
   credentials,
   MAX_AGE_DAYS,
   SETTLED_DAYS,
+  SERIES_SHAPE,
   RECENT_DAYS,
   UNKNOWN_DAYS,
   RETRY_MINUTES,
@@ -77,7 +78,8 @@ const SERIES = {
   genres: [{id: 18, name: 'Drama'}],
   spoken_languages: [{english_name: 'Swedish', iso_639_1: 'sv'}],
   production_countries: [{iso_3166_1: 'SE', name: 'Sweden'}],
-  created_by: [{id: 31, name: 'Karin Maker'}],
+  created_by: [{id: 31, name: 'Karin Maker', profile_path: '/karin.jpg',
+    credit_id: 'abc', gender: 1, original_name: 'Karin Maker'}],
   aggregate_credits: {
     cast: [
       {id: 42, name: 'Guest Star', order: 9, total_episode_count: 1,
@@ -292,10 +294,74 @@ test('cast and crew carry person id, name, role and photo', () => {
     character: 'The Captain', photo: '/lead.jpg', episodes: 8});
   assert.deepEqual(series.crew.map((c) => [c.name, c.job, c.episodes]), [
     ['Episode Director', 'Director', 4],
+    ['Karin Maker', 'Creator', undefined],
     ['Karin Maker', 'Writer', 8],
     ['Staff Writer', 'Writer', 3],
   ]);
   assert.deepEqual(creditsOf(null), {cast: [], crew: []});
+});
+
+test('who created a series is among its crew, from the series itself',
+    () => {
+      // TMDB's roll-up of episodes has the creator only as a writer of
+      // them. That they created it is on the series, under `created_by`.
+      assert.ok(!SERIES.aggregate_credits.crew
+          .some((c) => c.department === 'Creator'));
+      const {crew} = creditsOf(recordOf('series', SERIES));
+      assert.deepEqual(crew.filter((c) => c.department === 'Creator'), [
+        {id: 31, name: 'Karin Maker', job: 'Creator', department: 'Creator',
+          photo: '/karin.jpg'},
+      ]);
+      // Nobody flagged adult, nobody without a name, and no series
+      // without creators.
+      const odd = recordOf('series', {...SERIES, created_by: [
+        {id: 32, name: 'Hidden', adult: true}, {id: 33, name: '  '}]});
+      assert.deepEqual(odd.crew.filter((c) => c.department === 'Creator'), []);
+      const none = recordOf('series', {...SERIES, created_by: undefined});
+      assert.deepEqual(none.crew.map((c) => c.job),
+          ['Director', 'Writer', 'Writer']);
+      // A film has no such thing, whatever its answer carries.
+      const film = recordOf('movie', {...MOVIE, created_by: SERIES.created_by});
+      assert.ok(!film.crew.some((c) => c.job === 'Creator'));
+    });
+
+test('a series stored before its creators were kept is fetched again when '
+    + 'next asked for, and a film is not', async () => {
+  const db = fakeDb();
+  const id = 'tt7700001';
+  const first = deps(SERIES_ROUTES, db);
+  await titleFor(first, TOKEN, 'series', id);
+  assert.equal(kept(db, `tmdb/series_${id}`).shape, SERIES_SHAPE);
+  await titleFor(first, TOKEN, 'series', id);
+  assert.equal(first.calls.length, 2, 'stored in this shape: not asked again');
+
+  // As it was stored before: no shape, and nobody who created it.
+  const old = db.docs.get(`tmdb/series_${id}`);
+  delete old.shape;
+  old.record.crew = old.record.crew.filter((c) => c.job !== 'Creator');
+  const again = deps(SERIES_ROUTES, db);
+  const record = await titleFor(again, TOKEN, 'series', id);
+  assert.deepEqual(again.calls.map((c) => c.url.split('?')[0]),
+      ['https://api.themoviedb.org/3/tv/770001'], 'one request, the id known');
+  assert.ok(record.crew.some((c) => c.job === 'Creator'));
+  assert.equal(kept(db, `tmdb/series_${id}`).shape, SERIES_SHAPE);
+
+  // TMDB out of reach: the old record is served, and said not to be
+  // current.
+  delete db.docs.get(`tmdb/series_${id}`).shape;
+  const down = deps({'tv/': response(503, {})}, db);
+  await quietly(async () => {
+    const answer = await titleAnswer(down, TOKEN, 'series', id);
+    assert.equal(answer.fresh, false);
+    assert.equal(answer.record.title, 'Night Ferry');
+  });
+
+  // A film's record is what it always was.
+  const films = deps(FILM_ROUTES, db);
+  await titleFor(films, TOKEN, 'movie', ID);
+  delete db.docs.get(`tmdb/movie_${ID}`).shape;
+  await titleFor(films, TOKEN, 'movie', ID);
+  assert.equal(films.calls.length, 2, 'not fetched again');
 });
 
 test('a title TMDB does not know is null, and is not asked about again '
@@ -1489,7 +1555,9 @@ test('a person TMDB flags adult is left out of a title\'s cast and crew',
       }});
       assert.deepEqual(series.cast.map((c) => c.name), ['Lead Actor']);
       assert.ok(!series.crew.some((c) => c.name === 'Staff Writer'));
-      assert.equal(series.crew.length, 2);
+      // Who is left of the episodes' crew, and who created it.
+      assert.deepEqual(series.crew.map((c) => c.job),
+          ['Director', 'Creator', 'Writer']);
     });
 
 test('none of TMDB\'s text is kept without a bound', () => {

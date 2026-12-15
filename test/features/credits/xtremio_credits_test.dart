@@ -361,10 +361,11 @@ void main() {
       expect(film.id, 'tt2584384');
       expect(film.type, 'movie');
       expect(film.poster, '${images}w342/poster0.jpg');
-      expect(taika.sections.first.captionOf(film), '2019');
+      expect(film.year, 2019);
+      expect(taika.sections.first.roleOf(film), isNull);
       expect(
-        taika.sections.last.captionOf(taika.sections.last.titles.single),
-        '2022 · Blackbeard',
+        taika.sections.last.roleOf(taika.sections.last.titles.single),
+        'Blackbeard',
       );
       expect(taika.titleCount, 3);
     });
@@ -412,7 +413,7 @@ void main() {
     });
   });
 
-  group('the line under a title on a person\'s page', () {
+  group('what a person did on a title, under its year on their page', () {
     PersonSection section(String key, String label) =>
         PersonSection(key: key, label: label, titles: const []);
     PersonTitle title({String? role, int? year}) => PersonTitle(
@@ -423,55 +424,51 @@ void main() {
       year: year,
     );
 
-    test('leads with the year, which a cut at the end never takes', () {
+    test('is the part, without the year, which has a line of its own', () {
       final acting = section('acting', 'Actor');
       expect(
-        acting.captionOf(title(role: 'Rosie Betzler', year: 2019)),
-        '2019 · Rosie Betzler',
+        acting.roleOf(title(role: 'Rosie Betzler', year: 2019)),
+        'Rosie Betzler',
       );
-      expect(acting.captionOf(title(role: 'Viago')), 'Viago');
-      expect(acting.captionOf(title(year: 2014)), '2014');
-      expect(acting.captionOf(title()), isNull);
+      expect(acting.roleOf(title(role: 'Viago')), 'Viago');
+      expect(acting.roleOf(title(year: 2014)), isNull);
+      expect(acting.roleOf(title()), isNull);
     });
 
     test('leaves out a job the row\'s heading already names', () {
       final directing = section('directing', 'Director');
-      expect(directing.captionOf(title(role: 'Director', year: 2019)), '2019');
-      expect(directing.captionOf(title(role: 'Director')), isNull);
+      expect(directing.roleOf(title(role: 'Director', year: 2019)), isNull);
       // Whatever its capitals.
-      expect(directing.captionOf(title(role: 'director', year: 2019)), '2019');
+      expect(directing.roleOf(title(role: 'director', year: 2019)), isNull);
 
       final writing = section('writing', 'Writer');
       expect(
-        writing.captionOf(title(role: 'Screenplay', year: 2019)),
-        '2019 · Screenplay',
+        writing.roleOf(title(role: 'Screenplay', year: 2019)),
+        'Screenplay',
       );
       // Of several jobs, the ones the heading does not say.
-      expect(
-        writing.captionOf(title(role: 'Writer, Story', year: 2016)),
-        '2016 · Story',
-      );
+      expect(writing.roleOf(title(role: 'Writer, Story', year: 2016)), 'Story');
       expect(
         section(
           'producing',
           'Producer',
-        ).captionOf(title(role: 'Executive Producer', year: 2021)),
-        '2021 · Executive Producer',
+        ).roleOf(title(role: 'Executive Producer', year: 2021)),
+        'Executive Producer',
       );
     });
 
     test('under "As themselves", leaves out a part that only says so', () {
       final self = section('self', 'As themselves');
-      expect(self.captionOf(title(role: 'Self', year: 2020)), '2020');
-      expect(self.captionOf(title(role: 'Himself', year: 2020)), '2020');
+      expect(self.roleOf(title(role: 'Self', year: 2020)), isNull);
+      expect(self.roleOf(title(role: 'Himself', year: 2020)), isNull);
       expect(
-        self.captionOf(title(role: 'Self - Host', year: 2020)),
-        '2020 · Self - Host',
+        self.roleOf(title(role: 'Self - Host', year: 2020)),
+        'Self - Host',
       );
       // An actor who plays somebody called Self is not that.
       expect(
-        section('acting', 'Actor').captionOf(title(role: 'Self', year: 2020)),
-        '2020 · Self',
+        section('acting', 'Actor').roleOf(title(role: 'Self', year: 2020)),
+        'Self',
       );
     });
   });

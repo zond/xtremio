@@ -174,6 +174,8 @@ class _PersonScreenState extends State<PersonScreen> {
       subject: person.id,
       // Every poster here is fetched for the first time as the page opens.
       namesWhilePending: true,
+      // Posters with room under them for what the person did.
+      roomy: true,
       rows: [
         for (final (section, titles) in sections)
           PosterRow(
@@ -191,8 +193,15 @@ class _PersonScreenState extends State<PersonScreen> {
                   'poster': title.poster,
                 }),
             ],
+            // The year on a line of its own, and what they did under it.
+            // A row with no title that says more than its heading has no
+            // second line at all.
             details: {
-              for (final title in titles) title.id: ?section.captionOf(title),
+              for (final title in titles)
+                if (title.year case final year?) title.id: '$year',
+            },
+            notes: {
+              for (final title in titles) title.id: ?section.roleOf(title),
             },
           ),
       ],
@@ -285,8 +294,9 @@ class _PersonHeader extends StatelessWidget {
   final bool showName;
 
   /// Whether the lines about them are drawn whole. A phone starts with
-  /// three and a tap opens the rest. A television has nothing to tap with
-  /// that the rows do not want, so it draws them whole.
+  /// the few that fit beside the portrait and a tap opens the rest
+  /// ([_Biography]). A television has nothing to tap with that the rows
+  /// do not want, so it draws them whole.
   final bool biographyOpen;
   final VoidCallback? onBiography;
 
@@ -301,14 +311,17 @@ class _PersonHeader extends StatelessWidget {
     );
     final facts = [?person.years, ?person.birthplace].join(' · ');
     final biography = person.biographyShown;
+    final onBiography = this.onBiography;
     final about = biography == null
         ? null
-        : Text(
+        : onBiography == null
+        ? Text(
             biography,
-            maxLines: biographyOpen ? 12 : 3,
+            maxLines: 12,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall,
-          );
+          )
+        : _Biography(text: biography, open: biographyOpen, onTap: onBiography);
     // The box is the portrait's before it arrives and when there is none.
     final portrait = SizedBox(
       width: portraitWidth,
@@ -352,19 +365,126 @@ class _PersonHeader extends StatelessWidget {
                     style: theme.textTheme.titleLarge,
                   ),
                 if (facts.isNotEmpty) Text(facts, style: quiet),
-                if (about != null)
-                  onBiography == null
-                      ? about
-                      : Semantics(
-                          button: true,
-                          expanded: biographyOpen,
-                          child: InkWell(onTap: onBiography, child: about),
-                        ),
+                ?about,
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The lines about a person on a phone: the first few, and a word under
+/// them that opens the rest.
+///
+/// **Shut, it ends at a word, and says there is more.** It was three
+/// lines cut where the third ran out, mid-word, behind an ellipsis: nothing
+/// said the rest was a tap away, and the room beside the portrait was
+/// half empty. Shut is [shutLines] lines, which with the word under them
+/// is the portrait's height, cut back to the last whole word that fits.
+/// A text that fits whole has no word under it and takes no tap.
+class _Biography extends StatelessWidget {
+  const _Biography({
+    required this.text,
+    required this.open,
+    required this.onTap,
+  });
+
+  final String text;
+  final bool open;
+  final VoidCallback onTap;
+
+  static const int shutLines = 5;
+
+  /// The word under the lines, shut and open.
+  static const String more = 'More';
+  static const String less = 'Less';
+
+  /// [text] cut to the last whole word that leaves it, with the mark that
+  /// it goes on, within [shutLines] lines of [width]. Null when it fits
+  /// whole.
+  static String? _shut(
+    String text,
+    TextStyle style,
+    double width,
+    TextScaler scaler,
+    TextDirection direction,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: direction,
+      textScaler: scaler,
+      maxLines: shutLines,
+    )..layout(maxWidth: width);
+    try {
+      if (!painter.didExceedMaxLines) return null;
+      // The last letter the lines hold, then back a word at a time until
+      // the words and the mark after them fit.
+      var end = painter
+          .getPositionForOffset(Offset(width, painter.height - 1))
+          .offset
+          .clamp(0, text.length);
+      while (end > 0) {
+        end = text.lastIndexOf(' ', end - 1);
+        if (end <= 0) break;
+        final cut = '${text.substring(0, end).trimRight()} …';
+        painter
+          ..text = TextSpan(text: cut, style: style)
+          ..layout(maxWidth: width);
+        if (!painter.didExceedMaxLines) return cut;
+      }
+      // One word longer than five lines: the lines' own cut will do.
+      return text;
+    } finally {
+      painter.dispose();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = DefaultTextStyle.of(context).style
+        .merge(theme.textTheme.bodySmall);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final shut = _shut(
+          text,
+          style,
+          constraints.maxWidth,
+          MediaQuery.textScalerOf(context),
+          Directionality.of(context),
+        );
+        if (shut == null) return Text(text, style: style);
+        return Semantics(
+          button: true,
+          expanded: open,
+          child: InkWell(
+            onTap: onTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  open ? text : shut,
+                  maxLines: open ? null : shutLines,
+                  overflow: open ? null : TextOverflow.ellipsis,
+                  style: style,
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Text(
+                    open ? less : more,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

@@ -232,7 +232,7 @@ void main() {
       expect(tiles.top, greaterThan(first.bottom));
       expect(tiles.bottom, lessThanOrEqualTo(second.top));
       final last = find.descendant(
-        of: find.byType(SliverFixedExtentList),
+        of: find.byType(SliverVariedExtentList),
         matching: find.byType(PosterTile),
       );
       // The second row's one tile, Cinemeta's only series hit.

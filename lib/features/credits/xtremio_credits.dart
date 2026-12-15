@@ -192,23 +192,19 @@ final class PersonSection {
     return [for (final at in places) dated[at]];
   }
 
-  /// The line under [title]'s name: the year, then what the person did on
-  /// it where that says more than the heading over the row does.
-  ///
-  /// **The year comes first.** The line is one line under a narrow poster
-  /// and is cut at its end, and a character's name may be cut where a year
-  /// may not: "2019 · Jojo's mo…" still says when.
+  /// What the page says under [title]'s name about what the person did on
+  /// it, where that says more than the heading over the row does. Null
+  /// where it does not.
   ///
   /// **A job the heading already names is left out.** Under "Director",
   /// every tile said "Director". What is left is the job that differs
   /// ("Screenplay" under "Writer") and, for an actor, the character.
-  String? captionOf(PersonTitle title) {
-    final parts = [
-      if (title.year case final year?) '$year',
-      ?_saidBy(title.role),
-    ];
-    return parts.isEmpty ? null : parts.join(' · ');
-  }
+  ///
+  /// The year is the page's to draw, on a line of its own over this. They
+  /// were one line once, the year first so that it was the part that
+  /// survived: under a poster a dozen letters wide the part was cut to
+  /// three of them, and on a phone to none.
+  String? roleOf(PersonTitle title) => _saidBy(title.role);
 
   /// [role] less whatever the heading says already, or null when nothing
   /// is left.
