@@ -21,6 +21,7 @@ const up = LogicalKeyboardKey.arrowUp;
 const down = LogicalKeyboardKey.arrowDown;
 const left = LogicalKeyboardKey.arrowLeft;
 const right = LogicalKeyboardKey.arrowRight;
+const select = LogicalKeyboardKey.select;
 
 /// The board fixture, with catalog row [short] cut down to [shortTo] items.
 ///
@@ -57,8 +58,10 @@ FakeCoreClient fakeCore({
   Map<String, dynamic>? boardJson,
   Map<String, dynamic>? continueWatching,
   bool libraryList = true,
+  bool discover = false,
 }) => (libraryList ? FakeCoreClient.new : _NoLibraryList.new)(
   state: {
+    if (discover) CoreField.discover: loadDiscoverFixture(),
     CoreField.board: boardJson ?? board(),
     CoreField.continueWatchingPreview:
         continueWatching ?? loadContinueWatchingFixture(),
@@ -820,5 +823,132 @@ void main() {
     expect(focusedLabel(tester), 'All');
     await press(tester, down);
     expect(where(tester), '0:6');
+  });
+
+  group('Back from a catalog a row\'s See all opened', () {
+    /// How far down the board is scrolled.
+    double boardScroll(WidgetTester tester) => tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byKey(const Key('board-rows')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position
+        .pixels;
+
+    /// The types the rows were planned for, in order: null is All.
+    List<String?> rowPlans(FakeCoreClient core) => [
+      for (final action in core.dispatched)
+        if (action.field == CoreField.board &&
+            action.action['action'] == 'Load')
+          ((action.action['args'] as Map)['args'] as Map)['type'] as String?,
+    ];
+
+    /// Walks down to catalog row [row], cut short so its See all is near,
+    /// and presses it.
+    Future<void> openSeeAllOf(WidgetTester tester, int row) async {
+      await presses(tester, down, row + 1);
+      await presses(tester, right, 2);
+      expect(where(tester), '$row:see-all');
+      // Pumped, not settled: a catalog not yet answered is a spinner.
+      await tester.sendKeyEvent(select);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('See all'), findsNothing, reason: 'the catalog is up');
+    }
+
+    testWidgets('is the rows it was opened from, where they were, with the '
+        'remote on that See all', (tester) async {
+      final core = fakeCore(boardJson: board(short: 2));
+      await pumpShell(tester, core);
+      await presses(tester, down, 3);
+      final scrolled = boardScroll(tester);
+      expect(scrolled, greaterThan(0), reason: 'a row down the page');
+      await presses(tester, up, 3);
+      await openSeeAllOf(tester, 2);
+
+      await systemBack(tester);
+
+      expect(where(tester), '2:see-all');
+      expect(boardScroll(tester), scrolled);
+      expect(rowPlans(core), [null], reason: 'All\'s rows, kept');
+      expect(focusedLabel(tester), isNot('Movies'));
+    });
+
+    testWidgets('a row that has gone meanwhile hands the remote to the '
+        'nearest row still there', (tester) async {
+      final core = fakeCore(boardJson: board(short: 1));
+      await pumpShell(tester, core);
+      await openSeeAllOf(tester, 1);
+
+      // The board loses every row from that one on.
+      final fewer = board(short: 1);
+      (fewer['catalogs'] as List<dynamic>).removeRange(1, 6);
+      core.setState(CoreField.board, fewer);
+      await tester.pump();
+      await systemBack(tester);
+
+      expect(where(tester), startsWith('0:'));
+    });
+
+    testWidgets('a catalog the menu opened afterwards is not one a See all '
+        'opened: Back from it stays on the band', (tester) async {
+      final core = fakeCore(boardJson: board(short: 2), discover: true);
+      await pumpShell(tester, core);
+      await openSeeAllOf(tester, 2);
+      await systemBack(tester);
+      expect(where(tester), '2:see-all');
+
+      // Up to the band, Movies, and a catalog from its menu.
+      for (var i = 0; i < 6 && where(tester) != 'band'; i++) {
+        await press(tester, up);
+      }
+      for (var i = 0; i < 6 && focusedLabel(tester) != 'Movies'; i++) {
+        await press(tester, right);
+      }
+      expect(focusedLabel(tester), 'Movies');
+      await press(tester, select);
+      for (var i = 0; i < 6 && focusedTooltip() == null; i++) {
+        await press(tester, right);
+      }
+      expect(focusedTooltip(), startsWith('Catalog:'));
+      await press(tester, select);
+      await press(tester, down);
+      await press(tester, down);
+      await tester.sendKeyEvent(select);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('See all'), findsNothing, reason: 'the catalog is up');
+
+      await systemBack(tester);
+
+      expect(where(tester), 'band');
+    });
+
+    testWidgets('a genre chosen in the catalog meanwhile is the same '
+        'catalog: Back is still to its See all', (tester) async {
+      final core = fakeCore(boardJson: board(short: 0), discover: true);
+      await pumpShell(tester, core);
+      await openSeeAllOf(tester, 0);
+      // Up to the band, along to the genre menu, and a genre.
+      for (var i = 0; i < 4 && where(tester) != 'band'; i++) {
+        await press(tester, up);
+      }
+      for (var i = 0; i < 8 && focusedTooltip() != 'Genre: Any'; i++) {
+        await press(tester, right);
+      }
+      expect(focusedTooltip(), 'Genre: Any');
+      await press(tester, select);
+      await press(tester, down);
+      expect(focusedLabel(tester), 'Action');
+      await press(tester, select);
+
+      await systemBack(tester);
+
+      expect(where(tester), '0:see-all');
+    });
   });
 }

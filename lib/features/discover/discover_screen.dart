@@ -26,8 +26,10 @@ import 'discover_catalogs.dart';
 /// one shows the rows of that type. A type other than All adds a catalog menu,
 /// set to "Any" (the rows). Choosing a catalog there, or "See all" on a row,
 /// opens that catalog as a grid with its filters beside the menu. Back comes
-/// down the same way: the catalog to its type's rows, a type's rows to All. The
-/// rows stay built under the grid, so coming back finds them where they were.
+/// down the same way: the catalog to the rows it was opened from (a row's
+/// "See all" from All's rows is Back to All's rows, on that See all), a
+/// type's rows to All. The rows stay built under the grid, so coming back
+/// finds them where they were.
 ///
 /// **A Discover pushed with a [request]** (a genre chip on a title) opens
 /// straight on that catalog and stays a catalog view. Its types and catalogs
@@ -89,8 +91,20 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   /// this screen's states. Null while the tab shows rows.
   ResourceRequest? _request;
 
-  /// The type the tab's rows (and catalog menu) are of; null is All.
+  /// The type the tab's catalog menu is of, and its rows while no catalog
+  /// is open; null is All.
   String? _type;
+
+  /// The type of the rows kept built under an open catalog: the rows it
+  /// was opened from. A row's "See all" opens a catalog of the row's type
+  /// from All's rows too, and Back is to the rows the viewer left, where
+  /// they left them, not to another type's rows from their top.
+  String? _rowsType;
+
+  /// The level on [_rowsLadder] of the row whose "See all" opened the
+  /// catalog on screen: Back puts the remote on that row's See all again
+  /// ([_back]). Null for a catalog the menu opened.
+  int? _seeAll;
 
   /// The last state of this screen's catalog that was drawn as it came.
   ///
@@ -291,6 +305,15 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   void _select(ResourceRequest request) => _load(request);
 
+  /// A row's "See all": its catalog, and where the remote is to come back
+  /// to.
+  void _openFromRow(ResourceRequest request) {
+    final focused = FocusManager.instance.primaryFocus;
+    final level = focused == null ? null : _rowsLadder.locate(focused)?.level;
+    _openCatalog(request);
+    _seeAll = level;
+  }
+
   /// Opens [request]'s catalog from the rows (the catalog menu, or a row's "See
   /// all"), with its type chosen.
   void _openCatalog(ResourceRequest request) {
@@ -309,21 +332,49 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   /// Back to the rows of [type] (null: All), letting the catalog go.
   void _showRows(String? type) {
+    _seeAll = null;
     setState(() {
       _type = type;
+      _rowsType = type;
       if (_request == null) return;
       _request = null;
       releaseField();
     });
   }
 
-  /// Back, on the tab: a catalog goes back to its type's rows, and a
-  /// type's rows to All.
+  /// Back, on the tab: a catalog goes back to the rows it was opened from,
+  /// and a type's rows to All.
+  ///
+  /// A catalog a row's "See all" opened puts the remote back on that See
+  /// all, where the rows were left, whatever genre or catalog was chosen
+  /// in it meanwhile: Back retraces the way in. Measured on a television:
+  /// it went to the catalog's type's rows instead, from their top, with
+  /// the remote on the type chip. Another type chosen in the catalog is
+  /// not Back, and shows that type's rows ([_showRows]).
   void _back() {
     if (_showsCatalog) {
-      _showRows(_type);
+      final seeAll = _seeAll;
+      _showRows(_rowsType);
+      if (seeAll != null && DeviceScope.isTv(context)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _focusSeeAll(seeAll);
+        });
+      }
     } else if (_type != null) {
       _showRows(null);
+    }
+  }
+
+  /// Puts the remote on the row at [level], which lands on the tile it was
+  /// last on there: the See all it left by.
+  ///
+  /// A row that has gone meanwhile hands its level to the row that moved
+  /// up into it, which takes the remote as on any arrival. With no row at
+  /// that level any more, every row below it has gone too, and the remote
+  /// goes to the nearest row above.
+  void _focusSeeAll(int level) {
+    for (var at = level; at >= 0; at--) {
+      if (_rowsLadder.focusStop(at)) return;
     }
   }
 
@@ -447,7 +498,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                           child: _tvGroup(
                             isTv,
                             CatalogRows(
-                              type: _type,
+                              type: _rowsType,
                               // The first tile takes the remote at start-up,
                               // this being the screen the app opens on.
                               defaultFocus: true,
@@ -459,8 +510,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                               // column. With the remote not yet on the
                               // band, nearest is all there is to go by.
                               onUpFromTop: _bandLadder.returnFromBelow,
-                              onSeeAll: (row) => _openCatalog(row.firstRequest),
-                              empty: _type == null ? null : const _NoRows(),
+                              onSeeAll: (row) => _openFromRow(row.firstRequest),
+                              empty: _rowsType == null ? null : const _NoRows(),
                             ),
                           ),
                         ),
