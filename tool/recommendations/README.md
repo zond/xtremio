@@ -435,40 +435,60 @@ The knowledge probe agreed with the screen on every answer. Luna knew
 none of the other three. Flash-lite knew none in 18. Astra knew the
 same three as Luna.
 
+The models named 256 titles the keys did not hold. They were rated on
+2026-12-15 by the same rater that built the keys, against each key's
+card, and folded in as `pooled` entries: 253 added, two that were second
+spellings of another, and one `aka`. Most are answers about some other
+film: 123 of them rate 0 or 1. The saved answers were then scored again
+with `--rescore`. Every title in every answer is rated now, so no score
+below is soft. Folding in so many low titles lowered each key's chance
+line (*The Devil's Mouth* from 0.44 to 0.31), and lift is measured from
+that line, so these numbers are not comparable with the ones first
+printed for this round.
+
 Lift over chance, the mean over films, then the lowest and highest
-per-run mean, then the share of the answer the keys rate. A star marks
-a share under 0.6: those scores rest on a small part of the answer.
+per-run mean.
 
 | unknown to both | T0 | T2 | T2L | T3 |
 |---|---|---|---|---|
-| `gpt-6-luna` | no score, in key 0.02* | +0.22 (0.21-0.22), 0.79 | +0.24 (0.21-0.27), 0.77 | +0.24 (0.23-0.25), 0.89 |
-| `gemini-3.1-flash-lite` | no score, in key 0.02* | +0.22 (0.20-0.25), 0.79 | +0.21 (0.20-0.22), 0.92 | +0.24 (0.22-0.24), 0.80 |
-| `gpt-6.3-astra` | no score, in key 0.03* | | +0.24, 0.93 | |
+| `gpt-6-luna` | -0.28 (-0.30 to -0.28) | +0.26 (0.25-0.27) | +0.27 (0.27-0.28) | +0.32 (0.31-0.32) |
+| `gemini-3.1-flash-lite` | -0.28 (-0.30 to -0.28) | +0.24 (0.21-0.26) | +0.28 (0.28-0.29) | +0.25 (0.21-0.27) |
+| `gpt-6.3-astra` | -0.26 | | +0.32 | |
 
 | unknown to Flash-lite only | T0 | T2 | T2L | T3 |
 |---|---|---|---|---|
-| `gpt-6-luna` (knows them) | +0.26 (0.26-0.27), 0.83 | +0.25 (0.24-0.26), 0.81 | +0.23 (0.23-0.23), 0.76 | +0.23 (0.21-0.25), 0.74 |
-| `gemini-3.1-flash-lite` | +0.02 (-0.03-0.12), 0.10* | +0.20 (0.17-0.23), 0.59* | +0.23 (0.20-0.26), 0.60 | +0.20 (0.18-0.30), 0.53* |
-| `gpt-6.3-astra` (knows them) | +0.30, 0.90 | | +0.29, 0.97 | |
+| `gpt-6-luna` (knows them) | +0.27 (0.26-0.29) | +0.24 (0.24-0.25) | +0.23 (0.22-0.24) | +0.23 (0.21-0.25) |
+| `gemini-3.1-flash-lite` | -0.24 (-0.25 to -0.23) | +0.12 (0.10-0.14) | +0.14 (0.13-0.15) | +0.14 (0.11-0.15) |
+| `gpt-6.3-astra` (knows them) | +0.32 | | +0.33 | |
 
-"No score" means the T0 answers named almost nothing the keys rate. Of
-180 T0 titles for the films unknown to both, 4 are rated. All four are
-*It Comes at Night*, a 5 for *The Last House*, named by all three
-models. Those answers wait on the pool. By film, lift / in key:
+The same as the mean rating, 0 to 10, of the titles named:
+
+| | films | T0 | T2 | T2L | T3 |
+|---|---|---|---|---|---|
+| `gpt-6-luna` | unknown to both | 0.5 | 6.0 | 6.1 | 6.5 |
+| `gemini-3.1-flash-lite` | unknown to both | 0.5 | 5.7 | 6.2 | 5.8 |
+| `gpt-6.3-astra` | unknown to both | 0.7 | | 6.5 | |
+| `gpt-6-luna` | known to it | 6.3 | 6.1 | 5.9 | 5.9 |
+| `gemini-3.1-flash-lite` | unknown to it | 1.2 | 4.8 | 5.1 | 5.0 |
+| `gpt-6.3-astra` | known to it | 6.9 | | 6.9 | |
+
+By film:
 
 | film | chance | Luna T0 | Luna T2 | Luna T2L | Luna T3 | Flash T0 | Flash T2 | Flash T2L | Flash T3 |
 |---|---|---|---|---|---|---|---|---|---|
-| *The Last House* | 0.38 | (1 title) | +0.26 / 0.57* | +0.28 / 0.53* | +0.26 / 0.87 | (2 titles) | +0.31 / 0.63 | +0.28 / 0.83 | +0.31 / 0.73 |
-| *The Devil's Mouth* | 0.44 | none | +0.23 / 0.97 | +0.26 / 1.00 | +0.26 / 0.97 | none | +0.20 / 0.93 | +0.18 / 0.97 | +0.20 / 0.97 |
-| *You Can See Everything* | 0.46 | none | +0.16 / 0.83 | +0.17 / 0.77 | +0.20 / 0.83 | none | +0.17 / 0.80 | +0.16 / 0.97 | +0.19 / 0.70 |
-| *Obsession* | 0.44 | +0.17 / 0.83 | +0.14 / 0.60 | +0.08 / 0.50* | +0.08 / 0.53* | -0.04 / 0.03* | +0.09 / 0.63 | +0.15 / 0.60 | +0.01 / 0.10* |
-| *Send Help* | 0.41 | +0.29 / 0.83 | +0.29 / 0.90 | +0.28 / 0.87 | +0.27 / 0.80 | -0.11 / 0.10* | +0.19 / 0.50* | +0.21 / 0.53* | +0.27 / 0.70 |
-| *Disclosure Day* | 0.36 | +0.33 / 0.83 | +0.32 / 0.93 | +0.34 / 0.90 | +0.34 / 0.90 | +0.21 / 0.17* | +0.32 / 0.63 | +0.34 / 0.67 | +0.32 / 0.80 |
+| *The Last House* | 0.32 | -0.19 | +0.20 | +0.20 | +0.29 | -0.23 | +0.21 | +0.29 | +0.27 |
+| *The Devil's Mouth* | 0.31 | -0.30 | +0.36 | +0.39 | +0.39 | -0.31 | +0.31 | +0.30 | +0.32 |
+| *You Can See Everything* | 0.36 | -0.36 | +0.24 | +0.23 | +0.26 | -0.31 | +0.19 | +0.27 | +0.16 |
+| *Obsession* | 0.37 | +0.20 | +0.10 | +0.07 | +0.08 | -0.32 | +0.07 | +0.09 | -0.08 |
+| *Send Help* | 0.37 | +0.31 | +0.31 | +0.30 | +0.28 | -0.32 | +0.09 | +0.11 | +0.21 |
+| *Disclosure Day* | 0.35 | +0.30 | +0.31 | +0.33 | +0.33 | -0.10 | +0.20 | +0.23 | +0.27 |
 
-Astra at T0 and T2L: *The Last House* (1 title) and +0.25, *The Devil's
-Mouth* none and +0.25, *You Can See Everything* none and +0.21,
-*Obsession* +0.27 and +0.25, *Send Help* +0.30 and +0.28, *Disclosure
-Day* +0.33 and +0.35. No answer named its own film.
+Luna's T0 for the three films it does not know is over two answers a
+film: the third was an empty list. Astra at T0 and T2L: *The Last
+House* -0.17 and +0.27, *The Devil's Mouth* -0.27 and +0.38, *You Can
+See Everything* -0.33 and +0.31, *Obsession* +0.29 and +0.32, *Send
+Help* +0.34 and +0.32, *Disclosure Day* +0.34 and +0.34. No answer
+named its own film.
 
 What T0 does with a film it does not know. Every model guessed from
 the words of the title, and the guess was the wrong kind of film:
@@ -496,31 +516,42 @@ House*, *The Rehearsal* and *The Jinx* for *You Can See Everything*.
 
 What this supports:
 
-* **Title only fails for an unknown film.** It answers a different film,
-  one the title's words suggest. The keys rate 2 to 3 percent of those
-  answers, so the lift cannot be given yet. By eye few of those titles
-  will rate well. Flash-lite on the three films only it does not know
-  scores +0.02, with 0.10 of its answer rated.
-* **The facts recover most of it.** At T2 the films unknown to both
-  score +0.22 for both models. On the three films only Flash-lite does
-  not know, Flash-lite at T2 to T2L (+0.20 to +0.23) is near Luna told
-  (+0.26), which knows them.
-* **Lineage adds nothing clear.** T2L is within the run ranges of T2
-  for both models, up or down by 0.03 at most. Astra at T2L scores as
-  the others do.
-* **The card adds little beyond the facts.** On the films unknown to
-  both, T3 is level with T2L for Luna and 0.03 above it for Flash-lite,
-  at the edge of its run range. On *Obsession* the card took Flash-lite
-  to titles the key does not rate: its share in the key fell from 0.60
-  to 0.10. Rating the pool may change that.
-* **A model that does not know a film behaves like any other.** On the
-  films unknown to both, Luna, Flash-lite and Astra all score +0.21 to
-  +0.24 with the facts. At T0 all three guess from the title. Luna's
-  lead over Flash-lite comes from knowing films, and it is gone when
-  neither knows the film.
-* **Facts cost a model that knows the film little.** Luna on its three
-  known films goes from +0.26 told to +0.23 to +0.25. That is within
-  0.03, except *Obsession*, whose score at T2L and T3 is soft.
+* **Title only is worse than chance for an unknown film.** The answer is
+  about a different film, the one the title's words suggest. On the
+  three films no model knows, every model's titles rate 0.5 to 0.7 out
+  of 10 on average, 0.26 to 0.28 below a title drawn from the key at
+  random. Flash-lite does the same on the three films only it does not
+  know (-0.24).
+* **The facts turn that round.** With T2 the same three films score
+  +0.26 for Luna and +0.24 for Flash-lite, titles rating about 6 on
+  average. That is the largest effect this lab has measured, about half
+  the scale.
+* **With the facts, not knowing a film costs a good model nothing, and a
+  weak one something.** Luna scores +0.26 to +0.32 on films it does not
+  know and +0.27 on films it does, told only the title. Flash-lite with
+  the facts scores +0.24 to +0.28 on the films neither knows, but only
+  +0.12 to +0.14 on *Obsession*, *Send Help* and *Disclosure Day*,
+  half of what Luna scores from knowing them. The first printing of
+  this round had those two level; that rested on the half of
+  Flash-lite's answer the keys then rated.
+* **Lineage adds a little for Flash-lite, nothing for Luna.** On the
+  films unknown to both, T2L is 0.04 above T2 for Flash-lite, outside
+  its run ranges, and 0.01 for Luna. On Flash-lite's other three it is
+  0.02.
+* **The card adds something for Luna, nothing for Flash-lite.** On the
+  films unknown to both, T3 is 0.05 above T2L for Luna, outside its run
+  ranges, and 0.03 below it for Flash-lite. It is an upper bound on a
+  research step, and it is small beside what the facts do.
+* **Facts cost a model that knows the film a little, on one film.**
+  Luna on its three known films goes from +0.27 told to +0.24 with the
+  facts and +0.23 with more, and the run ranges do not overlap. All of
+  it is *Obsession*: +0.20 told, +0.10 at T2, +0.07 at T2L. Told the
+  title, Luna names *May*, *Fresh*, *Audition* and *Companion*. Given
+  the overview, with its wish and its romance, it drifts to
+  relationship films with an uncanny turn that the key rates 3 to 5
+  (*Spring*, *The One I Love*, *Significant Other*, *The Night
+  House*). *Send Help* and *Disclosure Day* do not move. Astra shows
+  no such fall.
 
 Read with care:
 
@@ -528,24 +559,21 @@ Read with care:
   5.2 wrote them, and the cards, from reviews and interviews. Some
   entries came from the director's filmography, so a lineage line can
   name a rated title.
-* **The keys had never met a model's suggestions.** 256 titles are
-  unrated: 41 to 59 per film, and 21 for *Disclosure Day*. Until they
-  are rated, T0 for the unknown films has no score, and every starred
-  score can move. TMDB confirmed 254 of the 256. The other two are *The
-  Blackcoat's Daughter* (2015), which TMDB dates 2017.
-* **Three runs and six films.** The two groups are three films each.
-  The *You Can See Everything* overview names Elizabeth Holmes, which
-  says more than most overviews.
+* **One rater built the keys and rated the pool.** The 253 pooled
+  entries were rated after seeing which answers named them, though not
+  which model or level. A second rater would move single titles; the
+  gap between -0.28 and +0.26 does not rest on single titles.
+* **Three runs and six films.** The two groups are three films each,
+  and the fall on *Obsession* is one film. The *You Can See Everything*
+  overview names Elizabeth Holmes, which says more than most overviews.
 * **Lineage is thin where TMDB is.** Nathan Fielder's line names four
   short films, since *The Rehearsal* is a series. *Obsession*'s director
   has one earlier film.
 
-**What follows.** Rate `pool_unrated_recent.json`, then score the
-saved answers again with `KEYS_DIR=keys_recent blind_bench.py --rescore
-results/2026-12-15-recent/calls_recent_*.jsonl`. That gives T0 its
-number. Until then the evidence says: for a film the model does not
-know, send the facts. Any of these models then does about as well as
-the others.
+**What follows.** For a film the model does not know, the title alone
+is worse than nothing and the facts are most of the answer. Whether the
+facts should also go with a film the model does know is open: they cost
+Luna on one film of three here, and nothing on the seven older keys.
 
 ### 2026-12-15, films the models do not know
 
@@ -1206,10 +1234,9 @@ otherwise pass as a real result:
 * **Six films the models do not know have keys now** (`keys_recent/`,
   the 2026-12-15 round on them). The other films in
   `results/2026-12-15-unknown/unknown_films.tsv` have none.
-* **The recent keys' pool is unrated.** The 2026-12-15 round on films
-  the models do not know left 256 titles in `pool_unrated_recent.json`
-  (not committed). T0 for the films unknown to both models has no score
-  until they are rated.
+* **The recent keys' pool is rated and empty.** The 256 titles from the
+  2026-12-15 round were rated and folded into `keys_recent/` the same
+  day. A new run against those keys will fill it again.
 * **The facts with the title are unshipped.** They lift Flash-lite by
   0.08 on the obscure four and cost Luna nothing (the 2026-12-15 section
   on the title with the facts). The function would need TMDB to send

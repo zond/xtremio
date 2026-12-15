@@ -18,6 +18,8 @@ through OpenRouter with no temperature. Total cost $0.35. No call failed.
   --rescore` scores them again once the pool is rated.
 
 The keys were built by Claude Fable 5.2 from reading, and had never met a
-model's suggestions. The 256 unrated titles are in
-`pool_unrated_recent.json`, not committed. Until they are rated, T0 for
-the three films neither model knows has no score.
+model's suggestions. The 256 titles they did not hold were rated on
+2026-12-15 by the same rater and folded into `keys_recent/`, and
+`results.tsv` is the saved answers scored against the keys after that.
+Its lift is measured from each key's chance line as it stands now, which
+the folding lowered.
