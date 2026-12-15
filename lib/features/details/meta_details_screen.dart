@@ -506,6 +506,12 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
   /// scrolled, or everything has arrived ([_restoreOffset]).
   double? _offsetToRestore;
 
+  /// The state on screen when the screen loaded its title again on coming
+  /// back to it ([reloadField]). While it is still the one drawn, the title
+  /// has not answered, so the page has not been put back yet whatever its
+  /// length ([_restoreOffset]).
+  MetaDetailsState? _reloadedFrom;
+
   /// How long the viewer has to stay on a season or an episode before it
   /// is written down. Walking the season pills changes the season once
   /// per press, and each change would otherwise be a write of the
@@ -546,9 +552,15 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
   /// fold is never built, which is why [_narrowScroll] is here too.
   final GlobalKey _streamsKey = GlobalKey();
 
-  /// The one scroll view of the narrow layout, whose end is the stream
-  /// section.
+  /// The scroll view holding the title's own column: the whole page below
+  /// the breakpoint, whose end is the stream section, and the left pane
+  /// above it.
   final ScrollController _narrowScroll = ScrollController();
+
+  /// That scroll view's key. It is one view at every width, so turning a
+  /// phone across the breakpoint moves it rather than building it again.
+  /// Built again, it started at the top with every section shut.
+  final GlobalKey _pageKey = GlobalKey(debugLabel: 'details page');
 
   /// What the last build laid out (see [MetaDetailsScreen.wideBreakpoint]).
   /// On a wide layout the streams are already beside the episodes, so
@@ -950,6 +962,8 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
     final position = _narrowScroll.position;
     final reachable = math.min(target, position.maxScrollExtent);
     if (reachable > position.pixels) position.jumpTo(reachable);
+    if (identical(state, _reloadedFrom)) return;
+    _reloadedFrom = null;
     if (reachable >= target || _streamsSettled(state)) {
       _offsetToRestore = null;
       _offset = position.pixels;
@@ -961,6 +975,7 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
     if (notification is ScrollStartNotification &&
         notification.dragDetails != null) {
       _offsetToRestore = null;
+      _reloadedFrom = null;
     }
     return false;
   }
@@ -1178,12 +1193,35 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
 
   /// Its `metaPath` names this title (another title, or the unloaded field,
   /// does not).
+  ///
+  /// **Except the title on its way back.** Coming back to this screen from
+  /// another title loads this one again ([reloadField]), and the engine's
+  /// first answer names this title with its meta not in yet. Drawn, that
+  /// answer is the spinner. It took the page down, and the page built again
+  /// after it started at the top with every section shut. So once the title
+  /// has been drawn, a state without its meta keeps the page as it was. An
+  /// error is still drawn.
   @override
-  bool isOwnState(MetaDetailsState state) => state.metaPath?.id == widget.id;
+  bool isOwnState(MetaDetailsState state) {
+    if (state.metaPath?.id != widget.id) return false;
+    final waitingForMeta = state.meta == null && state.metaError == null;
+    return !(waitingForMeta && ownState?.meta != null);
+  }
 
   /// Back on top: load this title again with the selection it had.
+  ///
+  /// The streams are asked again too, and the page is shorter until they
+  /// are in. So a phone's page is put back where it was left
+  /// ([_offsetToRestore]) once the answers have grown it again
+  /// ([_reloadedFrom]).
   @override
-  void reloadField() => _load(_requestedVideoId ?? ownState?.streamPath?.id);
+  void reloadField() {
+    if (!_isTv && _narrowScroll.hasClients) {
+      _offsetToRestore = _narrowScroll.offset;
+      _reloadedFrom = ownState;
+    }
+    _load(_requestedVideoId ?? ownState?.streamPath?.id);
+  }
 
   @override
   void didReceiveOwnState(MetaDetailsState state) {
@@ -1822,28 +1860,29 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
             !isTv && constraints.maxWidth >= MetaDetailsScreen.wideBreakpoint;
         _isWide = isWide;
         final info = _infoSlivers(state, meta, isWide: isWide, isTv: isTv);
-        if (!isWide) {
-          if (!isTv && _offsetToRestore != null) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _restoreOffset();
-            });
-          }
-          return TvLadder(
-            controller: _ladder,
-            child: NotificationListener<ScrollNotification>(
-              onNotification: _onNarrowScroll,
-              child: CustomScrollView(
-                controller: _narrowScroll,
-                slivers: [...info, ...streams],
-              ),
-            ),
-          );
+        if (!isTv && _offsetToRestore != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _restoreOffset();
+          });
         }
+        // The title's own column is one scroll view at every width. Turning
+        // a phone moves it from the whole page to the left pane, and the
+        // key carries it there whole: where it was scrolled to, and what
+        // was open in it.
+        final page = NotificationListener<ScrollNotification>(
+          onNotification: _onNarrowScroll,
+          child: CustomScrollView(
+            key: _pageKey,
+            controller: _narrowScroll,
+            slivers: isWide ? info : [...info, ...streams],
+          ),
+        );
+        if (!isWide) return TvLadder(controller: _ladder, child: page);
         final paneWidth = (constraints.maxWidth * 0.38).clamp(320.0, 480.0);
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: CustomScrollView(slivers: info)),
+            Expanded(child: page),
             const VerticalDivider(width: 1),
             SizedBox(
               width: paneWidth,
