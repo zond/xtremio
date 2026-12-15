@@ -516,10 +516,10 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
   /// Whether [_offsetToRestore] was taken in the wide layout.
   bool _restoreWide = false;
 
-  /// How long a restore may wait for the page to grow. The page grows as
-  /// the addons answer, and a title with nothing to ask (no stream addon)
-  /// never says it is done. A restore still armed after this would move
-  /// a page the viewer has long been using.
+  /// How long a restore may stay armed once nothing more is on its way. The
+  /// page grows as the addons answer, and a title with nothing to ask (no
+  /// stream addon) never says it is done. A restore still armed after this
+  /// would move a page the viewer has long been using.
   static const Duration _restoreLifetime = Duration(seconds: 20);
   Timer? _restoreLife;
 
@@ -992,21 +992,32 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
         _restoring = false;
       }
     }
+    // The clock starts only once nothing is on its way: a title still to
+    // answer the screen's Load, or addons still asking, may yet grow the
+    // page however long they take.
+    final waiting = identical(state, _reloadedFrom) || state.isLoadingStreams;
+    if (!waiting && _restoreLife == null) _startRestoreClock();
     if (identical(state, _reloadedFrom)) return;
     _reloadedFrom = null;
     if (reachable >= target || _streamsSettled(state)) {
       _dropRestore();
       _offset = position.pixels;
-      _offsetWide = _isWide;
     }
   }
 
   /// Arms a restore of the page to [offset], taken in the wide layout or
-  /// not ([wide]), for at most [_restoreLifetime].
+  /// not ([wide]), until [_restoreLifetime] passes with nothing on its way.
+  /// The clock starts only once the page is drawn with nothing more to come
+  /// ([_restoreOffset]): before that, however long, the page may yet grow.
   void _armRestore(double offset, {required bool wide}) {
     _offsetToRestore = offset;
     _restoreWide = wide;
     _restoreLife?.cancel();
+    _restoreLife = null;
+  }
+
+  /// Gives the restore [_restoreLifetime] from now.
+  void _startRestoreClock() {
     _restoreLife = Timer(_restoreLifetime, _dropRestore);
   }
 
@@ -1923,6 +1934,14 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
       builder: (context, constraints) {
         final isWide =
             !isTv && constraints.maxWidth >= MetaDetailsScreen.wideBreakpoint;
+        // A turn moves the page without scrolling it, so nothing else tells
+        // the visit which layout its offset now belongs to. Read it again
+        // once the turned page is laid out, as it may be shorter.
+        if (isWide != _isWide) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _followTheScroll();
+          });
+        }
         _isWide = isWide;
         final info = _infoSlivers(state, meta, isWide: isWide, isTv: isTv);
         // An offset is put back only into the layout it was taken in: the

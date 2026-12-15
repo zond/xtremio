@@ -462,31 +462,131 @@ void main() {
     expect(page(tester).pixels, paneEnd);
   });
 
-  testWidgets('a restore that never gets its page gives up', (tester) async {
+  testWidgets('a restore waits as long as the addons take', (tester) async {
+    hold(tester, upright);
+    addTearDown(tester.view.reset);
+    final core = FakeCoreClient(
+      state: {CoreField.metaDetails: episode('$seriesId:1:1', streams: true)},
+    );
+    final left = await backWhileStreamsLoad(tester, core);
+
+    // The addons take their time, longer than a restore lives once
+    // nothing more is coming.
+    await tester.pump(const Duration(seconds: 25));
+    core.setState(
+      CoreField.metaDetails,
+      episode('$seriesId:1:1', streams: true),
+    );
+    await tester.pumpAndSettle();
+
+    expect(page(tester).pixels, left);
+  });
+
+  testWidgets('a restore waits as long as the title takes to answer', (
+    tester,
+  ) async {
     hold(tester, upright);
     addTearDown(tester.view.reset);
     const pilot = '$seriesId:1:1';
+    final prefs = await withReleasesOpen();
+    Map<String, dynamic> nothingIn() {
+      final fixture = episode(pilot, streams: false);
+      for (final item in fixture['metaItems'] as List<dynamic>) {
+        (item as Map<String, dynamic>)['content'] = {'type': 'Loading'};
+      }
+      return fixture;
+    }
+
+    // Come back to: the title takes its time to answer the screen's Load.
     final core = FakeCoreClient(
       state: {CoreField.metaDetails: episode(pilot, streams: true)},
     );
-    await tester.pumpWidget(harness(core, type: 'series'));
+    await tester.pumpWidget(harness(core, type: 'series', prefs: prefs));
     await tester.pumpAndSettle();
-    final end = page(tester).maxScrollExtent;
-    page(tester).jumpTo(end);
+    page(tester).jumpTo(page(tester).maxScrollExtent);
     await tester.pumpAndSettle();
-
     await overAndBack(tester, core);
-    // The streams never finish answering.
+    final left = page(tester).pixels;
+    await tester.pump(const Duration(seconds: 25));
     core.setState(CoreField.metaDetails, episode(pilot, streams: false));
     await tester.pump();
-    await tester.pump(const Duration(seconds: 30));
-
-    // Long after, they do: the page is not pulled down to where it was
-    // before the viewer came back.
-    final waited = page(tester).pixels;
-    expect(waited, lessThan(end));
+    await tester.pump();
     core.setState(CoreField.metaDetails, episode(pilot, streams: true));
     await tester.pumpAndSettle();
+    expect(page(tester).pixels, left);
+
+    // Opened again: the title takes its time to come in at all.
+    await tester.pumpWidget(const SizedBox());
+    final again = FakeCoreClient(state: {CoreField.metaDetails: nothingIn()});
+    await tester.pumpWidget(harness(again, type: 'series', prefs: prefs));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 25));
+    again.setState(CoreField.metaDetails, episode(pilot, streams: true));
+    await tester.pumpAndSettle();
+    expect(page(tester).pixels, left);
+  });
+
+  testWidgets('a restore with nothing on its way gives up', (tester) async {
+    hold(tester, upright);
+    addTearDown(tester.view.reset);
+    final core = FakeCoreClient(
+      state: {CoreField.metaDetails: episode('$seriesId:1:1', streams: true)},
+    );
+    final left = await backWhileStreamsLoad(tester, core);
+
+    // Nothing to ask for this title's streams: the engine never says they
+    // are in, and the page stays short of where it was.
+    core.setState(
+      CoreField.metaDetails,
+      episode('$seriesId:1:1', streams: true)..['streams'] = <Object>[],
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 30));
+    final waited = page(tester).pixels;
+    expect(waited, lessThan(left));
+
+    // Long after, an addon answers after all: the page is not pulled down
+    // to where it was before the viewer came back.
+    core.setState(
+      CoreField.metaDetails,
+      episode('$seriesId:1:1', streams: true),
+    );
+    await tester.pumpAndSettle();
     expect(page(tester).pixels, waited);
+  });
+
+  testWidgets('a page turned and left without a scroll is put back in the '
+      'layout it was left in', (tester) async {
+    addTearDown(tester.view.reset);
+    Future<void> open(AppPrefs prefs) async {
+      await tester.pumpWidget(
+        harness(
+          FakeCoreClient(
+            state: {
+              CoreField.metaDetails: episode('$seriesId:1:1', streams: true),
+            },
+          ),
+          type: 'series',
+          prefs: prefs,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    for (final (from, to) in [(upright, onItsSide), (onItsSide, upright)]) {
+      final prefs = await withReleasesOpen();
+      hold(tester, from);
+      await open(prefs);
+      page(tester).jumpTo(300);
+      await tester.pumpAndSettle();
+      // Turned, and left as it is.
+      hold(tester, to);
+      await tester.pumpAndSettle();
+      expect(page(tester).pixels, 300);
+      await tester.pumpWidget(const SizedBox());
+
+      await open(prefs);
+      expect(page(tester).pixels, 300, reason: 'opened as $to');
+    }
   });
 }
