@@ -44,6 +44,8 @@ const {
   fitted,
   spend,
   PAIR_NONE_DAYS,
+  DELETE_MARGIN_DAYS,
+  CANARY,
   TITLES,
   IN_FLIGHT,
   TRANSLATE_SECONDS,
@@ -168,7 +170,8 @@ async function wikidataAnswer(d, url, init) {
     await d.wikidata() : d.wikidata;
   if (known instanceof Error) throw known;
   if (typeof known.status === 'number') return known;
-  const query = new URL(url).searchParams.get('query');
+  // The query is POSTed as a form.
+  const query = new URLSearchParams(init?.body ?? '').get('query') ?? '';
   const bindings = [];
   const ids = (name) => [...(new RegExp(`VALUES \\?${name} \\{([^}]*)\\}`)
       .exec(query)?.[1] ?? '').matchAll(/"(\d+)"/g)].map((id) => id[1]);
@@ -528,7 +531,7 @@ test('an hour\'s first fetches of titles are counted, and stop at the cap',
     });
 
 test('the caps are what the file says', () => {
-  assert.deepEqual(CAPS, {titles: 500, people: 200, pairs: 15000});
+  assert.deepEqual(CAPS, {titles: 2000, people: 600, pairs: 40000});
   assert.deepEqual(CLIENT_CAPS, {titles: 120, people: 50, pairs: 4000});
   for (const kind of Object.keys(CAPS)) {
     assert.ok(CLIENT_CAPS[kind] < CAPS[kind], kind);
@@ -910,9 +913,12 @@ test('titles TMDB keeps failing on are given up after PASSES whole '
   const calls = d.calls.length;
   const last = await personAnswer(d, TOKEN, '4401');
   assert.equal(last.partial, false);
-  assert.equal(d.calls.length, calls + 1);
+  // The title, and the canary that says TMDB answers other titles.
+  assert.deepEqual(d.calls.slice(calls).map((c) => c.url.split('/3/')[1]),
+      ['tv/770002/external_ids?', `${CANARY}?`]);
+  assert.equal(CANARY, 'movie/550/external_ids');
   await personAnswer(d, TOKEN, '4401');
-  assert.equal(d.calls.length, calls + 1, 'and it is served from the store');
+  assert.equal(d.calls.length, calls + 2, 'and it is served from the store');
   assert.equal(db.docs.has('tmdbPairs/tv_770002'), false,
       'a failure is not stored as "none"');
   assert.equal(db.docs.get('tmdbPeople/4401').retryAt, undefined,
@@ -1151,19 +1157,22 @@ test('a person\'s list is as old as the oldest stored id in it', async () => {
   const db = fakeDb();
   const late = {...PERSON, deathday: '2020-01-01'};
   await personAnswer(deps(personRoutes(late), db), TOKEN, '4401');
-  // Somebody else, late too, first asked about when those ids are 170
+  // Somebody else, late too, first asked about when those ids are 165
   // days old: they are still used.
   const other = {...late, id: 4403};
   const d = deps(personRoutes(other), db);
-  const asked = START + 170 * DAY;
+  const asked = START + 165 * DAY;
   d.clock.t = asked;
   const first = await personAnswer(d, TOKEN, '4403');
   assert.equal(d.calls.length, 2, 'the list, and the one "none" grown old');
   assert.equal(first.until, START + MAX_AGE_DAYS * DAY,
       'six months from when the ids were fetched, not the list');
   assert.equal(db.docs.get('tmdbPeople/4403').record.oldest, START);
+  // Firestore is told to delete it three days short of that: it removes
+  // a document up to a day or so late.
   assert.deepEqual(db.docs.get('tmdbPeople/4403').expiresAt,
-      new Date(START + MAX_AGE_DAYS * DAY));
+      new Date(START + (MAX_AGE_DAYS - DELETE_MARGIN_DAYS) * DAY));
+  assert.equal(DELETE_MARGIN_DAYS, 3);
   // Kept two months as a late person is, it would be served at 230 days.
   // It is not: at 180 it is gone, fetched again, and its ids with it.
   d.clock.t = START + MAX_AGE_DAYS * DAY - 1;
@@ -1172,10 +1181,10 @@ test('a person\'s list is as old as the oldest stored id in it', async () => {
   d.clock.t = START + MAX_AGE_DAYS * DAY;
   const again = await personAnswer(d, TOKEN, '4403');
   assert.equal(again.fetchedAt, d.clock.t);
-  // The list and its six ids; the "none" of ten days ago still stands.
-  assert.equal(d.calls.length, 2 + 1 + 6);
-  assert.equal(again.until, d.clock.t + MAX_AGE_DAYS * DAY - 10 * DAY,
-      'the "none" fetched at 170 days is now its oldest part');
+  // The list and its six ids. The "none" of fifteen days ago has had
+  // its fourteen, and is asked about again.
+  assert.equal(d.calls.length, 2 + 1 + 7);
+  assert.equal(again.until, d.clock.t + MAX_AGE_DAYS * DAY);
   // And with TMDB down at that moment nothing is served at all.
   const down = deps({'person/': response(503, {})}, db);
   down.clock.t = again.until;
@@ -1193,7 +1202,7 @@ test('a title\'s record is as old as TMDB\'s id for it', async () => {
   assert.equal(second.fetchedAt, d.clock.t);
   assert.equal(second.until, START + MAX_AGE_DAYS * DAY);
   assert.deepEqual(db.docs.get('tmdb/series_tt7700001').expiresAt,
-      new Date(START + MAX_AGE_DAYS * DAY));
+      new Date(START + (MAX_AGE_DAYS - DELETE_MARGIN_DAYS) * DAY));
   // Past eighty days the id is looked up again, and the clock starts over.
   d.clock.t = START + (REFIND_DAYS + 7) * DAY;
   const third = await titleAnswer(d, TOKEN, 'series', 'tt7700001');
@@ -1234,6 +1243,7 @@ test('everything stored says when Firestore is to delete it, within six '
   }
   assert.deepEqual(db.docs.get('tmdbPairs/movie_990001').expiresAt,
       new Date(START + PAIR_DAYS * DAY));
+  assert.equal(PAIR_DAYS, MAX_AGE_DAYS - DELETE_MARGIN_DAYS);
   assert.deepEqual(db.docs.get('tmdbPairs/movie_990004').expiresAt,
       new Date(START + PAIR_NONE_DAYS * DAY));
   // A hold with nothing behind it goes in a day.
@@ -1610,15 +1620,23 @@ test('Wikidata is asked first, in one request, and TMDB for the rest',
       // The query names every title and nothing else of TMDB's, and goes
       // with our User-Agent and without TMDB's token.
       const {url, init} = d.queries[0];
-      assert.ok(url.startsWith('https://query.wikidata.org/sparql?'));
-      const query = new URL(url).searchParams.get('query');
+      // A POST with the query in its body: 500 ids are too long for a URL.
+      assert.equal(url, 'https://query.wikidata.org/sparql');
+      assert.equal(init.method, 'POST');
+      assert.equal(init.headers['Content-Type'],
+          'application/x-www-form-urlencoded');
+      const form = new URLSearchParams(init.body);
+      assert.deepEqual([...form.keys()], ['query', 'format']);
+      assert.equal(form.get('format'), 'json');
+      const query = form.get('query');
       assert.equal(query, wikipairs.queryFor(answer.record.titles));
       assert.match(query, /VALUES \?m \{ ("9900\d\d" ?){5}\}/);
       assert.match(query, /VALUES \?t \{ ("77000\d" ?){2}\}/);
       assert.match(init.headers['User-Agent'], /^xtremio-xervice\//);
       assert.equal(init.headers.Authorization, undefined);
-      assert.ok(!JSON.stringify([url, init.headers]).includes(TOKEN));
-      assert.ok(!url.includes('Ola'), 'no name goes to Wikidata');
+      assert.ok(!JSON.stringify([url, init.headers, init.body])
+          .includes(TOKEN));
+      assert.ok(!init.body.includes('Ola'), 'no name goes to Wikidata');
     });
 
 test('an id from Wikidata does not age a list, and is read again after a '
@@ -1638,7 +1656,7 @@ test('an id from Wikidata does not age a list, and is read again after a '
   d.clock.t = START + 300 * DAY;
   const answer = await personAnswer(d, TOKEN, '4403');
   assert.equal(d.queries.length, 1);
-  assert.match(new URL(d.queries[0].url).searchParams.get('query'),
+  assert.match(new URLSearchParams(d.queries[0].init.body).get('query'),
       /^SELECT \* WHERE \{ \{ VALUES \?m \{ "990004" \} \?x wdt:P4947 \?m \} \?x wdt:P345 \?i \}$/,
       'Wikidata is asked only about the one title no store has');
   assert.equal(d.calls.length, 2);
@@ -1800,7 +1818,8 @@ test('the query ends in four seconds or at the request\'s deadline, '
     await wikipairs.wikidataPairs(d, titles, START + 1500);
     assert.equal(left, 1500);
     const lines = await quietly(async () => {
-      assert.equal((await wikipairs.wikidataPairs(d, titles, START)).size, 0);
+      // No answer is `null`, not "Wikidata has none of them".
+      assert.equal(await wikipairs.wikidataPairs(d, titles, START), null);
     });
     assert.deepEqual(lines, ['wikidata pairs: Wikimedia too slow']);
     assert.equal(d.queries.length, 2, 'with no time left it is not asked');
@@ -1902,7 +1921,9 @@ test('what TMDB failed on is still taken from a Wikidata that answers late',
       const waiting = new Promise((resolve) => {
         answer = resolve;
       });
-      d.wikidata = () => waiting.then(() => ({'tv/770002': 'tt7700002'}));
+      // It also has another id for a film TMDB has answered for by then.
+      d.wikidata = () => waiting.then(() =>
+        ({'tv/770002': 'tt7700002', 'movie/990001': 'tt42'}));
       const asking = personAnswer(d, TOKEN, '4401');
       // TMDB has been asked about all seven before Wikidata says a word.
       while (d.calls.length < 8) {
@@ -1914,6 +1935,12 @@ test('what TMDB failed on is still taken from a Wikidata that answers late',
       assert.equal(got.record.titles.find((t) => t.tmdbId === 770002).imdb,
           'tt7700002');
       assert.equal(got.record.passes, undefined);
+      // What TMDB gave first stands in the list, and each store holds its
+      // own source's answer.
+      assert.equal(got.record.titles.find((t) => t.tmdbId === 990001).imdb,
+          'tt9900001');
+      assert.equal(d.db.docs.get('tmdbPairs/movie_990001').imdb, 'tt9900001');
+      assert.equal(d.db.docs.get('wikidataPairs/movie_990001').imdb, 'tt42');
     });
 
 test('a list fetched earlier does not replace one fetched later', async () => {
@@ -1939,4 +1966,229 @@ test('a list fetched earlier does not replace one fetched later', async () => {
   assert.equal(answer.fetchedAt, START);
   assert.equal(db.docs.get('tmdbPeople/4401').fetchedAt, START + 1000,
       'the later list is the one stored');
+});
+
+// --- Whose id is whose, and when TMDB is failing ------------------------------
+
+/** A promise and the function that settles it. */
+function held() {
+  let open;
+  const promise = new Promise((resolve) => {
+    open = resolve;
+  });
+  return {promise, open};
+}
+
+/** Lets everything already due run: [turns] rounds of the event queue. */
+async function pump(turns = 30) {
+  for (let i = 0; i < turns; i++) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
+test('an id TMDB gave while Wikidata was storing its own is never stored '
+    + 'as Wikidata\'s, and nothing is written after the answer', async () => {
+  // More titles than one batch, so Wikidata's ids are stored in two.
+  const n = BATCH + 50;
+  const db = fakeDb();
+  const [wikidata, tmdb, storing, commit] = [held(), held(), held(), held()];
+  // TMDB has an id of its own for every title but the last, for which it
+  // has none.
+  const ours = (i) => (i === n ? null : `tt${7000000 + i}`);
+  const theirs = (i) => `tt${8000000 + i}`;
+  // TMDB answers every title when let.
+  const ids = Object.fromEntries(Array.from({length: n}, (_, i) =>
+    [`movie/${i + 1}`,
+      () => tmdb.promise.then(() => response(200, {imdb_id: ours(i + 1)}))]));
+  const d = deps(personRoutes(prolific(n), ids), db);
+  d.headStartMs = 0;
+  // Wikidata has every title too, and answers when let.
+  d.wikidata = () => wikidata.promise.then(() => Object.fromEntries(
+      Array.from({length: n}, (_, i) => [`movie/${i + 1}`, theirs(i + 1)])));
+  // The first batch written is held until let go.
+  const batch = db.batch;
+  let commits = 0;
+  db.batch = () => {
+    const b = batch();
+    const real = b.commit;
+    b.commit = async () => {
+      if (commits++ === 0) {
+        storing.open();
+        await commit.promise;
+      }
+      return real();
+    };
+    return b;
+  };
+  let done = false;
+  const asking = personAnswer(d, TOKEN, '4402').then((answer) => {
+    done = true;
+    return answer;
+  });
+  // TMDB is being asked about the twenty least known, which are in the
+  // second batch, when Wikidata answers and starts storing the first.
+  while (d.calls.length < 1 + IN_FLIGHT) await pump(1);
+  wikidata.open();
+  await storing.promise;
+  // Now TMDB answers for those twenty, while the first batch is held.
+  tmdb.open();
+  await pump();
+  assert.equal(done, false,
+      'the answer waits for what Wikidata gave to be stored');
+  commit.open();
+  const answer = await asking;
+  assert.equal(answer.partial, false);
+  const asked = d.calls.slice(1).map((c) => Number(c.url.split('/')[5]));
+  assert.equal(asked.length, IN_FLIGHT);
+  assert.ok(asked.every((i) => i > BATCH), 'all of them in the second batch');
+  const stored = (name) => [...db.docs].filter(([k]) => k.startsWith(name));
+  // Every id stored as Wikidata's is the one Wikidata gave.
+  assert.equal(stored('wikidataPairs/').length, n);
+  for (const [name, doc] of stored('wikidataPairs/')) {
+    assert.equal(doc.imdb, theirs(Number(name.split('_')[1])), name);
+    assert.equal(doc.source, 'wikidata');
+  }
+  // What TMDB gave is stored as TMDB's, with TMDB's six months on it.
+  assert.equal(stored('tmdbPairs/').length, IN_FLIGHT);
+  for (const [name, doc] of stored('tmdbPairs/')) {
+    assert.equal(doc.imdb, ours(Number(name.split('_')[1])), name);
+    assert.equal(doc.source, 'tmdb');
+    assert.deepEqual(doc.expiresAt, new Date(START +
+      (doc.imdb ? PAIR_DAYS : PAIR_NONE_DAYS) * DAY), name);
+  }
+  assert.equal(db.docs.get(`tmdbPairs/movie_${n}`).imdb, null,
+      'TMDB\'s "none" is stored as TMDB said it, for its fourteen days');
+  // The list holds what came first for each title: Wikidata's.
+  for (const t of answer.record.titles) {
+    assert.equal(t.imdb, theirs(t.tmdbId));
+  }
+  assert.equal(db.docs.get('tmdbPeople/4402').record.oldest, undefined);
+});
+
+test('a Wikidata that answers after every title has its id is not waited '
+    + 'for, and what it says then is dropped', async () => {
+  const db = fakeDb();
+  const d = deps(personRoutes(), db);
+  d.headStartMs = 0;
+  const wikidata = held();
+  d.wikidata = () => wikidata.promise.then(() => ({'movie/990001': 'tt42'}));
+  const answer = await personAnswer(d, TOKEN, '4401');
+  assert.equal(answer.partial, false);
+  assert.equal(d.queries.length, 1, 'it was asked, and not waited for');
+  wikidata.open();
+  await pump();
+  assert.deepEqual([...db.docs.keys()]
+      .filter((k) => k.startsWith('wikidataPairs/')), [],
+  'nothing is written once the answer has gone');
+  assert.equal(db.docs.get('tmdbPeople/4401').record.wikidata, undefined);
+});
+
+test('Wikidata is asked about a list once, not at every pass over what it '
+    + 'lacked', async () => {
+  const db = fakeDb();
+  // TMDB keeps failing on one title, so the list stays partial.
+  const d = deps(personRoutes(PERSON,
+      {...IDS, 'tv/770002': () => response(500, {})}), db);
+  d.wikidata = {'movie/990001': 'tt9900001'};
+  assert.equal((await personAnswer(d, TOKEN, '4401')).partial, true);
+  assert.equal(d.queries.length, 1);
+  assert.equal(db.docs.get('tmdbPeople/4401').record.wikidata, true);
+  for (let pass = 2; pass < PASSES; pass++) {
+    d.clock.t += PASS_MINUTES * 60 * 1000;
+    assert.equal((await personAnswer(d, TOKEN, '4401')).partial, true);
+  }
+  assert.equal(d.queries.length, 1, 'what it lacked it is not asked again');
+  // The list is fetched afresh within a day, and Wikidata asked then: it
+  // gains pairings.
+  d.clock.t = START + PARTIAL_HOURS * 60 * 60 * 1000;
+  await personAnswer(d, TOKEN, '4401');
+  assert.equal(d.queries.length, 2);
+  // The app sees nothing of the mark.
+  assert.ok(PARTIAL_HOURS <= 24);
+});
+
+test('a Wikidata that did not answer is asked again at the next pass',
+    async () => {
+      for (const silent of [
+        response(500, {}),
+        // An answer with no list of rows is no answer.
+        response(200, {results: 'x'}),
+      ]) {
+        const db = fakeDb();
+        const d = deps(personRoutes(PERSON,
+            {...IDS, 'tv/770002': () => response(500, {})}), db);
+        d.wikidata = silent;
+        await quietly(() => personAnswer(d, TOKEN, '4401'));
+        assert.equal(db.docs.get('tmdbPeople/4401').record.wikidata,
+            undefined);
+        d.wikidata = {'tv/770002': 'tt7700002'};
+        d.clock.t += PASS_MINUTES * 60 * 1000;
+        const answer = await personAnswer(d, TOKEN, '4401');
+        assert.equal(d.queries.length, 2);
+        assert.equal(answer.partial, false);
+        assert.equal(await wikipairs.wikidataPairs(
+            {...d, fetch: async () => silent, now: d.now},
+            [{media: 'movie', tmdbId: 1}], d.clock.t + 9000).catch(() => 0),
+        null);
+      }
+      // "Resting after a refusal" is no answer either.
+      const db = fakeDb();
+      const d = deps(personRoutes(), db);
+      db.docs.set('wiki/_sparql', {until: START + 1});
+      assert.equal(await wikipairs.wikidataPairs(d,
+          [{media: 'movie', tmdbId: 1}], START + 9000), null);
+      assert.equal(d.queries.length, 0);
+    });
+
+test('TMDB failing on every translation never makes a person whole, '
+    + 'however few titles are left', async () => {
+  const db = fakeDb();
+  // Seven titles, fewer than GIVE_UP, and TMDB answers 500 for each, as
+  // it does for any other title.
+  const routes = {
+    'person/4401': response(200, PERSON),
+    'movie/': () => response(500, {}),
+    'tv/': () => response(500, {}),
+  };
+  assert.ok(personOf(PERSON).titles.length <= GIVE_UP);
+  const d = deps(routes, db);
+  await quietly(async () => {
+    for (let ask = 0; ask < 2 * PASSES; ask++) {
+      const calls = d.calls.length;
+      const answer = await personAnswer(d, TOKEN, '4401');
+      assert.equal(answer.partial, true, `ask ${ask}`);
+      assert.equal(translated(answer.record), 0);
+      // Asked: the list the first time, the seven, and the canary.
+      assert.equal(d.calls.length - calls, (ask ? 0 : 1) + 7 + 1);
+      assert.equal(d.calls.at(-1).url.split('/3/')[1], `${CANARY}?`);
+      // It rests a minute, not the ten of a pass that counted.
+      assert.equal(db.docs.get('tmdbPeople/4401').record.again,
+          d.clock.t + WAIT_SECONDS * 1000);
+      d.clock.t += PASS_MINUTES * 60 * 1000;
+    }
+  });
+  assert.equal(db.docs.get('tmdbPeople/4401').record.passes, undefined);
+  // TMDB answering other titles while these seven keep failing is the
+  // seven failing: they are given up after PASSES passes.
+  const back = deps({
+    'person/4401': response(200, PERSON),
+    [CANARY]: response(200, {imdb_id: 'tt0137523'}),
+    'movie/': () => response(500, {}),
+    'tv/': () => response(500, {}),
+  }, db);
+  back.clock.t = d.clock.t;
+  for (let pass = 1; pass <= PASSES; pass++) {
+    const answer = await personAnswer(back, TOKEN, '4401');
+    assert.equal(answer.partial, pass < PASSES, `pass ${pass}`);
+    assert.equal(db.docs.get('tmdbPeople/4401').record.passes, pass);
+    back.clock.t += PASS_MINUTES * 60 * 1000;
+  }
+});
+
+test('a pass in which TMDB answered some title needs no canary', async () => {
+  const d = deps(personRoutes(PERSON,
+      {...IDS, 'tv/770002': () => response(500, {})}));
+  await personAnswer(d, TOKEN, '4401');
+  assert.ok(!d.calls.some((c) => c.url.includes(CANARY)));
+  assert.equal(d.db.docs.get('tmdbPeople/4401').record.passes, 1);
 });

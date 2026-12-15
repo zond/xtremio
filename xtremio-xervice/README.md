@@ -389,7 +389,11 @@ asking after a few tries and shows what it has. That happens when TMDB
 refuses for asking too fast, when it is failing, and when the hour's
 count is spent. The server then rests that list a minute, and answers
 with what it has without asking TMDB. A few titles TMDB keeps failing on
-are given up after an hour of trying, and the person is then whole.
+are given up after an hour of trying, and the person is then whole. That
+needs TMDB to be answering for other titles meanwhile: one of the same
+pass, or, when every one of them failed, the film TMDB's documentation
+uses as its example. With TMDB failing for that too nothing is given up,
+however few titles are left.
 
 A title with no IMDb id is left out, since the app could not open it.
 So is a title TMDB flags as adult, and a credit that is only thanks.
@@ -428,7 +432,15 @@ since the first ask warms TMDB's edge for the second:
   nothing.
 - Wikidata is given one second alone. After that TMDB is asked as well,
   the least known titles first, so a slow query costs the viewer that
-  second and no more.
+  second and no more. A Wikidata that has still not answered when every
+  title has its id is not waited for, and what it says later is dropped.
+- The query is a POST with the list in its body: 500 ids make some
+  seven thousand characters, too many for a URL. Three lists of 500 ids
+  answered that way in 0.5 to 1.0 seconds, 3.5 once, and once with a
+  502, after which the same list answered.
+- Once Wikidata has answered for a person's list it is not asked about
+  that list again. A list still being translated is fetched afresh
+  within a day, and Wikidata is asked again then.
 - TMDB runs 20 requests at a time, for the whole instance. With nothing
   cached at TMDB's edge that translated 392 titles in 12.3 seconds with
   no refusal. 40 at a time drew 19 refusals (429) in 763 requests.
@@ -449,9 +461,9 @@ oldest part was fetched, even when TMDB cannot be reached, and
 
 | Collection | What | Used | Deleted |
 | --- | --- | --- | --- |
-| `tmdb/{type}_{tt…}` | A title's record, cast and crew | 90 days; 7 for a title from the last year; 3 for "TMDB does not know it" | 180 days after TMDB's id for it was found; 30 for "does not know it" |
-| `tmdbPeople/{id}` | A person and their titles | 60 days for somebody who has died; 7 for the living; 3 for "no such person" | 180 days after its oldest part was fetched |
-| `tmdbPairs/{movie\|tv}_{id}` | One title's IMDb id, from TMDB | 171 days; 14 for "it has none" | 179 days; 14 |
+| `tmdb/{type}_{tt…}` | A title's record, cast and crew | 90 days; 7 for a title from the last year; 3 for "TMDB does not know it" | 177 days after TMDB's id for it was found; 30 for "does not know it" |
+| `tmdbPeople/{id}` | A person and their titles | 60 days for somebody who has died; 7 for the living; 3 for "no such person" | 177 days after its oldest part was fetched |
+| `tmdbPairs/{movie\|tv}_{id}` | One title's IMDb id, from TMDB | 169 days; 14 for "it has none" | 177 days; 14 |
 | `wikidataPairs/{movie\|tv}_{id}` | One title's IMDb id, from Wikidata | a year | a year |
 | `tmdbAsks/{hour}` | The hour's counts | | 2 hours |
 | `rate/{hour}-tmdb-{caller}` | One caller's counts that hour | | 2 hours |
@@ -467,10 +479,16 @@ oldest part was fetched, even when TMDB cannot be reached, and
   correction arrives, and ages no list. Where TMDB's own answer is
   stored and fresh, TMDB's is used. Wikidata's is taken only when it
   gives exactly one title id for the TMDB id.
+- **Each is stored from its own answer.** Both can answer for one title
+  in the same request. The list keeps whichever came first.
+  `wikidataPairs` is written from what Wikidata said and `tmdbPairs`
+  from what TMDB said, so nothing of TMDB's is kept as Wikidata's.
 - **Deleted, not only ignored.** Every document carries `expiresAt`,
   and Firestore's TTL policies remove it then
-  ([Setting it up](#setting-it-up) has the commands). A record found too
-  old when read is deleted at once.
+  ([Setting it up](#setting-it-up) has the commands). Firestore deletes
+  "typically within 24 hours" after that time, so the time is three
+  days short of the six months. A record found too old when read is
+  deleted at once.
 - A person whose list is still being translated is worked from for a
   day, then fetched again.
 
@@ -482,16 +500,27 @@ answer and a failure are not kept.
 
 TMDB asks no money, so the cost is requests, time and writes.
 
-- **Each UTC hour counts what is fetched for the first time**: 500
-  titles, 200 people and 15,000 id translations asked of TMDB. Past a
+- **Each UTC hour counts what is fetched for the first time**: 2,000
+  titles, 600 people and 40,000 id translations asked of TMDB. Past a
   count nothing new of that kind is fetched that hour. What is stored is
   still served, and a new title or person is `503`.
-- **Each caller has a count of its own**, a quarter of that: 120 titles,
-  50 people and 4,000 translations an hour. Past it the answer is `429`.
-  The caller is the first address of `X-Forwarded-For`, stored as a
-  digest.
+  - An honest busy hour stays under it. A hundred viewers who each open
+    ten titles and three people nobody opened before are 1,000 titles,
+    300 people and about 30,000 translations.
+  - A spent hour is about 45,000 requests to TMDB, 12 a second on
+    average. One instance was measured at 32 a second with no refusal,
+    and TMDB's own limit is some 50 a second for an address.
+  - In Firestore it is at most 42,600 documents written. At $0.09 to
+    $0.18 for 100,000 writes that is under eight cents an hour, and
+    under two dollars a day for somebody who spends every hour's count.
+- **Each caller has a count of its own**: 120 titles, 50 people and
+  4,000 translations an hour. Past it the answer is `429`. The caller is
+  the first address of `X-Forwarded-For`. It is stored as a digest keyed
+  with a value derived from the function's TMDB key, with the hour in
+  it. A plain digest of an address can be undone by trying every
+  address, and this one cannot without the key.
 - **One instance has at most 20 requests open to TMDB**, whoever asked,
-  and the function runs at most two instances.
+  and the function runs at most two instances, of 512 MiB each.
 - **Two asks at once for one person are one fetch** in an instance.
   Across instances both work, and neither undoes the other's.
 - An id that IMDb could not have given (fewer than seven digits) and a
@@ -507,8 +536,18 @@ What stops that caller is the hour's count for everybody. Spending it
 closes the routes to *new* titles and people for the rest of that hour,
 and has to be done again every hour. Nothing stored is lost by it, no
 person is left looking whole with titles missing, and the cost is
-bounded: at most 500 title and 200 person documents and 15,000 id
+bounded: at most 2,000 title and 600 person documents and 40,000 id
 documents an hour.
+
+**Which address can be trusted is not settled.** Google's front end
+appends addresses of its own to `X-Forwarded-For`, and how many differs
+between Hosting and the function's own address. The function logs how
+many entries the header holds, once for each number an instance sees on
+each way in, as `credits: x-forwarded-for holds 2 entries (hosting)`. It
+logs that number and nothing else of the header. Send one request with a
+made-up `X-Forwarded-For` and one without, read the two numbers, and
+the entry the caller cannot write is the one counted from the right.
+`clientOf` in `credits.js` is then the one place to change.
 
 ### TMDB's terms
 
@@ -705,9 +744,9 @@ gcloud firestore fields ttls update expiresAt \
 ```
 
 The same field on the collections that hold TMDB's data is what deletes
-it within TMDB's six months. **These four are owed before the `credits`
-function serves anybody**, and the fifth keeps Wikidata's ids from
-piling up:
+it within TMDB's six months, and on the fifth it keeps Wikidata's ids
+from piling up. **These five policies were set on 2026-12-15.** The
+commands, for a new project:
 
 ```sh
 for c in tmdb tmdbPeople tmdbPairs tmdbAsks wikidataPairs; do

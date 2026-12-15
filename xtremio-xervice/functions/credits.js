@@ -314,21 +314,62 @@ function cacheFor(kind, answer, now) {
 }
 
 /**
- * Who asked, as the name of their count in `rate`: a digest of the
- * address, so no address is stored.
+ * Who asked, as the name of their count in `rate`: a keyed digest of the
+ * address and the hour, so no address is stored.
+ *
+ * **Keyed**, because the addresses are few enough to try them all: a
+ * plain digest of an IPv4 address is undone by hashing every address.
+ * The key is derived from [secret], the TMDB key this function already
+ * holds, so the digest needs no secret of its own and is the same on
+ * every instance. With the hour in it, one caller's names in two hours
+ * have nothing in common.
  *
  * The address is the first of `X-Forwarded-For`, which Hosting puts the
  * caller's own address first in (`account.js`, `addressOf`). A caller can
  * write that header itself, and gets a count of its own by doing so: this
  * limit stops a careless caller and an ordinary script, and the hour's
- * count for everybody is what stops the rest.
+ * count for everybody is what stops the rest. Which position of the
+ * header can be trusted is not known yet: [noteForwarded] is how it is
+ * found out.
  */
-function clientOf(req) {
+function clientOf(req, secret, at) {
   const forwarded = req.headers?.['x-forwarded-for'];
   const first = typeof forwarded === 'string' ?
     forwarded.split(',')[0].trim() : '';
-  return crypto.createHash('sha256')
-      .update(first || req.ip || 'unknown').digest('hex').slice(0, 24);
+  const hour = Math.floor(at / (60 * 60 * 1000));
+  return crypto.createHmac('sha256', `xervice credits caller\n${secret}`)
+      .update(`${hour}\n${first || req.ip || 'unknown'}`)
+      .digest('hex').slice(0, 24);
+}
+
+/** The most entries of `X-Forwarded-For` told apart in the log. */
+const FORWARDED_MOST = 6;
+
+/** What [noteForwarded] has logged since this instance started. */
+const FORWARDED_SEEN = new Set();
+
+/**
+ * Logs how many addresses `X-Forwarded-For` holds, once for each number
+ * an instance sees on each way in: through Hosting (which adds
+ * `X-Forwarded-Host`) or at the function's own address.
+ *
+ * It is here to settle which position of the header is the caller's own
+ * and cannot be written by the caller. An honest request and one sent
+ * with a made-up entry differ by one in this number, and where the extra
+ * one sits follows from that. **A number and nothing else**: no address,
+ * and nothing else of the header, is logged. At most
+ * 2 x ([FORWARDED_MOST] + 2) lines an instance.
+ */
+function noteForwarded(req, seen = FORWARDED_SEEN) {
+  const forwarded = req.headers?.['x-forwarded-for'];
+  const entries = typeof forwarded === 'string' && forwarded.trim() ?
+    forwarded.split(',').length : 0;
+  const way = req.headers?.['x-forwarded-host'] ? 'hosting' : 'direct';
+  const told = entries > FORWARDED_MOST ? `over ${FORWARDED_MOST}` : entries;
+  const name = `${way}/${told}`;
+  if (seen.has(name)) return;
+  seen.add(name);
+  console.log(`credits: x-forwarded-for holds ${told} entries (${way})`);
 }
 
 /** Sends [error] as the route's answer. */
@@ -350,7 +391,11 @@ function refuse(res, what, error) {
  */
 function handlers(key, deps) {
   const stamp = (at) => new Date(at).toISOString();
-  const asked = (req) => ({...deps(), client: clientOf(req)});
+  const asked = (req) => {
+    noteForwarded(req);
+    const d = deps();
+    return {...d, client: clientOf(req, key.value(), d.now())};
+  };
   return {
     async credits(req, res) {
       const {type, id} = req.params;
@@ -421,6 +466,8 @@ module.exports = {
   excerpt,
   cacheFor,
   clientOf,
+  noteForwarded,
+  FORWARDED_MOST,
   SECTIONS,
   OTHER_CREW,
   IMAGE_BASE,

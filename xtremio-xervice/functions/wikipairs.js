@@ -27,6 +27,13 @@
  * before. A refusal for asking too fast is written down once
  * (`wiki/_sparql`) and the query service left alone until it says.
  *
+ * **Sent as a POST.** A list of 500 ids makes a query of some seven
+ * thousand characters, more than is safe to put in a URL. The query
+ * service takes the same query as a form in the body of a POST
+ * (its user manual, "SPARQL endpoint", read 2026-12-15). It does not keep
+ * a POST's answer at its edge as it does a GET's, which is no loss here:
+ * what it answers is stored (`wikidataPairs`).
+ *
  * Nothing of TMDB's passes through here to anything that asks a model:
  * this file is loaded by `tmdb.js` alone, and only ids go out.
  */
@@ -101,9 +108,10 @@ function pairsIn(answer) {
 
 /**
  * The IMDb ids Wikidata has for [titles], as [pairsIn] gives them, asked
- * in one request that ends by [deadline]. An empty map when the query
- * service is resting after a refusal, refuses, fails or is too slow: the
- * caller then asks TMDB, as it would have.
+ * in one request that ends by [deadline]. `null` when it did not answer:
+ * the query service is resting after a refusal, refuses, fails or is too
+ * slow. The caller then asks TMDB, as it would have. A map, empty or not,
+ * is its answer: a title not in it is one Wikidata lacks.
  *
  * [deps] is `{db, fetch, now}`.
  */
@@ -114,10 +122,12 @@ async function wikidataPairs(deps, titles, deadline) {
   const limitRef = db.collection('wiki').doc(LIMIT_DOC);
   try {
     const limit = await limitRef.get();
-    if (limit.exists && (limit.data().until ?? 0) > now()) return new Map();
+    if (limit.exists && (limit.data().until ?? 0) > now()) return null;
     const answer = await get(deps, SPARQL,
         {query, format: 'json'},
-        Math.min(deadline, now() + SECONDS * 1000));
+        Math.min(deadline, now() + SECONDS * 1000), true);
+    // An answer without the list of rows is not one.
+    if (!Array.isArray(answer?.results?.bindings)) return null;
     return pairsIn(answer);
   } catch (error) {
     if (error?.limitedFor) {
@@ -125,7 +135,7 @@ async function wikidataPairs(deps, titles, deadline) {
     }
     console.warn(`wikidata pairs: ${error?.status ? error.message :
       `failed (${error?.name ?? 'error'})`}`);
-    return new Map();
+    return null;
   }
 }
 

@@ -675,18 +675,30 @@ function limited(wait) {
  * One GET of [base] with [params], as JSON. A 429 waits as long as its
  * `Retry-After` says ([BUSY_SECONDS] when it says nothing) and asks
  * again, [TRIES] times in all and never past [deadline].
+ *
+ * With [post], the same request as a POST: [params] go in the body as a
+ * form and not in the URL, for a request too long for one
+ * (`wikipairs.js`).
  */
-async function get(deps, base, params, deadline) {
-  const url = `${base}?${new URLSearchParams(params)}`;
+async function get(deps, base, params, deadline, post = false) {
+  const form = new URLSearchParams(params).toString();
+  const url = post ? base : `${base}?${form}`;
+  const sent = post ? {
+    method: 'POST',
+    body: form,
+    type: {'Content-Type': 'application/x-www-form-urlencoded'},
+  } : null;
   for (let attempt = 1; ; attempt++) {
     const left = deadline - deps.now();
     if (left <= 0) throw new Refusal(504, 'Wikimedia too slow');
     let response;
     try {
       response = await deps.fetch(url, {
+        ...(sent ? {method: sent.method, body: sent.body} : {}),
         headers: {
           'Accept': 'application/json',
           'User-Agent': userAgent(deps.env),
+          ...(sent ? sent.type : {}),
         },
         signal: AbortSignal.timeout(Math.min(CALL_SECONDS * 1000, left)),
       });

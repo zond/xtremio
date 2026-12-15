@@ -23,6 +23,8 @@ const {
   CACHE,
   cacheFor,
   clientOf,
+  noteForwarded,
+  FORWARDED_MOST,
 } = require('../credits');
 const {recordOf, personOf, LIVING_DAYS, SETTLED_DAYS} = require('../tmdb');
 
@@ -649,16 +651,75 @@ test('a caller is counted under a digest of its address, deleted by '
   const name = [...w.db.docs.keys()].find((k) => k.startsWith('rate/'));
   const hour = Math.floor(START / 3600000);
   assert.match(name, new RegExp(`^rate/${hour}-tmdb-[0-9a-f]{24}$`));
+  const from = (address) => ({headers: {'x-forwarded-for': address}});
   assert.equal(name.split('-tmdb-')[1],
-      clientOf({headers: {'x-forwarded-for': '203.0.113.7'}}));
-  assert.notEqual(clientOf({headers: {'x-forwarded-for': '203.0.113.8'}}),
-      clientOf({headers: {'x-forwarded-for': '203.0.113.7'}}));
-  assert.equal(clientOf({ip: '10.0.0.1'}), clientOf({headers: {}, ip: '10.0.0.1'}));
+      clientOf(from('203.0.113.7'), TOKEN, START));
+  assert.notEqual(clientOf(from('203.0.113.8'), TOKEN, START),
+      clientOf(from('203.0.113.7'), TOKEN, START));
+  assert.equal(clientOf({ip: '10.0.0.1'}, TOKEN, START),
+      clientOf({headers: {}, ip: '10.0.0.1'}, TOKEN, START));
+  // Keyed: nobody without the function's secret can try every address
+  // and find whose count a document is.
+  const plain = require('node:crypto').createHash('sha256')
+      .update('203.0.113.7').digest('hex').slice(0, 24);
+  assert.notEqual(clientOf(from('203.0.113.7'), TOKEN, START), plain);
+  assert.notEqual(clientOf(from('203.0.113.7'), `${TOKEN}x`, START),
+      clientOf(from('203.0.113.7'), TOKEN, START));
+  // And one caller's names in two hours have nothing in common.
+  assert.equal(clientOf(from('203.0.113.7'), TOKEN, START + 3599999),
+      clientOf(from('203.0.113.7'), TOKEN, START));
+  assert.notEqual(clientOf(from('203.0.113.7'), TOKEN, START + 3600000),
+      clientOf(from('203.0.113.7'), TOKEN, START));
+  assert.ok(!JSON.stringify([...w.db.docs]).includes(TOKEN));
   for (const [k, v] of w.db.docs) {
     assert.ok(!JSON.stringify([k, v]).includes('203.0.113'), k);
   }
   assert.deepEqual(w.db.docs.get(name),
       {people: 1, pairs: 7, expiresAt: new Date((hour + 2) * 3600000)});
+});
+
+test('how many addresses X-Forwarded-For holds is logged once for each '
+    + 'number and way in, and nothing else of the header', async () => {
+  const seen = new Set();
+  const via = (forwarded, host) => noteForwarded({headers: {
+    ...(forwarded == null ? {} : {'x-forwarded-for': forwarded}),
+    ...(host ? {'x-forwarded-host': host} : {}),
+  }}, seen);
+  const lines = await quietly(async () => {
+    via('203.0.113.7');
+    via('198.51.100.9');
+    via('192.0.2.66, 203.0.113.7');
+    via('203.0.113.7', 'xtremio-xervice.web.app');
+    via('203.0.113.7, 10.0.0.1', 'xtremio-xervice.web.app');
+    via('203.0.113.7, 10.0.0.1', 'xtremio-xervice.web.app');
+    via(undefined);
+    via('');
+    via(Array(FORWARDED_MOST).fill('192.0.2.1').join(', '));
+    via(Array(FORWARDED_MOST + 1).fill('192.0.2.1').join(', '));
+    via(Array(FORWARDED_MOST + 30).fill('192.0.2.1').join(', '));
+    noteForwarded({}, seen);
+  });
+  assert.deepEqual(lines, [
+    'credits: x-forwarded-for holds 1 entries (direct)',
+    'credits: x-forwarded-for holds 2 entries (direct)',
+    'credits: x-forwarded-for holds 1 entries (hosting)',
+    'credits: x-forwarded-for holds 2 entries (hosting)',
+    'credits: x-forwarded-for holds 0 entries (direct)',
+    `credits: x-forwarded-for holds ${FORWARDED_MOST} entries (direct)`,
+    `credits: x-forwarded-for holds over ${FORWARDED_MOST} entries (direct)`,
+  ]);
+  assert.ok(!/\d+\.\d+\.\d+|web\.app/.test(lines.join()),
+      'no address and no host is logged');
+  // A request to either route is noted, once.
+  const w = world();
+  w.headers = {'x-forwarded-for': '203.0.113.7, 192.0.2.1, 192.0.2.2, '
+    + '192.0.2.3, 10.0.0.1', 'x-forwarded-host': 'xtremio-xervice.web.app'};
+  const noted = await quietly(async () => {
+    await w.ask('credits', {type: 'movie', id: 'tt9900001'});
+    await w.ask('person', {id: '4401'});
+  });
+  assert.deepEqual(noted,
+      ['credits: x-forwarded-for holds 5 entries (hosting)']);
 });
 
 test('no answer may be kept past six months from when TMDB gave it',
@@ -723,6 +784,8 @@ test('the TMDB key is bound to the credits function and to no other', () => {
   const options = /exports\.credits = onRequest\(\s*(\{[^}]*\})/.exec(index)[1];
   assert.match(options, /maxInstances: 2,/);
   assert.match(options, /concurrency: 40,/);
+  // Room for forty first asks at once about prolific people.
+  assert.match(options, /memory: '512MiB',/);
   assert.match(options, /timeoutSeconds: 30,/);
   const code = index.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*/g, '');
   assert.equal(code.match(/TMDB_API_KEY/g).length, 4,

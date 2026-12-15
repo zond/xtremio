@@ -50,9 +50,10 @@
  * person's list, and such a person from a title's cast and crew.
  *
  * **What is stored is deleted.** Every document written here carries
- * `expiresAt`, never later than six months after its oldest part was
- * fetched, and Firestore's TTL policy on that field removes it (the
- * README has the commands). One found too old when read is deleted then.
+ * `expiresAt`, [DELETE_MARGIN_DAYS] short of six months after its oldest
+ * part was fetched at the latest, and Firestore's TTL policy on that
+ * field removes it (set 2026-12-15; the README has the commands). One
+ * found too old when read is deleted then.
  */
 
 const wikipairs = require('./wikipairs');
@@ -101,6 +102,18 @@ const UNKNOWN_KEPT_DAYS = 30;
  */
 const REFIND_DAYS = 80;
 
+/**
+ * How long before TMDB's six months end a stored document is deleted.
+ * Firestore's TTL policy removes a document "typically within 24 hours"
+ * after its `expiresAt` (its documentation, read 2026-12-15), not at it.
+ * Three days is that day with two to spare, so a document is gone from
+ * the store inside the six months and not only unserved.
+ */
+const DELETE_MARGIN_DAYS = 3;
+
+/** When Firestore is to delete what may be kept until [until]. */
+const deleteAt = (until) => new Date(until - DELETE_MARGIN_DAYS * DAY);
+
 /** How long a title waits after a failed fetch before it is tried again. */
 const RETRY_MINUTES = 15;
 
@@ -133,16 +146,18 @@ const LATE_DAYS = 60;
 const PARTIAL_HOURS = 24;
 
 /**
- * How long a title's IMDb id is kept (`tmdbPairs`): TMDB's limit, less a
- * day. The id never changes, and two people in one film share the entry.
+ * How long a title's IMDb id is kept (`tmdbPairs`): TMDB's limit, less
+ * [DELETE_MARGIN_DAYS]. The id never changes, and two people in one film
+ * share the entry.
  */
-const PAIR_DAYS = MAX_AGE_DAYS - 1;
+const PAIR_DAYS = MAX_AGE_DAYS - DELETE_MARGIN_DAYS;
 
 /**
  * How long before its end a stored id stops being put into a person's
  * list. The list is aged by its oldest part ([untilOf]), so an id with a
  * day left would end the list in a day. Eight days is a living person's
- * week and a day.
+ * week and a day: a list holding such an id lives out its week before it
+ * is deleted.
  */
 const PAIR_MARGIN_DAYS = 8;
 
@@ -187,12 +202,26 @@ const TRANSLATE_SECONDS = 8;
  * [TITLES] translations, so those have their own count. By the hour and
  * not the day, so that spending a count closes the routes to new titles
  * for the rest of an hour at most.
+ *
+ * **Above an honest busy hour.** A hundred viewers who each open ten
+ * titles and three people nobody has opened before make 1,000 titles,
+ * 300 people and, at some hundred translations a person after Wikidata,
+ * 30,000 translations. The counts are that with room to spare.
+ *
+ * **Still a bound.** A title is two requests to TMDB and a translation
+ * one, so a spent hour is about 45,000 requests: 12 a second on average,
+ * where one instance was measured at 32 a second with no refusal
+ * ([IN_FLIGHT]) and TMDB's own limit is some 50 a second for an address.
+ * In Firestore it is at most 42,600 documents written, which at $0.09
+ * to $0.18 for 100,000 writes is under eight cents an hour, and under
+ * two dollars a day for somebody who spends every hour's count.
  */
-const CAPS = {titles: 500, people: 200, pairs: 15000};
+const CAPS = {titles: 2000, people: 600, pairs: 40000};
 
 /**
  * The most first fetches one caller may cause in an hour, by kind: room
- * for an evening of opening titles and people, and a quarter of [CAPS].
+ * for an evening of opening titles and people, and a small part of
+ * [CAPS], so that it takes many callers to spend those.
  */
 const CLIENT_CAPS = {titles: 120, people: 50, pairs: 4000};
 
@@ -200,9 +229,18 @@ const CLIENT_CAPS = {titles: 120, people: 50, pairs: 4000};
  * How many whole passes over a person's untranslated titles are made
  * before the titles still without an id are given up on, until the list
  * is next fetched. A pass counts only when every title left was asked
- * about and no more than [GIVE_UP] failed ([personAnswer]).
+ * about, no more than [GIVE_UP] failed, and TMDB answered some other
+ * request of the same kind meanwhile ([personAnswer]).
  */
 const PASSES = 6;
+
+/**
+ * The request that says whether TMDB is answering at all, when every
+ * translation of a pass failed: the same kind of request, for the film
+ * TMDB's own documentation uses as its example (Fight Club, 550). If it
+ * fails too, TMDB is failing and not the person's titles.
+ */
+const CANARY = 'movie/550/external_ids';
 
 /**
  * How long after a counted pass the next one waits. With [PASSES] this is
@@ -695,7 +733,8 @@ async function titleWork(deps, key, type, id) {
     const until = titleUntil(kept);
     await ref.set({
       ...kept,
-      expiresAt: new Date(record ? until : at + UNKNOWN_KEPT_DAYS * DAY),
+      expiresAt: record ? deleteAt(until) :
+        new Date(at + UNKNOWN_KEPT_DAYS * DAY),
     });
     return {record, fresh: true, fetchedAt: at, until};
   } catch (error) {
@@ -838,8 +877,22 @@ function chunks(items, size) {
  * 3. Wikidata, asked about every title left in one request
  *    (`wikipairs.js`). What it gives is stored in `wikidataPairs`: it is
  *    Wikidata's and not TMDB's, kept [wikipairs.DAYS], and a list is no
- *    older for holding it.
+ *    older for holding it. Once it has answered for a list it is not
+ *    asked about that list again (`record.wikidata`): what it lacked
+ *    then it lacks a minute later, when the list is gone on with. The
+ *    list is fetched afresh within [PARTIAL_HOURS], and Wikidata asked
+ *    again then.
  * 4. TMDB, one request a title, [IN_FLIGHT] at a time.
+ *
+ * **Whose id is whose.** Both may answer for one title while the other is
+ * still out. What Wikidata gave is written to `wikidataPairs` from its
+ * own answer, and what TMDB gave to `tmdbPairs` from its own, never from
+ * the title, which holds whichever came first. So nothing of TMDB's is
+ * ever stored as Wikidata's and kept its year.
+ *
+ * **Nothing is written after the answer.** Wikidata's ids are stored
+ * before this returns. A Wikidata that has not answered when every title
+ * has its id is not waited for, and what it says later is dropped.
  *
  * Wikidata gets [HEAD_START_MS] alone. If it has not answered by then
  * TMDB is asked meanwhile, about the least known titles first, which are
@@ -855,13 +908,15 @@ function chunks(items, size) {
  *   asking: the rest waits for a later request.
  * - `short`: the hour's allowance ran out with titles not asked about.
  * - `failed`: how many requests to TMDB failed otherwise.
+ * - `answered`: how many TMDB answered, with an id or with none.
  *
  * The allowance is taken for every title TMDB might be asked about, and
  * what was not asked is given back.
  */
 async function translate(deps, key, record, deadline) {
   const {db, now} = deps;
-  const out = {cut: false, stopped: false, short: false, failed: 0};
+  const out = {cut: false, stopped: false, short: false, failed: 0,
+    answered: 0};
   const nameOf = (t) => `${t.media}_${t.tmdbId}`;
   const ours = db.collection('tmdbPairs');
   const theirs = db.collection('wikidataPairs');
@@ -894,27 +949,36 @@ async function translate(deps, key, record, deadline) {
   });
   if (!unknown.length) return out;
 
-  // Wikidata, about all of them at once.
-  let answered = false;
-  const wikidata = wikipairs.wikidataPairs(deps, unknown, deadline)
-      .then(async (pairs) => {
-        const found = unknown.filter((t) =>
-          t.imdb === undefined && pairs.has(nameOf(t)));
-        for (const t of found) t.imdb = pairs.get(nameOf(t));
-        answered = true;
-        for (const run of chunks(found, BATCH)) {
-          const batch = db.batch();
-          for (const t of run) {
-            batch.set(theirs.doc(nameOf(t)), {
-              imdb: t.imdb,
-              at,
-              source: 'wikidata',
-              expiresAt: new Date(at + wikipairs.DAYS * DAY),
-            });
-          }
-          await batch.commit().catch(() => {});
+  // Wikidata, about all of them at once, unless it has answered for this
+  // list before.
+  const asked = record.wikidata === true;
+  let answered = asked;
+  let closed = false;
+  const wikidata = asked ? Promise.resolve() :
+    wikipairs.wikidataPairs(deps, unknown, deadline).then(async (pairs) => {
+      answered = true;
+      // No answer, or one that came after this stopped waiting for it.
+      if (!pairs || closed) return;
+      record.wikidata = true;
+      const given = unknown.filter((t) => pairs.has(nameOf(t)));
+      for (const t of given) {
+        // What TMDB gave meanwhile stands.
+        if (t.imdb === undefined) t.imdb = pairs.get(nameOf(t));
+      }
+      for (const run of chunks(given, BATCH)) {
+        const batch = db.batch();
+        for (const t of run) {
+          batch.set(theirs.doc(nameOf(t)), {
+            // Wikidata's own answer, whatever the title holds by now.
+            imdb: pairs.get(nameOf(t)),
+            at,
+            source: 'wikidata',
+            expiresAt: new Date(at + wikipairs.DAYS * DAY),
+          });
         }
-      });
+        await batch.commit().catch(() => {});
+      }
+    });
   await headStart(deps, wikidata);
 
   // TMDB, about what Wikidata has not given.
@@ -946,9 +1010,12 @@ async function translate(deps, key, record, deadline) {
       try {
         const ids = await get(deps, key,
             `${t.media}/${t.tmdbId}/external_ids`, {}, deadline);
-        const imdb = text(ids?.imdb_id);
-        t.imdb = ID.test(imdb) ? imdb : null;
-        found.push(t);
+        const said = text(ids?.imdb_id);
+        const imdb = ID.test(said) ? said : null;
+        found.push([t, imdb]);
+        out.answered++;
+        // What Wikidata gave meanwhile stands.
+        if (t.imdb === undefined) t.imdb = imdb;
       } catch (error) {
         if (error.late) {
           // Its turn came too late: it was not asked about.
@@ -963,17 +1030,24 @@ async function translate(deps, key, record, deadline) {
     }
   };
   await Promise.all(Array.from({length: IN_FLIGHT}, worker));
-  // Wikidata may still give what TMDB failed on or was not asked.
-  if (unknown.some((t) => t.imdb === undefined)) await wikidata;
+  // Wikidata may still give what TMDB failed on or was not asked, and
+  // one that has answered is still storing what it gave. One that has
+  // not, with nothing left to give, is let go.
+  if (answered || unknown.some((t) => t.imdb === undefined)) {
+    await wikidata;
+  } else {
+    closed = true;
+  }
   if (allowance > 0 && taken > 0) await spend(deps, 'pairs', -allowance);
   for (const run of chunks(found, BATCH)) {
     const batch = db.batch();
-    for (const t of run) {
+    for (const [t, imdb] of run) {
       batch.set(ours.doc(nameOf(t)), {
-        imdb: t.imdb,
+        // TMDB's own answer, whatever the title holds.
+        imdb,
         at,
         source: 'tmdb',
-        expiresAt: new Date(at + (t.imdb ? PAIR_DAYS : PAIR_NONE_DAYS) * DAY),
+        expiresAt: new Date(at + (imdb ? PAIR_DAYS : PAIR_NONE_DAYS) * DAY),
       });
     }
     await batch.commit().catch(() => {});
@@ -1042,10 +1116,23 @@ async function keep(deps, ref, record, fetchedAt) {
       const passes = Math.max(record.passes ?? 0, there.record.passes ?? 0);
       if (passes) record.passes = passes;
     }
-    const until = record ? untilOf(record, fetchedAt) :
-      fetchedAt + UNKNOWN_KEPT_DAYS * DAY;
-    tx.set(ref, {record, fetchedAt, expiresAt: new Date(until)});
+    const expiresAt = record ? deleteAt(untilOf(record, fetchedAt)) :
+      new Date(fetchedAt + UNKNOWN_KEPT_DAYS * DAY);
+    tx.set(ref, {record, fetchedAt, expiresAt});
   });
+}
+
+/**
+ * Whether TMDB answers a translation at all just now ([CANARY]): asked
+ * when every one of a pass failed.
+ */
+async function answering(deps, key) {
+  try {
+    await get(deps, key, CANARY);
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 /**
@@ -1063,11 +1150,15 @@ async function keep(deps, ref, record, fetchedAt) {
  *
  * **When a person is whole with titles missing.** Only after [PASSES]
  * passes that each asked about every title left and saw at most
- * [GIVE_UP] fail, [PASS_MINUTES] apart. A pass that ran out of time goes
- * on at the next ask. One that TMDB refused for asking too fast, that
- * met more failures than that, or that the hour's count did not cover,
+ * [GIVE_UP] fail, [PASS_MINUTES] apart, while TMDB answered another
+ * translation: one of the pass's own, or [CANARY] when all of them
+ * failed. A title TMDB says it does not know is answered, not failed. A
+ * pass that ran out of time goes on at the next ask. One that TMDB
+ * refused for asking too fast, that met more failures than that, that
+ * the hour's count did not cover, or in which TMDB answered nothing,
  * counts for nothing and rests [WAIT_SECONDS]. So TMDB failing, or a
- * spent count, leaves a person `partial` and is never kept as whole.
+ * spent count, leaves a person `partial` and is never kept as whole,
+ * however few titles are left.
  *
  * [deps] is `{db, fetch, now}`, as [titleAnswer]'s.
  */
@@ -1132,7 +1223,10 @@ async function personWork(deps, key, id) {
       const went = await translate(deps, key, record, deadline);
       delete record.again;
       if (record.titles.some((t) => t.imdb === undefined) && !went.cut) {
-        if (went.stopped || went.short || went.failed > GIVE_UP) {
+        const failing = went.stopped || went.short ||
+          went.failed > GIVE_UP ||
+          (went.answered < 1 && !(await answering(deps, key)));
+        if (failing) {
           record.again = now() + WAIT_SECONDS * 1000;
         } else {
           record.passes = (record.passes ?? 0) + 1;
@@ -1179,6 +1273,8 @@ module.exports = {
   PAIR_DAYS,
   PAIR_MARGIN_DAYS,
   PAIR_NONE_DAYS,
+  DELETE_MARGIN_DAYS,
+  CANARY,
   TITLES,
   IN_FLIGHT,
   TRANSLATE_SECONDS,

@@ -695,6 +695,12 @@ exports.ratings = onRequest(
  * Thirty seconds: a first ask about a person spends up to five on their
  * list and eight translating its titles (`tmdb.js`).
  *
+ * 512 MiB: a prolific person's answer from TMDB is about 1.6 MB of JSON
+ * and took some 2 MB of heap to parse and shape (measured 2026-12-15),
+ * on top of its text. Forty first asks at once for such people are then
+ * about 150 MB, more than the default 256 MiB leaves beside Node and the
+ * Firestore client, and an instance that runs out takes all forty down.
+ *
  * Two instances of forty requests each. An instance opens at most twenty
  * requests to TMDB whoever asks (`tmdb.js`, `GATE`), so the two together
  * stay at the forty in flight TMDB was measured to take with few
@@ -710,6 +716,7 @@ exports.credits = onRequest(
       secrets: [TMDB_API_KEY],
       region: 'europe-west1',
       timeoutSeconds: 30,
+      memory: '512MiB',
       concurrency: 40,
       maxInstances: 2,
     },
