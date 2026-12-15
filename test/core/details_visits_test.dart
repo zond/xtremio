@@ -77,6 +77,29 @@ void main() {
     expect(DetailsVisitMemory.fromJson(json), memory);
   });
 
+  test('an offset taken on the wide layout says so, and is read back as '
+      'one', () {
+    DetailsVisit at(double offset, {required bool wide}) => DetailsVisit(
+      meta: 'a',
+      at: DateTime.utc(2026, 9, 1),
+      offset: offset,
+      offsetWide: wide,
+    );
+    final wide = DetailsVisitMemory.empty.withVisit(at(300, wide: true));
+    final json = wide.toJson();
+    expect((json['visits']! as List).single, containsPair('offsetWide', true));
+    expect(DetailsVisitMemory.fromJson(json).forMeta('a')?.offsetWide, isTrue);
+    expect(at(300, wide: true), isNot(at(300, wide: false)));
+
+    // The upright page's is written as it always was, so a row from before
+    // the field is the upright page's.
+    final upright = DetailsVisitMemory.empty.withVisit(at(300, wide: false));
+    expect(
+      (upright.toJson()['visits']! as List).single,
+      isNot(contains('offsetWide')),
+    );
+  });
+
   test('a remote or an offset it cannot use is dropped, the visit kept', () {
     final memory = DetailsVisitMemory.fromJson({
       'visits': [

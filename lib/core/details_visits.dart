@@ -97,6 +97,7 @@ final class DetailsVisit {
     this.season,
     this.videoId,
     this.offset,
+    this.offsetWide = false,
     this.remote,
   });
 
@@ -121,6 +122,13 @@ final class DetailsVisit {
   /// top.
   final double? offset;
 
+  /// Whether [offset] was taken in the wide layout, where the title is a
+  /// pane beside the streams, rather than on the page that holds both. The
+  /// two scroll different lengths, so the screen puts an offset back only
+  /// in the layout it was taken in. Rows written before this field are the
+  /// upright page's: the wide pane wrote no offset then.
+  final bool offsetWide;
+
   /// Where the remote stood, on a television; null off one, and on a
   /// screen the remote never reached.
   final DetailsRemote? remote;
@@ -131,6 +139,7 @@ final class DetailsVisit {
     'videoId': ?videoId,
     'at': at.toUtc().millisecondsSinceEpoch,
     'offset': ?offset,
+    if (offsetWide) 'offsetWide': true,
     'remote': ?remote?.toJson(),
   };
 
@@ -152,6 +161,7 @@ final class DetailsVisit {
       offset: offset is num && offset.isFinite && offset > 0
           ? offset.toDouble()
           : null,
+      offsetWide: json['offsetWide'] == true,
       remote: DetailsRemote.fromJson(json['remote']),
     );
   }
@@ -170,10 +180,12 @@ final class DetailsVisit {
       other.videoId == videoId &&
       other.at == at &&
       other.offset == offset &&
+      other.offsetWide == offsetWide &&
       other.remote == remote;
 
   @override
-  int get hashCode => Object.hash(meta, season, videoId, at, offset, remote);
+  int get hashCode =>
+      Object.hash(meta, season, videoId, at, offset, offsetWide, remote);
 }
 
 /// Every title whose last visit is still remembered, most recent first.

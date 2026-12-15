@@ -486,6 +486,12 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
   /// there ([_arrival], [_offsetToRestore]).
   double _offset = 0;
 
+  /// Whether [_offset] is the wide layout's left pane rather than the
+  /// upright page ([DetailsVisit.offsetWide]). The two are one scroll view
+  /// of different lengths, so an offset means something only in the layout
+  /// it was taken in.
+  bool _offsetWide = false;
+
   /// Where the remote stands on the ladder, as the visit stores it
   /// ([DetailsVisit.remote]): the last visit's until the remote is put
   /// down, then wherever it is.
@@ -502,9 +508,24 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
   bool _arrivalScheduled = false;
 
   /// The scroll offset a phone or a desktop is to be put back at once the
-  /// page is long enough for it; null once it is there, the viewer has
-  /// scrolled, or everything has arrived ([_restoreOffset]).
+  /// page is long enough for it; null once it is there, once anything else
+  /// has moved the page, once the layout is not the one it was taken in, or
+  /// once [_restoreLife] is up ([_restoreOffset], [_dropRestore]).
   double? _offsetToRestore;
+
+  /// Whether [_offsetToRestore] was taken in the wide layout.
+  bool _restoreWide = false;
+
+  /// How long a restore may wait for the page to grow. The page grows as
+  /// the addons answer, and a title with nothing to ask (no stream addon)
+  /// never says it is done. A restore still armed after this would move
+  /// a page the viewer has long been using.
+  static const Duration _restoreLifetime = Duration(seconds: 20);
+  Timer? _restoreLife;
+
+  /// Set while the restore moves the page itself, so its own move is told
+  /// from everyone else's ([_onPageScroll]).
+  bool _restoring = false;
 
   /// The state on screen when the screen loaded its title again on coming
   /// back to it ([reloadField]). While it is still the one drawn, the title
@@ -834,6 +855,7 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
     final level = remote == null ? null : _ladderLevelNamed(remote.row);
     if (visit != null) {
       _offset = visit.offset ?? 0;
+      _offsetWide = visit.offsetWide;
       if (level != null) {
         _remoteAt = (level: level, index: remote!.index, id: remote.id);
       }
@@ -849,7 +871,8 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
     }
     if (visit == null) return;
     if (!isTv) {
-      _offsetToRestore = visit.offset;
+      final offset = visit.offset;
+      if (offset != null) _armRestore(offset, wide: visit.offsetWide);
       return;
     }
     if (remote != null) {
@@ -954,37 +977,77 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
   /// the foot of it arrive after the title, so the page grows to the
   /// offset over a few frames. Done when it gets there, when everything
   /// has arrived and it is as far as it goes, or when the viewer drags the
-  /// page themselves ([_onNarrowScroll]).
+  /// page themselves ([_onPageScroll]).
   void _restoreOffset() {
     final target = _offsetToRestore;
     final state = ownState;
     if (target == null || state == null || !_narrowScroll.hasClients) return;
     final position = _narrowScroll.position;
     final reachable = math.min(target, position.maxScrollExtent);
-    if (reachable > position.pixels) position.jumpTo(reachable);
+    if (reachable > position.pixels) {
+      _restoring = true;
+      try {
+        position.jumpTo(reachable);
+      } finally {
+        _restoring = false;
+      }
+    }
     if (identical(state, _reloadedFrom)) return;
     _reloadedFrom = null;
     if (reachable >= target || _streamsSettled(state)) {
-      _offsetToRestore = null;
+      _dropRestore();
       _offset = position.pixels;
+      _offsetWide = _isWide;
     }
   }
 
-  /// A drag ends the restoring: the page is the viewer's.
-  bool _onNarrowScroll(ScrollNotification notification) {
+  /// Arms a restore of the page to [offset], taken in the wide layout or
+  /// not ([wide]), for at most [_restoreLifetime].
+  void _armRestore(double offset, {required bool wide}) {
+    _offsetToRestore = offset;
+    _restoreWide = wide;
+    _restoreLife?.cancel();
+    _restoreLife = Timer(_restoreLifetime, _dropRestore);
+  }
+
+  /// The page is no longer to be put back: it got there, something else
+  /// moved it, or it waited too long.
+  void _dropRestore() {
+    _offsetToRestore = null;
+    _reloadedFrom = null;
+    _restoreLife?.cancel();
+    _restoreLife = null;
+  }
+
+  /// Anything but the restore moving the page ends the restoring: a drag, a
+  /// wheel, a key, a scrollbar, the screen bringing the streams into view.
+  /// Only the page's own scrolling counts. A row of cards inside it scrolls
+  /// itself into place as it is built. Nor does the page settling back
+  /// inside its ends: a part measured shorter than it was guessed leaves it
+  /// past the end for a moment, and the move back is no one's.
+  bool _onPageScroll(ScrollNotification notification) {
     if (notification is ScrollStartNotification &&
-        notification.dragDetails != null) {
-      _offsetToRestore = null;
-      _reloadedFrom = null;
+        notification.depth == 0 &&
+        !notification.metrics.outOfRange &&
+        !_restoring) {
+      _dropRestore();
     }
     return false;
   }
+
+  /// A finger or a pointer put down on the page is the viewer taking it
+  /// over, before anything has scrolled: a tap that shuts a section shortens
+  /// the page, and a restore still armed would scroll it back down.
+  void _onPagePointer(PointerEvent event) => _dropRestore();
 
   /// Follows the page's scroll for the visit, except while the page is
   /// still being put back where the last one left it.
   void _followTheScroll() {
     if (_offsetToRestore != null || _arrival != null) return;
-    if (_narrowScroll.hasClients) _offset = _narrowScroll.offset;
+    if (_narrowScroll.hasClients) {
+      _offset = _narrowScroll.offset;
+      _offsetWide = _isWide;
+    }
   }
 
   /// Which rung of the collapsing ladder is open.
@@ -1162,6 +1225,7 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
     _lifecycle.dispose();
     FocusManager.instance.removeListener(_watchTheRemote);
     _focusSelect?.cancel();
+    _restoreLife?.cancel();
     _narrowScroll.dispose();
     _details?.dispose();
     _ctx
@@ -1217,7 +1281,7 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
   @override
   void reloadField() {
     if (!_isTv && _narrowScroll.hasClients) {
-      _offsetToRestore = _narrowScroll.offset;
+      _armRestore(_narrowScroll.offset, wide: _isWide);
       _reloadedFrom = ownState;
     }
     _load(_requestedVideoId ?? ownState?.streamPath?.id);
@@ -1365,6 +1429,7 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
       videoId: videoId,
       at: _visitAt,
       offset: _offset > 0 ? _offset : null,
+      offsetWide: _offset > 0 && _offsetWide,
       remote: !_isTv || row == null
           ? null
           : DetailsRemote(
@@ -1860,6 +1925,11 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
             !isTv && constraints.maxWidth >= MetaDetailsScreen.wideBreakpoint;
         _isWide = isWide;
         final info = _infoSlivers(state, meta, isWide: isWide, isTv: isTv);
+        // An offset is put back only into the layout it was taken in: the
+        // upright page is the whole title and its streams, the wide pane
+        // the title alone. One turn keeps its place without this, since
+        // the view is moved whole.
+        if (_offsetToRestore != null && _restoreWide != isWide) _dropRestore();
         if (!isTv && _offsetToRestore != null) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) _restoreOffset();
@@ -1869,12 +1939,17 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
         // a phone moves it from the whole page to the left pane, and the
         // key carries it there whole: where it was scrolled to, and what
         // was open in it.
-        final page = NotificationListener<ScrollNotification>(
-          onNotification: _onNarrowScroll,
-          child: CustomScrollView(
-            key: _pageKey,
-            controller: _narrowScroll,
-            slivers: isWide ? info : [...info, ...streams],
+        final page = Listener(
+          onPointerDown: _onPagePointer,
+          onPointerSignal: _onPagePointer,
+          onPointerPanZoomStart: _onPagePointer,
+          child: NotificationListener<ScrollNotification>(
+            onNotification: _onPageScroll,
+            child: CustomScrollView(
+              key: _pageKey,
+              controller: _narrowScroll,
+              slivers: isWide ? info : [...info, ...streams],
+            ),
           ),
         );
         if (!isWide) return TvLadder(controller: _ladder, child: page);

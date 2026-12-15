@@ -208,4 +208,47 @@ void main() {
     expect(rungCalled(tester, kCastAndCrewLabel).open, isTrue);
     expect(focusedLabel(tester), 'John A. Russo');
   });
+
+  testWidgets('Back from a title opened over this one finds the remote '
+      'where it was', (tester) async {
+    final core = await mount(tester);
+    await walkOntoTheFirstCard(tester);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(focusedLabel(tester), 'John A. Russo');
+
+    // One of their titles: another details screen on the one field.
+    Navigator.of(tester.element(find.byType(MetaDetailsScreen))).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            const MetaDetailsScreen(type: 'series', id: 'tt0903747'),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    core.setState(CoreField.metaDetails, loadSeriesMetaDetailsFixture());
+    await tester.pumpAndSettle();
+
+    await systemBack(tester);
+    // The screen loads its title again, and the engine answers in steps:
+    // first the title with nothing in, then all of it.
+    final again = film();
+    core.setState(CoreField.metaDetails, {
+      ...again,
+      'metaItems': [
+        for (final item in again['metaItems'] as List<dynamic>)
+          {
+            ...item as Map<String, dynamic>,
+            'content': {'type': 'Loading'},
+          },
+      ],
+    });
+    await tester.pump();
+    await tester.pump();
+    core.setState(CoreField.metaDetails, again);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MetaDetailsScreen), findsOneWidget);
+    expect(rungCalled(tester, kCastAndCrewLabel).open, isTrue);
+    expect(focusedLabel(tester), 'John A. Russo');
+  });
 }
