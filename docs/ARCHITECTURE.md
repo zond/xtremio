@@ -23,6 +23,7 @@ in [AGENTS.md](../AGENTS.md). Running and checking it is in
 [Addons](#addons) ·
 [Recommendations](#recommendations) ·
 [Ratings](#ratings) ·
+[Cast, crew and people](#cast-crew-and-people) ·
 [What xervice keeps for an account](#what-xervice-keeps-for-an-account) ·
 [Casting](#casting) ·
 [Pinned forks](#pinned-forks)
@@ -1337,6 +1338,52 @@ that is a day old. An answer with no scores, or a failure, is not written
 down and changes nothing on screen. Only a `movie` or `series` with a `tt`
 id is asked about. On a television the scores are one line of text under
 the facts, never a focus stop.
+
+## Cast, crew and people
+
+A title's own metadata names a few people: three actors, the director and
+up to three writers (`creditsOf`, `lib/features/credits/credits.dart`). The
+details screen draws those on its "Cast and crew" line, a rung on a
+television and a heading on a phone (`credits_row.dart`), and the line is
+there only when the title names somebody.
+
+The whole list comes from the xtremio-xervice function at `GET
+https://xtremio-xervice.web.app/credits/{type}/{id}`
+(`lib/features/credits/xtremio_credits.dart`), which asks TMDB with the
+owner's key and stores the answer for everybody
+([xtremio-xervice/README.md](../xtremio-xervice/README.md#cast-and-crew-and-a-persons-titles)).
+**It is asked when the viewer opens the line, and once** (`TitleCredits`):
+most visits to a title never look at its credits, and the server rations
+first asks. The title's own names are drawn at once and the server's list
+takes their place when it lands. A failure, or a list of nobody, leaves the
+names. Only a `movie` or `series` with a `tt` id is asked about.
+
+A card from the server's list has a face, and the character or the job in
+TMDB's words. Every card of the row is built at once, since a remote can
+only walk to a card that exists, but a face is fetched only as the row
+reaches its card (`_CreditsRowState._reach`).
+
+A card whose person the list can name (`personIdOf`) opens the person's
+page (`PersonScreen`, `lib/features/credits/person_screen.dart`), from
+`GET /person/{id}`. Any other card opens a search for the name, as every
+card did before. The page lists the person's titles in rows by what they
+did, in the server's order: what they are known for first, appearances as
+themselves last. The rows are `PosterRows`, Search's rows on a television,
+with a line under each name for the role and the year
+(`PosterRow.details`). A tile opens the ordinary details screen. The
+server answers a long list in parts, and `personFilling` asks again every
+three seconds, eight times at most, until it is whole.
+
+The app never asks TMDB anything itself. It fetches pictures from the
+image address the server's answer names, and keeps them thirty days
+(`ImageDiskCache`). TMDB's terms ask for its name and its notice from an
+app that shows its data: Settings carries both under About (`tmdbNotice`),
+and a person's page says where it came from. **TMDB's data never goes to a
+model**: nothing in `lib/features/similar/` reads these answers.
+
+Tests: `test/features/credits/`, `test/features/credits_test.dart`,
+`test/features/details_credits_section_test.dart`,
+`test/features/tv/details_credits_test.dart`.
 
 ## What xervice keeps for an account
 

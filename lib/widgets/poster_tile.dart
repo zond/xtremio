@@ -81,10 +81,30 @@ class PosterTile extends StatelessWidget {
     this.onTap,
     this.memoryId,
     this.defaultFocus = false,
+    this.detail,
+    this.detailLine = false,
   });
 
   final MetaItemPreview item;
   final VoidCallback? onTap;
+
+  /// A line under the name, in a quieter voice: what somebody did on this
+  /// title, on their page. Drawn only with [detailLine].
+  final String? detail;
+
+  /// Keeps a line's room under the name for [detail], whether or not this
+  /// tile has one, so every tile of a row is the same shape. Whoever asks
+  /// for it gives the tile [detailHeightOf] more height, or the poster
+  /// pays for the line.
+  final bool detailLine;
+
+  /// The room [detailLine] takes at text scale 1: one line of the small
+  /// label.
+  static const double detailHeight = 16;
+
+  /// [detailHeight] grown with the viewer's text, never below itself.
+  static double detailHeightOf(BuildContext context) =>
+      detailHeight * math.max(1, TvDensity.textFactorOf(context));
 
   /// See [FocusableTile.memoryId] and [FocusableTile.defaultFocus].
   final String? memoryId;
@@ -149,12 +169,34 @@ class PosterTile extends StatelessWidget {
               captionInset,
               captionInset,
             ),
-            child: Text(
-              item.name,
-              maxLines: isTv ? 1 : 2,
-              softWrap: !isTv,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  item.name,
+                  maxLines: isTv ? 1 : 2,
+                  softWrap: !isTv,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall,
+                ),
+                if (detailLine)
+                  SizedBox(
+                    height: detailHeightOf(context),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        detail ?? '',
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ],
@@ -176,9 +218,20 @@ class PosterTile extends StatelessWidget {
 /// in it. Only the width is given, so the source's own aspect is kept and
 /// `cover` crops as it did.
 class PosterImage extends StatelessWidget {
-  const PosterImage({super.key, required this.url, this.image});
+  const PosterImage({
+    super.key,
+    required this.url,
+    this.image,
+    this.fallbackIcon = Icons.movie_outlined,
+    this.fallbackSize = 32,
+  });
 
   final String? url;
+
+  /// What is drawn when there is no picture: a film for a title, and a
+  /// person for somebody's face.
+  final IconData fallbackIcon;
+  final double fallbackSize;
 
   /// A picture that is not at a URL (a video's own frame), drawn in
   /// place of [url]'s, falling back to the icon the same way.
@@ -196,6 +249,7 @@ class PosterImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final url = this.url;
     final image = this.image;
+    final fallback = _PosterFallback(fallbackIcon, fallbackSize);
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: ColoredBox(
@@ -206,10 +260,10 @@ class PosterImage extends StatelessWidget {
                 fit: BoxFit.cover,
                 width: double.infinity,
                 height: double.infinity,
-                errorBuilder: (_, _, _) => const _PosterFallback(),
+                errorBuilder: (_, _, _) => fallback,
               )
             : url == null
-            ? const _PosterFallback()
+            ? fallback
             : LayoutBuilder(
                 builder: (context, constraints) {
                   final width = constraints.maxWidth;
@@ -224,7 +278,7 @@ class PosterImage extends StatelessWidget {
                     fit: BoxFit.cover,
                     width: double.infinity,
                     height: double.infinity,
-                    errorBuilder: (_, _, _) => const _PosterFallback(),
+                    errorBuilder: (_, _, _) => fallback,
                   );
                 },
               ),
@@ -234,9 +288,11 @@ class PosterImage extends StatelessWidget {
 }
 
 class _PosterFallback extends StatelessWidget {
-  const _PosterFallback();
+  const _PosterFallback(this.icon, this.size);
+
+  final IconData icon;
+  final double size;
 
   @override
-  Widget build(BuildContext context) =>
-      const Center(child: Icon(Icons.movie_outlined, size: 32));
+  Widget build(BuildContext context) => Center(child: Icon(icon, size: size));
 }

@@ -41,7 +41,10 @@ extension _MetaDetailsInfo on _MetaDetailsScreenState {
     final episodes = season == null ? meta.videos : meta.videosOfSeason(season);
     _shownVideoId = _selectedVideoId(state);
     final now = DateTime.now().toUtc();
-    final credits = creditsOf(meta);
+    // A television draws these on a rung of its own
+    // ([_tvSourceSlivers]).
+    final hasCredits = !isTv && creditsOf(meta).isNotEmpty;
+    final titleCredits = hasCredits ? _creditsOf(meta) : null;
     // The trailer opens in the YouTube app, never the player: see
     // [TrailerButton].
     final trailer = meta.trailerUrl;
@@ -130,9 +133,13 @@ extension _MetaDetailsInfo on _MetaDetailsScreenState {
       // Who made it, shut until asked for. Straight under the header: a
       // series' episodes run to hundreds, and a line under those is a line
       // nobody finds. A television has it as a rung of the ladder instead.
-      if (!isTv && credits.isNotEmpty)
+      if (titleCredits != null)
         SliverToBoxAdapter(
-          child: CreditsSection(credits: credits, onOpen: _openCredit),
+          child: CreditsSection(
+            credits: titleCredits.shown,
+            onOpen: _openCredit,
+            onOpened: titleCredits.ask,
+          ),
         ),
       if (state.hasVideos) ...[
         if (isTv)

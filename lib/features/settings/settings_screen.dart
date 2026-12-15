@@ -5,6 +5,7 @@ import '../../widgets/explained.dart';
 import '../../widgets/internet_status_tile.dart';
 import '../../widgets/readout.dart';
 import '../addons/addons_screen.dart';
+import '../credits/xtremio_credits.dart';
 import '../dev/dev_streams.dart';
 import '../diagnostics/clear_cache.dart';
 import '../diagnostics/diagnostics_screen.dart';
@@ -473,6 +474,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     'The code is MIT. The app you install is '
                     'GPL-3.0-or-later, because its streaming server '
                     'includes unrar-rs.',
+              ),
+            ),
+          ),
+          // TMDB's terms ask for its name and this notice, word for word,
+          // from an app that shows its data.
+          Explained(
+            title: 'Cast and crew from TMDB',
+            explanation:
+                'The full cast and crew of a title, and the page about a '
+                'person, come from TMDB. It is a film database that its '
+                'users write.',
+            child: Readout(
+              child: ListTile(
+                key: const ValueKey('setting-tmdb'),
+                leading: const ExplainIcon(Icon(Icons.groups_outlined)),
+                title: const Text('Cast and crew from TMDB'),
+                subtitle: const Text(tmdbNotice),
               ),
             ),
           ),

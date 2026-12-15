@@ -1,9 +1,10 @@
 /// Who made a title: its cast and its crew, as the details screen lists them.
 ///
-/// Today every credit comes out of the title's own metadata, which carries
-/// names and nothing more. [Credit] has room for the rest: who the person
-/// is, a character and a photo. A fuller list from somewhere else fills the
-/// same row with the same type. The card will gain a picture when one does.
+/// A credit comes from one of two places. The title's own metadata carries
+/// a few names and nothing more ([creditsOf]). The xtremio-xervice server
+/// answers the whole list, with who each person is, a character or a job
+/// and a photo (`xtremio_credits.dart`). Both fill the same row with the
+/// same type.
 library;
 
 import '../../core/core.dart';
@@ -12,12 +13,16 @@ import '../../core/core.dart';
 enum CreditRole {
   cast('Cast', 'Cast'),
   director('Directors', 'Director'),
-  writer('Writers', 'Writer');
+  writer('Writers', 'Writer'),
+  creator(null, 'Creator'),
+  producer(null, 'Producer'),
+  crew(null, 'Crew');
 
   const CreditRole(this.category, this.label);
 
-  /// The link category a metadata addon files these names under.
-  final String category;
+  /// The link category a metadata addon files these names under. Null for
+  /// a job no addon names, which only the server's list has.
+  final String? category;
 
   /// What a card says under the name.
   final String label;
@@ -31,6 +36,7 @@ final class Credit {
     required this.query,
     this.id,
     this.character,
+    this.job,
     this.photo,
   });
 
@@ -52,11 +58,17 @@ final class Credit {
   /// Who they play. Nothing in a title's own metadata says.
   final String? character;
 
-  /// Their face. Nothing in a title's own metadata has one.
+  /// What they did, in the list's own words: "Director of Photography".
+  /// Nothing in a title's own metadata says more than the [role].
+  final String? job;
+
+  /// Where their face is, a web address. Nothing in a title's own metadata
+  /// has one.
   final String? photo;
 
-  /// The line under the name: the character where it is known, else the job.
-  String get caption => character ?? role.label;
+  /// The line under the name: the character where it is known, else the
+  /// job in the list's words, else the [role].
+  String get caption => character ?? job ?? role.label;
 
   @override
   bool operator ==(Object other) =>
@@ -66,10 +78,11 @@ final class Credit {
       other.query == query &&
       other.id == id &&
       other.character == character &&
+      other.job == job &&
       other.photo == photo;
 
   @override
-  int get hashCode => Object.hash(name, role, query, id, character, photo);
+  int get hashCode => Object.hash(name, role, query, id, character, job, photo);
 
   @override
   String toString() => 'Credit($name, ${role.name})';
@@ -85,7 +98,7 @@ List<Credit> creditsOf(MetaItem meta) {
   return distinctCredits([
     for (final role in CreditRole.values)
       for (final link in links)
-        if (link.category == role.category)
+        if (role.category != null && link.category == role.category)
           if (link.name.trim() case final name when name.isNotEmpty)
             Credit(name: name, role: role, query: _queryOf(link) ?? name),
   ]);
@@ -95,12 +108,13 @@ List<Credit> creditsOf(MetaItem meta) {
 ///
 /// A repeat is the same person in the same job as the same character. An
 /// actor who plays two parts is two cards, as a writer who also directed
-/// is.
+/// is, and as somebody with two jobs in one part of the crew is.
 List<Credit> distinctCredits(Iterable<Credit> credits) {
-  final seen = <(String, CreditRole, String?)>{};
+  final seen = <(String, CreditRole, String?, String?)>{};
   return [
     for (final credit in credits)
-      if (seen.add((credit.person, credit.role, credit.character))) credit,
+      if (seen.add((credit.person, credit.role, credit.character, credit.job)))
+        credit,
   ];
 }
 

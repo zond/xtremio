@@ -27,6 +27,9 @@ import '../ratings/xtremio_ratings.dart';
 import '../similar/similar_resolver.dart';
 import 'details_header.dart';
 import '../credits/credits.dart';
+import '../credits/person_screen.dart';
+import '../credits/title_credits.dart';
+import '../credits/xtremio_credits.dart';
 import '../search/search_screen.dart';
 import 'credits_row.dart';
 import 'similar_row.dart';
@@ -650,6 +653,47 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
   bool get _hasSimilar =>
       _similarAsked && (_similar == null || _similar!.isNotEmpty);
 
+  /// This title's cast and crew: the names it carries, and the server's
+  /// whole list once the viewer has opened the list ([TitleCredits.ask]).
+  /// Made the first time the screen draws them ([_creditsOf]).
+  TitleCredits? _credits;
+
+  /// What the credits row draws for [meta], and the object to ask for
+  /// more through.
+  TitleCredits _creditsOf(MetaItem meta) {
+    var credits = _credits;
+    if (credits == null) {
+      credits = _credits = TitleCredits(
+        type: widget.type,
+        id: widget.id,
+        provider: CreditsScope.of(context),
+      );
+      credits.addListener(_onCreditsChanged);
+    }
+    credits.own = creditsOf(meta);
+    return credits;
+  }
+
+  /// The whole list has arrived: the row and its count are redrawn.
+  void _onCreditsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// A name was chosen: that person's page where the list says who they
+  /// are, else a search for the name. Over this screen either way, so Back
+  /// comes back to the title, on the name.
+  void _openCredit(Credit credit) {
+    final person = personIdOf(credit);
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: RouteSettings(name: person == null ? 'search' : 'person'),
+        builder: (_) => person == null
+            ? SearchScreen(query: credit.query)
+            : PersonScreen(id: person, name: credit.name),
+      ),
+    );
+  }
+
   /// Whether this title's scores have been asked for ([_maybeAskRatings]).
   bool _ratingsAsked = false;
 
@@ -1091,6 +1135,9 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
       ..dispose();
     _prefs?.removeListener(_onPrefsChanged);
     _ownPrefs?.dispose();
+    _credits
+      ?..removeListener(_onCreditsChanged)
+      ..dispose();
     super.dispose();
   }
 

@@ -123,7 +123,12 @@ extension _MetaDetailsTvSources on _MetaDetailsScreenState {
     );
     final sourcesOpen = rung == _DetailsRung.sources;
     final meta = state.meta;
-    final credits = meta == null ? const <Credit>[] : creditsOf(meta);
+    // The rung is there when the title names somebody. What is on it is
+    // the whole list once the viewer has had the rung open.
+    final hasCredits = meta != null && creditsOf(meta).isNotEmpty;
+    final titleCredits = hasCredits ? _creditsOf(meta) : null;
+    if (rung == _DetailsRung.castAndCrew) titleCredits?.ask();
+    final credits = titleCredits?.shown ?? const <Credit>[];
     // What Back has to put away: the row [TvSourceRows] will actually draw,
     // rather than the label on its own (see [_openSourceRowDrawn]). It counts
     // only while the rung holding that row is the one that is open, or a shut
@@ -341,18 +346,6 @@ extension _MetaDetailsTvSources on _MetaDetailsScreenState {
           child: SimilarTitlesRow(titles: titles, onOpen: _openSimilar),
         ),
       ],
-    );
-  }
-
-  /// A name was chosen: a search for it, over this screen.
-  ///
-  /// Pushed, so Back comes back to the title the name was on.
-  void _openCredit(Credit credit) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        settings: const RouteSettings(name: 'search'),
-        builder: (_) => SearchScreen(query: credit.query),
-      ),
     );
   }
 

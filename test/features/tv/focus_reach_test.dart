@@ -6,6 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:xtremio/app.dart';
 import 'package:xtremio/core/core.dart';
 import 'package:xtremio/features/addons/addon_details_screen.dart';
+import 'package:xtremio/features/credits/person_screen.dart';
+import 'package:xtremio/features/credits/title_credits.dart';
+import 'package:xtremio/features/credits/xtremio_credits.dart';
 import 'package:xtremio/features/addons/addons_screen.dart';
 import 'package:xtremio/features/details/meta_details_screen.dart';
 import 'package:xtremio/features/details/tv_source_row.dart';
@@ -32,6 +35,7 @@ import 'package:xtremio/widgets/tv_text_field.dart';
 
 import '../../support/explained.dart';
 import '../../support/fake_core_client.dart';
+import '../../support/fake_credits_provider.dart';
 import '../../support/fake_diagnostics_client.dart';
 import '../../support/fake_downloads_client.dart';
 import '../../support/fake_drive_native_picker.dart';
@@ -290,6 +294,32 @@ void main() {
       ),
     );
   }
+
+  /// Somebody with two rows of titles, for the person's page.
+  Person somebody() => Person(
+    id: 1,
+    name: 'Somebody',
+    biography: 'They made films.',
+    sections: [
+      for (final (key, label) in [
+        ('acting', 'Actor'),
+        ('self', 'As themselves'),
+      ])
+        PersonSection(
+          key: key,
+          label: label,
+          titles: [
+            for (var i = 0; i < 3; i++)
+              PersonTitle(
+                id: 'tt${key.length}$i',
+                type: 'movie',
+                name: '$label $i',
+                role: 'A part',
+              ),
+          ],
+        ),
+    ],
+  );
 
   /// The query the recorded search fixture answers, so the results the
   /// screen gets back are the recorded ones -- among them the one addon
@@ -864,6 +894,43 @@ void main() {
       await tester.pumpAndSettle();
       await walkEveryStop(tester);
     }),
+    walk('person_screen.dart', 'a person and their titles', (tester) async {
+      useScreen(tester, tvSize);
+      await tester.pumpWidget(
+        CreditsScope(
+          provider: FakeCreditsProvider(people: [somebody()]),
+          child: CoreScope(
+            client: fullCore(),
+            child: onTv(
+              const PersonScreen(id: 1, name: 'Somebody'),
+              pushed: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await walkEveryStop(tester);
+    }),
+    walk('person_screen.dart', 'a person whose titles could not be loaded', (
+      tester,
+    ) async {
+      useScreen(tester, tvSize);
+      await tester.pumpWidget(
+        CreditsScope(
+          provider: FakeCreditsProvider(people: [const CreditsFailure('503')]),
+          child: CoreScope(
+            client: fullCore(),
+            child: onTv(
+              const PersonScreen(id: 1, name: 'Somebody'),
+              pushed: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Try again'), findsOneWidget);
+      await walkEveryStop(tester, stops: 8);
+    }),
   ];
 
   /// The same walk over what a screen puts *over* itself.
@@ -1224,6 +1291,39 @@ void main() {
       await press(tester, LogicalKeyboardKey.select);
       expect(find.byType(PlayerSettingsSheet), findsOneWidget);
       await walkEveryStop(tester, stops: 20);
+    }),
+    // A person's page opens other screens and nothing else: a title from
+    // a poster, and the search it offers when it has no titles to show.
+    // The search is the one walked, since it settles on recorded results.
+    walk('person_screen.dart', 'the search a page with no titles offers', (
+      tester,
+    ) async {
+      useScreen(tester, const Size(1280, 4000));
+      await tester.pumpWidget(
+        CreditsScope(
+          provider: FakeCreditsProvider(people: [const CreditsFailure('503')]),
+          child: CoreScope(
+            client: fullCore(),
+            // The name is the recorded query, so the search it opens is
+            // answered by the recorded results.
+            child: onTv(
+              const PersonScreen(id: 1, name: searchQuery),
+              pushed: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await pressUntil(
+        tester,
+        LogicalKeyboardKey.tab,
+        () => focusedLabel(tester) == 'Search for $searchQuery',
+        target: 'the Search button',
+      );
+      await press(tester, LogicalKeyboardKey.select);
+      expect(find.byType(SearchScreen), findsOneWidget);
+      await walkEveryStop(tester, stops: 12);
     }),
   ];
 

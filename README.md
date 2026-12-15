@@ -84,10 +84,10 @@ The list below is what it does that they do not. All of it runs today, and
   on the main screens is lit only while bytes move with nothing playing: up
   for uploading, down for an offline download filling in. Pressed, it
   offers *Not now*, *Stop sharing*, or a *Cancel* per download on its way.
-- **More like this.** A row of suggestions on every title. This project's
-  own service asks a model once per title for everybody, so the app holds no
-  key. A row is shown only when a catalogue confirms the title and year
-  ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#recommendations)).
+- **More like this, and who made it.** Every title has a row of suggestions
+  and its whole cast and crew with faces, and a page per person. This
+  project's own service asks for both once for everybody, so the app holds no
+  key ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#cast-crew-and-people)).
 - **Addons installed from the web.** An addon site's Install button hands the
   OS a `stremio://` link. The link opens that addon's details screen where
   Xtremio can register the scheme, and nothing is installed until the button

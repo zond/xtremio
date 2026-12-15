@@ -713,11 +713,18 @@ class PosterRow {
     required this.items,
     this.subtitle,
     this.posterShape = 'poster',
+    this.details,
   });
 
   final String title;
   final String? subtitle;
   final List<MetaItemPreview> items;
+
+  /// A line to draw under an item's name, by the item's id
+  /// ([PosterTile.detail]): on a person's page, what they did on the
+  /// title. When any row of a [PosterRows] has these, every row is a line
+  /// taller, so the posters stay the height they are everywhere else.
+  final Map<String, String>? details;
 
   /// The `posterShape` the row's catalog declares, which sets the tiles'
   /// width ([PosterImage.aspectRatioFor]).
@@ -740,12 +747,18 @@ class PosterRows extends StatefulWidget {
     this.after = const [],
     this.subject,
     this.ladder,
+    this.defaultFocus = false,
   });
 
   final List<PosterRow> rows;
   final ValueChanged<MetaItemPreview> onOpen;
   final List<Widget> before;
   final List<Widget> after;
+
+  /// The first row's first poster takes the remote when it is built and
+  /// nothing else has it ([FocusableTile.defaultFocus]): for a screen that
+  /// is these rows and nothing above them to stand on, a person's page.
+  final bool defaultFocus;
 
   /// What the rows are rows of: Search's query. Rows of another subject
   /// remember nothing of the last one's.
@@ -858,6 +871,9 @@ class _PosterRowsState extends State<PosterRows> {
     List<String> ids,
     Map<ValueKey<String>, int> places,
   ) {
+    // A line under the names is height the rows gain, not height off the
+    // posters: the strip is whatever the row's extent leaves it.
+    final detailLine = rows.any((row) => row.details != null);
     final view = CustomScrollView(
       // As the board's: the strips reach the band, and [_BleedRight] is
       // the clip.
@@ -865,11 +881,14 @@ class _PosterRowsState extends State<PosterRows> {
       slivers: [
         ...widget.before,
         SliverFixedExtentList.builder(
-          itemExtent: layout.extent,
+          itemExtent:
+              layout.extent +
+              (detailLine ? PosterTile.detailHeightOf(context) : 0),
           itemCount: rows.length,
           findChildIndexCallback: (key) => places[key],
           itemBuilder: (context, index) {
             final row = rows[index];
+            final isFirstRow = widget.defaultFocus && index == 0;
             final tileWidth = layout.tileWidthFor(row.posterShape);
             return Column(
               key: ValueKey(ids[index]),
@@ -899,6 +918,9 @@ class _PosterRowsState extends State<PosterRows> {
                         child: PosterTile(
                           item: item,
                           onTap: () => widget.onOpen(item),
+                          defaultFocus: isFirstRow && index == 0,
+                          detail: row.details?[item.id],
+                          detailLine: detailLine,
                         ),
                       );
                     },
