@@ -687,6 +687,24 @@ exports.ratings = onRequest(
 );
 
 /**
+ * A title's cast and crew and a person's titles from TMDB, as its own
+ * function with its own secret (see `credits.js`). `TMDB_API_KEY` is
+ * bound here and nowhere else: TMDB's terms keep its content away from a
+ * model, and the functions that ask one cannot read the key.
+ *
+ * Thirty seconds: a first ask about a person spends up to five on their
+ * list and eight translating its titles (`tmdb.js`).
+ */
+const {mountCredits} = require('./credits');
+const TMDB_API_KEY = defineSecret('TMDB_API_KEY');
+const creditsApp = express();
+mountCredits(creditsApp, TMDB_API_KEY);
+exports.credits = onRequest(
+    {secrets: [TMDB_API_KEY], region: 'europe-west1', timeoutSeconds: 30},
+    creditsApp,
+);
+
+/**
  * What xervice keeps for one Stremio account, as its own function with its
  * own secrets (see `account.js`): `POST /identity` proves who a device is
  * signed in as, and every route behind it -- the faces, the Drive vault --

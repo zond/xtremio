@@ -10,6 +10,7 @@ const express = require('express');
 const {mountAccount} = require('../account');
 const {mountSimilar} = require('../similar');
 const {mountRatings} = require('../ratings');
+const {mountCredits} = require('../credits');
 
 const secret = (value) => ({value: () => value});
 
@@ -99,5 +100,26 @@ test('the path parameters of similar and ratings are read', async () => {
     }
     const missing = await fetch(`${base}/similar/movie`);
     assert.equal(missing.status, 404);
+  });
+});
+
+test('the path parameters of credits and person are read', async () => {
+  const app = express();
+  mountCredits(app, secret('k'), noDeps);
+  await serving(app, async (base) => {
+    const title = await fetch(`${base}/credits/movie/nonsense`);
+    assert.equal(title.status, 400);
+    assert.deepEqual(await title.json(),
+        {error: 'a Cinemeta movie or series id'});
+    assert.equal(title.headers.get('cache-control'), 'no-store');
+    const person = await fetch(`${base}/person/nm0000001`);
+    assert.equal(person.status, 400);
+    assert.deepEqual(await person.json(), {error: 'a TMDB person id'});
+    // An encoded slash stays inside the parameter and is refused there.
+    const sly = await fetch(`${base}/person/1%2F..%2F2`);
+    assert.equal(sly.status, 400);
+    for (const path of ['/person', '/person/1/2', '/credits/movie']) {
+      assert.equal((await fetch(`${base}${path}`)).status, 404, path);
+    }
   });
 });

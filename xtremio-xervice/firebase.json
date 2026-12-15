@@ -33,6 +33,14 @@
         "function": "ratings"
       },
       {
+        "source": "/credits/**",
+        "function": "credits"
+      },
+      {
+        "source": "/person/**",
+        "function": "credits"
+      },
+      {
         "source": "/identity",
         "function": "account"
       },

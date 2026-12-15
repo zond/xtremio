@@ -281,33 +281,191 @@ while it fetches a fresh copy (`stale-while-revalidate`), so a replaced
 answer reaches the edge within a day. An answer about to be replaced is
 kept ten minutes, so the replacement is picked up soon after it lands.
 
-## TMDB
+## Cast and crew, and a person's titles
 
-`functions/tmdb.js` is the one place that talks to TMDB. `titleFor` turns
-a Cinemeta id into TMDB's (`/find/{id}?external_source=imdb_id`), fetches
-the title once with its credits, keywords and external ids appended (a
-series with `aggregate_credits`, the roll-up over its episodes), and keeps
-a trimmed record in Firestore (`tmdb/{type}_{id}`). `creditsOf` shapes its
-cast and crew (person id, name, character or job, photo path) for the
-cast-and-crew routes planned in `xtremio/docs/WISHLIST.md`. No function
-uses it yet, and no deployed function holds the key.
+`functions/credits.js` answers two routes from TMDB, through
+`functions/tmdb.js`, the one file that talks to TMDB. Both are open, as
+`/ratings` is, and both are their own function, `credits`.
 
-TMDB's API terms set the rules:
+### `GET /credits/{movie|series}/{tt…}`
 
-- Nothing is kept longer than six months. A title is kept 90 days, one
-  from the last year 7 days, and "TMDB does not know it" 3 days.
+A title's whole cast and crew, by its Cinemeta id.
+
+```json
+{"cast": [{"id": 17419, "name": "Bryan Cranston", "character": "Walter White",
+           "photo": "/7Jah….jpg", "episodes": 62}],
+ "crew": [{"id": 66633, "name": "Vince Gilligan", "section": "creating",
+           "job": "Creator", "photo": "/z3E….jpg"}],
+ "imageBase": "https://image.tmdb.org/t/p/",
+ "fetchedAt": "2026-12-15T12:00:00.000Z"}
+```
+
+- `id` is TMDB's id for the person, an integer, and what `/person` takes.
+  It can be `null`; such a person has no page.
+- `cast` is in billing order, at most 150. `character` can be `null`.
+- `crew` has each person once per section, with their jobs there joined
+  by a comma (`"Screenplay, Story"`, at most three). `job` is TMDB's
+  wording, for display, and can be `null`. `section` is one of the keys
+  below, never `acting` or `self`. The entries come in section order:
+  directing, writing, creating, producing, other.
+- Every director, writer, creator and producer kept is listed. `other`
+  stops at 40, heads of department first: director of photography,
+  composer, editor, production design, costume design, casting.
+- `episodes` is there for a series only: how many episodes the person is
+  in. A series lists the people of all its episodes together, the
+  regulars first.
+- `photo` is a path, or `null`. The picture is at
+  `imageBase + size + photo`, where size is one TMDB names: `w185` for a
+  face in a row, `h632` for a portrait.
+- A title TMDB does not know is `404 {"error": "no such title"}`. So is
+  one TMDB flags as adult.
+
+### `GET /person/{id}`
+
+A person and their titles, by the `id` from `/credits`.
+
+```json
+{"id": 55934, "name": "Taika Waititi", "knownFor": "directing",
+ "photo": "/tQe….jpg", "born": "1975-08-16", "died": null,
+ "birthplace": "Wellington, New Zealand", "biography": "…",
+ "imdb": "nm0169806",
+ "sections": [
+   {"key": "directing", "label": "Director", "titles": [
+     {"id": "tt2584384", "type": "movie", "name": "Jojo Rabbit",
+      "year": 2019, "poster": "/7GsM….jpg", "role": "Director"}]},
+   {"key": "acting", "label": "Actor", "titles": [
+     {"id": "tt11691774", "type": "series", "name": "Our Flag Means Death",
+      "year": 2022, "poster": "/…jpg", "role": "Blackbeard", "episodes": 18}]}],
+ "partial": false,
+ "imageBase": "https://image.tmdb.org/t/p/",
+ "fetchedAt": "2026-12-15T12:00:00.000Z"}
+```
+
+- `sections` are in the order to show them. The one the person is known
+  for is first (`knownFor` names it), and `self` is last. A section with
+  no titles is not sent, so the list can be empty.
+- The keys and their headings:
+
+  | `key` | `label` | What is in it |
+  | --- | --- | --- |
+  | `acting` | Actor | Parts played, voices included |
+  | `directing` | Director | Director, co-director, series director |
+  | `writing` | Writer | Everything TMDB files under Writing |
+  | `creating` | Creator | Series created |
+  | `producing` | Producer | Every kind of producer |
+  | `other` | Other crew | Every other job, assistant directors and casting included |
+  | `self` | As themselves | Talk shows, documentaries, archive footage |
+
+  `label` is English. The app can show its own words by `key`.
+- A title is once in a section and can be in several sections. Within a
+  section the newest is first, a title not out yet before those, and a
+  title with no date last.
+- `id` and `type` are a Cinemeta id and `movie` or `series`: what the
+  details screen opens. `year` can be `null`, and so can `poster` and
+  `role`.
+- `role` is the character in `acting` and `self`, and the job elsewhere,
+  in TMDB's words. Several are joined by a comma, at most three.
+- `episodes` is there for a series when TMDB counts them.
+- `poster` is a path like `photo`: `imageBase + "w342" + poster`.
+- `born` and `died` are `YYYY-MM-DD` or `null`. `biography` is at most
+  600 characters, cut at a sentence, or `null`. `imdb` is the person's
+  IMDb id, or `null`.
+- A person TMDB does not know, or flags as adult, is
+  `404 {"error": "no such person"}`.
+
+**`partial`.** TMDB lists a person's titles by its own ids and the app
+opens a title by its IMDb id. TMDB has no way to ask for several at
+once, so each title costs a request the first time anybody's list has
+it. A request spends at most 8 seconds on that. When it runs out it
+answers with the titles it has, the best known first, and says
+`"partial": true`. **The app shows what it got and asks the same URL
+again after a few seconds**, until `partial` is false. Each ask goes on
+where the last stopped. A partial answer is `Cache-Control: no-store`.
+
+A title with no IMDb id is left out, since the app could not open it.
+So is a title TMDB flags as adult, and a credit that is only thanks.
+
+### Measured, 2026-12-15
+
+With the real key, from this machine:
+
+| | Titles | Requests | Seconds |
+| --- | --- | --- | --- |
+| A title's credits, first ask | | 2 | 0.15 to 0.3 |
+| Greta Gerwig, translating alone | 69 | 69 | 2.7 |
+| Stephen Colbert, translating alone | 141 | 141 | 3.6 |
+| Marlon Brando, first ask | 135 | 136 | 4.3 |
+| Christopher Lee, translating alone | 392 | 392 | 12.3, so two asks |
+| Frank Welker, first ask and second | 500 of 800 | 318, then 183 | 8.9 partial, then 5.9 |
+| Anybody, once stored | | 0 | under 0.01 |
+
+"First ask" went through the route's own code with nothing stored.
+"Translating alone" timed the id requests by themselves, 20 at a time.
+
+- Translating runs 20 requests at a time. With nothing cached at TMDB's
+  edge that translated 392 titles in 12.3 seconds with no refusal. 40 at
+  a time drew 19 refusals (429) in 763 requests.
+- About 250 titles fit in the 8 seconds. Most people are whole on the
+  first ask. The very prolific take two or three.
+- At most 500 titles are kept for a person, the best known by TMDB's
+  vote count, so the cut falls on walk-on parts.
+- Of the titles with an IMDb id, Cinemeta knew every one in two samples
+  (186 of 186). Between 3% and 20% of a person's titles have no IMDb id,
+  nearly all of them with fewer than five votes on TMDB.
+- A stored person is 20 to 150 kB in Firestore, and an answer 18 to
+  80 kB.
+
+### What is stored, and for how long
+
+TMDB's API terms allow nothing to be kept longer than six months. No
+lifetime here is longer, and nothing older than 180 days is served even
+when TMDB cannot be reached.
+
+| Collection | What | Kept |
+| --- | --- | --- |
+| `tmdb/{type}_{tt…}` | A title's record, cast and crew | 90 days; 7 for a title from the last year; 3 for "TMDB does not know it" |
+| `tmdbPeople/{id}` | A person and their titles | 60 days for somebody who has died; 7 for the living; 3 for "no such person" |
+| `tmdbPairs/{movie\|tv}_{id}` | One title's IMDb id | 179 days; 14 for "it has none" |
+| `tmdbAsks/{day}` | The day's counts | Not TMDB's data |
+
+A person whose list is still being translated is worked from for a day,
+then fetched again. After six asks the titles TMDB keeps failing on are
+given up until the list is next fetched.
+
+At the edge: a current answer is kept a day. One served because TMDB
+could not be asked is kept ten minutes. A 404 is kept an hour. A partial
+answer and a failure are not kept.
+
+### What a caller can cost
+
+TMDB asks no money, so the cost is requests, time and writes. Each UTC
+day counts what is fetched for the first time: 5,000 titles, 2,000
+people and 150,000 id translations. Past a count nothing new of that
+kind is fetched that day. What is stored is still served, and a new
+title or person is `503`.
+
+A failed fetch holds that title or person back for 15 minutes and
+serves what is stored. One refusal from TMDB for asking too fast stops
+the translating for that request.
+
+### TMDB's terms
+
 - An app that shows TMDB's data must show TMDB's logo, less prominent
   than its own, and the notice "This application uses TMDB and the TMDB
   APIs but is not endorsed, certified, or otherwise approved by TMDB."
-  That is due when the app shows cast and crew.
+  **The app owes this from the release that shows these routes.**
 - TMDB content may not be used with a machine-learning or AI application.
-  `similar.js` does not load `tmdb.js`, and a test holds it to that.
+  `similar.js` and `wiki.js` load neither `tmdb.js` nor `credits.js`, the
+  `similar` functions hold no TMDB key, and tests hold all of it.
 - The free licence is for non-commercial use.
+- The test fixtures are invented, in TMDB's shape. A real answer in the
+  repository would be TMDB's content kept past six months.
 
 The secret, `TMDB_API_KEY`, is a v4 read access token, sent as a header.
 A v3 key also works, but TMDB takes it only in the query string, so prefer
-the token. Set it when the cast-and-crew routes are built, and bind it to
-those functions only.
+the token. It is bound to the `credits` function and to no other. **It
+must be set before the next deploy**, which otherwise fails on the
+missing secret.
 
 ## Ratings
 
@@ -432,8 +590,7 @@ firebase functions:secrets:set OAUTH_CLIENT_ID        # the web client id
 firebase functions:secrets:set OAUTH_CLIENT_SECRET    # its secret
 firebase functions:secrets:set OPENAI_API_KEY         # for /similar: the model
 firebase functions:secrets:set GEMINI_API_KEY         # for /similar: the fallback
-# TMDB_API_KEY (the v4 read access token) waits for the cast-and-crew
-# routes: nothing deployed reads it yet.
+firebase functions:secrets:set TMDB_API_KEY           # for /credits and /person: the v4 read access token
 firebase functions:secrets:set MDBLIST_API_KEY        # for /ratings
 # Signs the /identity tokens. Paste 32 random bytes, base64, at the prompt
 # (`openssl rand -base64 32`). Changing it refuses every token out until
