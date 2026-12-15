@@ -18,9 +18,22 @@
  * statements under CC0.
  *
  * **Four requests a title, three steps.** The Wikidata item whose IMDb id
- * (P345) is the title's; that item's statements and its English Wikipedia
- * link; then, side by side, the English names of the items the statements
- * point at and the article's lead. Requests are [GAP_MS] apart. A 429
+ * (P345) is the title's; that item's statements and its Wikipedia links;
+ * then, side by side, the English names of the items the statements
+ * point at and the English article's lead. Requests are [GAP_MS] apart.
+ *
+ * **With no English lead, another language's.** About six new films in a
+ * hundred have an article and none in English
+ * (`tool/recommendations/results/2026-12-15-coverage/`). Then the lead is
+ * taken from another Wikipedia ([otherArticles] says which), in that
+ * language, and the record says which (`lang`). It is asked for after the
+ * names, in place of the English one, so the title still takes four
+ * requests; five when an English article was there and gave no lead, or
+ * when the first other one gave none. Nothing is translated here: the
+ * reader is a model, which reads the language, and is told it is another
+ * (`summaryLabel`). The record is kept as any other, so an English
+ * article written later is found when the record is next fetched
+ * ([RECENT_DAYS] for a new title). A 429
  * waits as long as it says and asks again, while the caller's [seconds]
  * allow; Wikimedia's usually says 25 seconds, which no caller here allows,
  * so in practice a 429 is a failure.
@@ -49,7 +62,38 @@
  */
 
 const WIKIDATA = 'https://www.wikidata.org/w/api.php';
-const WIKIPEDIA = 'https://en.wikipedia.org/w/api.php';
+
+/** The API of the Wikipedia written in [lang], a code as its address has it. */
+const wikipedia = (lang) => `https://${lang}.wikipedia.org/w/api.php`;
+
+/**
+ * The Wikipedias tried, in this order, for a title the English one has no
+ * article about, after the one in the title's own language: the largest
+ * by articles written by people (meta.wikimedia.org/wiki/List_of_Wikipedias,
+ * leaving out the ones filled by a bot), since a large one is the likelier
+ * to say more than a line. A Wikipedia not listed comes after these, by
+ * its code.
+ */
+const OTHER_WIKIS = ['fr', 'de', 'es', 'it', 'pt', 'ru', 'ja', 'zh', 'nl',
+  'pl', 'uk', 'sv', 'ko', 'ca', 'ar', 'fa', 'tr', 'cs', 'fi', 'no', 'da',
+  'hu', 'he', 'id', 'el', 'ro'];
+
+/**
+ * How many articles in other languages are asked for when there is no
+ * English lead: two when there was no English article to ask for, one
+ * when there was and it gave nothing, so a title never costs more than
+ * five requests.
+ */
+const OTHER_TRIES = 2;
+
+/**
+ * Sitelinks that end in `wiki` and are not a Wikipedia in a language of
+ * its own. Simple English is left out too: where it has an article the
+ * English one nearly always does, and it says less.
+ */
+const NOT_A_WIKIPEDIA = ['commons', 'species', 'meta', 'wikidata',
+  'mediawiki', 'sources', 'incubator', 'foundation', 'outreach',
+  'wikimania', 'wikifunctions', 'abstract', 'simple'];
 
 /**
  * Where Wikimedia can find out what this is: the public repository.
@@ -307,6 +351,51 @@ function isOwnArticle(answer, page) {
 }
 
 /**
+ * The English name of the language Wikipedia [lang] is written in, or
+ * `''` when the code names none this runtime knows. Pure.
+ */
+function languageName(lang) {
+  try {
+    const name = new Intl.DisplayNames(['en'], {type: 'language'})
+        .of(String(lang));
+    return typeof name === 'string' && name.toLowerCase() !== lang ?
+      name : '';
+  } catch (_) {
+    return '';
+  }
+}
+
+/**
+ * The Wikipedias other than the English one that have an article about
+ * [entity], as `[{lang, title}]` in the order to try them: the one in
+ * the title's original language first ([original] is that language's
+ * English names, as Wikidata's P364 gives them), then [OTHER_WIKIS], then
+ * the rest by code. The original language's is first because it is the
+ * title's home article, written by the people likeliest to have seen it;
+ * after it nothing says which is best without asking each, so size
+ * decides. Pure.
+ */
+function otherArticles(entity, original = []) {
+  const wanted = original.map((name) => String(name).toLowerCase());
+  const found = [];
+  for (const [site, link] of Object.entries(entity?.sitelinks ?? {})) {
+    const hit = /^([a-z][a-z_]*)wiki$/.exec(site);
+    const title = link?.title;
+    if (!hit || typeof title !== 'string' || !title) continue;
+    const lang = hit[1].replaceAll('_', '-');
+    if (lang === 'en' || NOT_A_WIKIPEDIA.includes(lang)) continue;
+    found.push({lang, title});
+  }
+  const rank = ({lang}) => {
+    if (wanted.includes(languageName(lang).toLowerCase())) return -1;
+    const at = OTHER_WIKIS.indexOf(lang);
+    return at < 0 ? OTHER_WIKIS.length : at;
+  };
+  return found.sort((a, b) => rank(a) - rank(b) ||
+    (a.lang < b.lang ? -1 : a.lang > b.lang ? 1 : 0));
+}
+
+/**
  * The lead in Wikipedia's answer to an `extracts` query, as one paragraph
  * cut to about [LEAD_CHARS], or `''` (`wikipedia_lead`). Pure.
  */
@@ -405,7 +494,7 @@ function kindOf(entity) {
  * it has (P2437). [labels] is `{item: English name}`; an item with no
  * English name is left out. Pure.
  */
-function recordOf(type, qid, entity, labels, lead) {
+function recordOf(type, qid, entity, labels, lead, lang = 'en') {
   const series = type === 'series';
   const named = (prop) => itemIds(entity, prop)
       .map((id) => labels?.[id])
@@ -433,9 +522,24 @@ function recordOf(type, qid, entity, labels, lead) {
     kind: kindOf(entity),
     article: typeof article === 'string' && article ? article : null,
     lead: typeof lead === 'string' ? lead : '',
+    // The Wikipedia the lead is from, when it is not the English one.
+    ...(typeof lang === 'string' && lang !== 'en' ? {lang} : {}),
     year,
     fields: fields.filter(([, v]) => v).map(([k, v]) => ({k, v})),
   };
+}
+
+/**
+ * What the lead is called in the facts: `Summary`, and which Wikipedia it
+ * is from when that is not the English one, so the reader knows the text
+ * is in another language by design. Pure.
+ */
+function summaryLabel(lang) {
+  if (typeof lang !== 'string' || !lang || lang === 'en') return 'Summary';
+  if (!/^[a-z]{2,3}(-[a-z]{2,8}){0,2}$/.test(lang)) return 'Summary';
+  const name = languageName(lang);
+  return name ? `Summary (in ${name}, from the ${name} Wikipedia)` :
+    `Summary (from the "${lang}" Wikipedia, in its language)`;
 }
 
 /**
@@ -446,7 +550,7 @@ function recordOf(type, qid, entity, labels, lead) {
 function factsText(record) {
   const fields = Array.isArray(record?.fields) ? record.fields : [];
   return [
-    ...(record?.lead ? [`Summary: ${record.lead}`] : []),
+    ...(record?.lead ? [`${summaryLabel(record.lang)}: ${record.lead}`] : []),
     ...fields.filter((f) => f?.k && f?.v).map((f) => `${f.k}: ${f.v}`),
   ].join('\n');
 }
@@ -523,13 +627,12 @@ async function qidOf(deps, id, deadline) {
   return typeof title === 'string' && /^Q\d+$/.test(title) ? title : null;
 }
 
-/** Item [qid]'s statements and its English Wikipedia link. */
+/** Item [qid]'s statements and its links to every Wikipedia. */
 async function entityOf(deps, qid, deadline) {
   const answer = await get(deps, WIKIDATA, {
     action: 'wbgetentities',
     ids: qid,
     props: 'claims|sitelinks',
-    sitefilter: 'enwiki',
     format: 'json',
   }, deadline);
   return answer?.entities?.[qid] ?? {};
@@ -555,9 +658,12 @@ async function labelsOf(deps, ids, deadline) {
   return out;
 }
 
-/** The lead of English Wikipedia's article [title], cut as the bench's. */
-async function leadFor(deps, title, deadline) {
-  return leadOf(await get(deps, WIKIPEDIA, {
+/**
+ * The lead of the article [title] in the Wikipedia written in [lang], cut
+ * as the bench's.
+ */
+async function leadFor(deps, lang, title, deadline) {
+  return leadOf(await get(deps, wikipedia(lang), {
     action: 'query',
     prop: 'extracts|pageprops',
     ppprop: 'disambiguation',
@@ -582,12 +688,24 @@ async function fetchRecord(deps, type, id, deadline) {
   await pause();
   // The names and the lead come from two hosts, so they are asked for
   // together, the second a gap after the first.
+  const english = typeof article === 'string' && article;
   const [labels, lead] = await Promise.all([
     labelsOf(deps, ids, deadline),
-    typeof article === 'string' && article ?
-      pause().then(() => leadFor(deps, article, deadline)) : '',
+    english ? pause().then(() => leadFor(deps, 'en', article, deadline)) : '',
   ]);
-  return recordOf(type, qid, entity, labels, lead);
+  if (lead) return recordOf(type, qid, entity, labels, lead);
+  // No English lead: the article in another language, which needs the
+  // names first, since they say which language is the title's own.
+  const original = itemIds(entity, 'P364').map((id) => labels[id])
+      .filter(Boolean);
+  const others = otherArticles(entity, original)
+      .slice(0, english ? OTHER_TRIES - 1 : OTHER_TRIES);
+  for (const other of others) {
+    await pause();
+    const found = await leadFor(deps, other.lang, other.title, deadline);
+    if (found) return recordOf(type, qid, entity, labels, found, other.lang);
+  }
+  return recordOf(type, qid, entity, labels, '');
 }
 
 /** How long a record fetched at [now] is kept, in ms. */
@@ -654,6 +772,10 @@ module.exports = {
   fetchRecord,
   recordOf,
   factsText,
+  otherArticles,
+  languageName,
+  OTHER_WIKIS,
+  OTHER_TRIES,
   kindOf,
   userAgentProblem,
   leadOf,

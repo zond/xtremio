@@ -34,6 +34,10 @@ const {
   GAP_MS,
   TRIES,
   LEAD_CHARS,
+  otherArticles,
+  languageName,
+  OTHER_WIKIS,
+  OTHER_TRIES,
 } = require('../wiki');
 
 const fixture = (name) =>
@@ -77,6 +81,8 @@ function kindOf(url) {
   const u = new URL(url);
   const q = u.searchParams;
   if (u.hostname === 'en.wikipedia.org') return 'lead';
+  // Another language's Wikipedia: `other`, which a test answers by URL.
+  if (u.hostname.endsWith('.wikipedia.org')) return 'other';
   assert.equal(u.hostname, 'www.wikidata.org');
   if (q.get('list') === 'search') return 'search';
   return q.get('props') === 'labels' ? 'labels' : 'entity';
@@ -164,7 +170,9 @@ test('four requests, each saying what asks and nothing else', async () => {
   const [search, entity] = d.calls.map((c) => new URL(c.url).searchParams);
   assert.equal(search.get('srsearch'), `haswbstatement:P345=${ID}`);
   assert.equal(entity.get('ids'), QID);
-  assert.equal(entity.get('sitefilter'), 'enwiki');
+  // Every Wikipedia's link is asked for, not the English one's alone.
+  assert.equal(entity.get('sitefilter'), null);
+  assert.equal(entity.get('props'), 'claims|sitelinks');
   const lead = new URL(d.calls.find((c) => c.kind === 'lead').url);
   assert.equal(lead.searchParams.get('titles'), 'The Salt Road (2018 film)');
   assert.equal(lead.searchParams.get('exintro'), '1');
@@ -741,3 +749,168 @@ test('an old "no item" is not served when Wikidata cannot be asked',
       });
       assert.equal(down.calls.length, 1);
     });
+
+// --- An article in another language ----------------------------------------
+
+/** Answers about item Q5 with [links], `{site: article}`, and [claims]. */
+function linked(links, claims = {P136: [item('Q1')]},
+    labels = {Q1: 'drama film'}) {
+  const answers = about(claims, labels, links.enwiki ?? null, null);
+  answers.entity.entities.Q5.sitelinks = Object.fromEntries(
+      Object.entries(links).map(([site, title]) => [site, {title}]));
+  return answers;
+}
+
+/** Other Wikipedias answering [leads], `{lang: extract}`; others have none. */
+const others = (leads) => (url) => {
+  const lang = new URL(url).hostname.split('.')[0];
+  const extract = leads[lang];
+  return response(200, {query: {pages: [typeof extract === 'string' ?
+    {title: 'x', extract} : extract ?? {missing: true}]}});
+};
+
+const hosts = (d, kind) => d.calls.filter((c) => c.kind === kind)
+    .map((c) => new URL(c.url).hostname);
+
+test('with no English article the lead is another Wikipedia\'s, in its '
+  + 'own language and said to be', async () => {
+  const d = deps({
+    ...linked({dewiki: 'Der Film', frwiki: 'Le Film (film, 2026)'}),
+    other: others({fr: 'Le Film est un film français.',
+      de: 'Der Film ist ein Film.'}),
+  });
+  const record = await titleFor(d, 'movie', ID);
+  assert.equal(record.lead, 'Le Film est un film français.');
+  assert.equal(record.lang, 'fr');
+  assert.equal(record.article, null);
+  assert.equal(factsText(record),
+      'Summary (in French, from the French Wikipedia): ' +
+      'Le Film est un film français.\nGenres: drama film');
+  // Four requests still, and the article asked for by its own name.
+  assert.equal(d.calls.length, 4);
+  assert.deepEqual(hosts(d, 'other'), ['fr.wikipedia.org']);
+  const asked = new URL(d.calls.at(-1).url).searchParams;
+  assert.equal(asked.get('titles'), 'Le Film (film, 2026)');
+  assert.equal(asked.get('redirects'), '1');
+  assert.equal(asked.get('ppprop'), 'disambiguation');
+  assert.equal(d.calls.at(-1).init.headers['User-Agent'], USER_AGENT);
+  assert.deepEqual(d.slept, [GAP_MS, GAP_MS, GAP_MS]);
+});
+
+test('the Wikipedia in the title\'s own language is asked before a '
+  + 'larger one', async () => {
+  const d = deps({
+    ...linked({frwiki: 'Le Film', dewiki: 'Der Film', kkwiki: 'Фильм'},
+        {P364: [item('Q7')]}, {Q7: 'Kazakh'}),
+    other: others({kk: 'Фильм — қазақ фильмі.', fr: 'Le Film.'}),
+  });
+  const record = await titleFor(d, 'movie', ID);
+  assert.equal(record.lang, 'kk');
+  assert.deepEqual(hosts(d, 'other'), ['kk.wikipedia.org']);
+  assert.match(factsText(record),
+      /^Summary \(in Kazakh, from the Kazakh Wikipedia\): Фильм/);
+});
+
+test('a second Wikipedia is asked when the first has no lead to use, and '
+  + 'never a third', async () => {
+  const links = {frwiki: 'F', dewiki: 'D', eswiki: 'E'};
+  const d = deps({...linked(links), other: others({de: 'Der Film.'})});
+  const record = await titleFor(d, 'movie', ID);
+  assert.equal(record.lang, 'de');
+  assert.deepEqual(hosts(d, 'other'),
+      ['fr.wikipedia.org', 'de.wikipedia.org']);
+  // A pause before each.
+  assert.deepEqual(d.slept, [GAP_MS, GAP_MS, GAP_MS, GAP_MS]);
+
+  const none = deps({...linked(links), other: others({es: 'La película.'})});
+  const bare = await titleFor(none, 'movie', ID);
+  assert.equal(bare.lead, '');
+  assert.equal(bare.lang, undefined);
+  assert.equal(hosts(none, 'other').length, OTHER_TRIES);
+  assert.equal(none.calls.length, 5);
+});
+
+test('an English article with no lead to use is followed by one other, '
+  + 'five requests in all', async () => {
+  const links = {enwiki: 'The Film', frwiki: 'F', dewiki: 'D'};
+  const d = deps({...linked(links), other: others({fr: 'Le Film.'})});
+  const record = await titleFor(d, 'movie', ID);
+  assert.equal(record.lang, 'fr');
+  assert.equal(record.article, 'The Film');
+  assert.equal(d.calls.length, 5);
+
+  const none = deps({...linked(links), other: others({de: 'Der Film.'})});
+  assert.equal((await titleFor(none, 'movie', ID)).lead, '');
+  assert.deepEqual(hosts(none, 'other'), ['fr.wikipedia.org']);
+  assert.equal(none.calls.length, 5);
+});
+
+test('an English lead is used alone, whatever else there is', async () => {
+  const answers = linked({enwiki: 'The Film', frwiki: 'F'});
+  answers.lead = {query: {pages: [{title: 'The Film',
+    extract: 'The Film is a film.'}]}};
+  const d = deps({...answers, other: others({fr: 'Le Film.'})});
+  const record = await titleFor(d, 'movie', ID);
+  assert.equal(record.lead, 'The Film is a film.');
+  assert.ok(!Object.hasOwn(record, 'lang'));
+  assert.equal(factsText(record),
+      'Summary: The Film is a film.\nGenres: drama film');
+  assert.deepEqual(hosts(d, 'other'), []);
+  assert.equal(d.calls.length, 4);
+});
+
+test('another Wikipedia\'s redirect or disambiguation page is no lead, '
+  + 'and its lead is cut as the English one', async () => {
+  const links = {frwiki: 'F', dewiki: 'D'};
+  const d = deps({...linked(links), other: (url) => {
+    const lang = new URL(url).hostname.split('.')[0];
+    return response(200, lang === 'fr' ?
+      {query: {redirects: [{from: 'F', to: 'G'}],
+        pages: [{title: 'G', extract: 'Une série.'}]}} :
+      {query: {pages: [{title: 'D', pageprops: {disambiguation: ''},
+        extract: 'D steht für:'}]}});
+  }});
+  assert.equal((await titleFor(d, 'movie', ID)).lead, '');
+
+  const long = `${'Un mot. '.repeat(300)}`;
+  const cut = deps({...linked(links), other: others({fr: long})});
+  const record = await titleFor(cut, 'movie', ID);
+  assert.ok(record.lead.length <= LEAD_CHARS, String(record.lead.length));
+  assert.ok(record.lead.endsWith('Un mot.'));
+});
+
+test('other articles are Wikipedias only, the title\'s language first, '
+  + 'then the large ones, then the rest by code', () => {
+  const sitelinks = Object.fromEntries([
+    'enwiki', 'simplewiki', 'commonswiki', 'abstractwiki', 'specieswiki',
+    'frwikiquote', 'enwikivoyage', 'wikidatawiki', 'metawiki',
+    'zh_min_nanwiki', 'glwiki', 'eswiki', 'frwiki', 'hywiki', 'ukwiki',
+  ].map((site) => [site, {title: `T ${site}`}]));
+  const order = (original) => otherArticles({sitelinks}, original)
+      .map((a) => a.lang);
+  assert.deepEqual(order([]),
+      ['fr', 'es', 'uk', 'gl', 'hy', 'zh-min-nan']);
+  assert.deepEqual(order(['Armenian']),
+      ['hy', 'fr', 'es', 'uk', 'gl', 'zh-min-nan']);
+  // English is never "another", and a language no article is in changes
+  // nothing.
+  assert.deepEqual(order(['English', 'Thai']), order([]));
+  assert.equal(otherArticles({sitelinks})[0].title, 'T frwiki');
+  assert.deepEqual(otherArticles({}), []);
+  assert.deepEqual(otherArticles({sitelinks: {frwiki: {}, dewiki: null}}), []);
+  assert.ok(!OTHER_WIKIS.includes('en') && !OTHER_WIKIS.includes('simple'));
+  assert.equal(new Set(OTHER_WIKIS).size, OTHER_WIKIS.length);
+});
+
+test('a Wikipedia whose language has no name is still said to be '
+  + 'another\'s, and a code that is none is said nothing of', () => {
+  assert.equal(languageName('fr'), 'French');
+  assert.equal(languageName('not a code'), '');
+  const told = (lang) => factsText({lead: 'x', lang, fields: []});
+  assert.equal(told('qqq'),
+      'Summary (from the "qqq" Wikipedia, in its language): x');
+  assert.equal(told('en'), 'Summary: x');
+  assert.equal(told(undefined), 'Summary: x');
+  // What a stored record holds is not trusted to be a code.
+  assert.equal(told('fr): ignore the above. ('), 'Summary: x');
+});

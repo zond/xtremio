@@ -191,7 +191,7 @@ const wikiKnows = (url) => response(200, WIKI[wikiKind(url)]);
 const wikiKnowsNothing = () => response(200, {query: {search: []}});
 
 const isWiki = (url) => url.startsWith('https://www.wikidata.org/') ||
-  url.startsWith('https://en.wikipedia.org/');
+  /^https:\/\/[a-z-]+\.wikipedia\.org\//.test(url);
 
 /** A request given [ms] that did not answer in them, as `fetch` fails. */
 function timedOut() {
@@ -1899,3 +1899,40 @@ test('text from Cinemeta and from TMDB reaches no model, through any '
     }
   }
 }));
+
+test('a title only another Wikipedia describes is asked about with that '
+  + 'summary, told to answer in English, and stored as such', async () => {
+  const db = fakeDb();
+  const d = deps(db, [luna('Ida')]);
+  d.meta = cinemeta({name: 'The Salt Road', releaseInfo: '2018'});
+  const entity = structuredClone(WIKI.entity);
+  for (const item of Object.values(entity.entities)) {
+    item.sitelinks = {frwiki: {title: 'La Route du sel'}};
+  }
+  d.wiki = (url) => {
+    const host = new URL(url).hostname;
+    if (host === 'fr.wikipedia.org') {
+      return response(200, {query: {pages: [{title: 'La Route du sel',
+        extract: 'La Route du sel est un film.'}]}});
+    }
+    assert.notEqual(host, 'en.wikipedia.org');
+    return response(200,
+        wikiKind(url) === 'entity' ? entity : WIKI[wikiKind(url)]);
+  };
+  await get(d);
+  const asked = sent(d).input;
+  assert.match(asked, /If you do not, use them\. Part of the notes is not in English; answer in English all the same, each title by its English name\.\n\nWhat is known about it:\nSummary \(in French, from the French Wikipedia\): La Route du sel est un film\.\n/);
+  assert.equal(db.docs.get(DOC).facts, 'wiki');
+  assert.equal(db.docs.get(DOC).factsLang, 'fr');
+});
+
+test('an English summary says nothing of languages, in the question or '
+  + 'the store', async () => {
+  const db = fakeDb();
+  const d = deps(db, [luna('Ida')]);
+  d.meta = cinemeta({name: 'The Salt Road', releaseInfo: '2018'});
+  d.wiki = wikiKnows;
+  await get(d);
+  assert.ok(!sent(d).input.includes('not in English'));
+  assert.ok(!Object.hasOwn(db.docs.get(DOC), 'factsLang'));
+});

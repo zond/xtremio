@@ -126,7 +126,13 @@ model is answered about another film, the one its name suggests.
 **The facts come from Wikipedia and Wikidata** (`functions/wiki.js`,
 `FACTS_FROM` in `similar.js`): the Wikidata item that carries the title's
 IMDb id, a few of its statements, and the lead of its English Wikipedia
-article, up to about 900 characters. They are kept in Firestore
+article, up to about 900 characters. A title with no English lead gets
+the lead of another language's article instead: the one in the title's
+original language when there is one, otherwise the largest Wikipedia
+that has it. That lead is sent in its own language, the model is told to
+answer in English all the same, and the stored answer says which
+language it was (`factsLang`). About six new films in a hundred are in that
+case. They are kept in Firestore
 (`wiki/{type}_{id}`): 90 days for a title from before last year, 7 days
 for a newer one, 3 days for "Wikidata has no such item". A title they
 have nothing for is asked about by name alone.
@@ -149,7 +155,7 @@ Why those two:
   little.
 
 **Wikimedia's request limits** are counted a minute, across all its sites
-together, and a title takes four requests. A caller with a generic
+together, and a title takes four requests, at most five. A caller with a generic
 User-Agent gets 10 requests a minute for its address. One whose
 User-Agent follows Wikimedia's policy (a name, a version and a contact: a
 website or an email address) gets 200. `USER_AGENT` in `wiki.js` names

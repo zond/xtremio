@@ -42,7 +42,10 @@
  * does not know the title, which the bench found never worse than giving
  * them plainly. The facts are the lead of the title's English Wikipedia
  * article and its Wikidata statements (`wiki.js`, and [FACTS_FROM] for
- * why those). A title they have nothing for is asked about by name alone.
+ * why those). A title with an article only in another language is given
+ * that one's lead, in that language, with [IN_ENGLISH]; the stored answer
+ * says which (`factsLang`), so how often that happens can be counted. A
+ * title they have nothing for is asked about by name alone.
  *
  * **Two models.** [MODEL] is asked at OpenAI. When that fails -- an error,
  * a refusal, an answer that is not the shape asked for, or its share of
@@ -99,8 +102,9 @@
  * would buy the same guess.
  *
  * **An answer built from a new title's facts is asked once more.** After
- * [REFRESH_DAYS] days the article has grown and the model may have met
- * the film. Only titles from this year or the last when answered, so a
+ * [REFRESH_DAYS] days the article has grown, an English one may have been
+ * written where there was only another language's, and the model may
+ * have met the film. Only titles from this year or the last when answered, so a
  * few thousand answers a year at most, a few dollars.
  *
  * The question's wording is measured in `tool/recommendations/`. An answer
@@ -178,8 +182,9 @@ const OUTPUT_TOKENS = 4000;
  * Where the facts in the question come from, in the order tried: the
  * names of entries in [SOURCES].
  *
- * `wiki` is the lead of the title's English Wikipedia article with its
- * Wikidata statements (`wiki.js`). The bench measured it against TMDB's
+ * `wiki` is the lead of the title's English Wikipedia article, or of
+ * another language's when there is no English one, with its Wikidata
+ * statements (`wiki.js`). The bench measured it against TMDB's
  * facts and found no loss (`tool/recommendations/README.md`, 2026-12-15).
  *
  * **Two sources that must not be put here.** TMDB's API terms (1.C, last
@@ -274,14 +279,26 @@ const IF_UNKNOWN = {
 };
 
 /**
+ * What follows [IF_UNKNOWN] when the notes' summary is not in English
+ * (`wiki.js` takes another Wikipedia's when the English one has no
+ * article). Without it the answer drifts into the summary's language:
+ * asked about two films with Spanish summaries, the model gave three and
+ * seven of ten titles by their Spanish names, and none with this
+ * (2026-12-15).
+ */
+const IN_ENGLISH = 'Part of the notes is not in English; answer in English ' +
+  'all the same, each title by its English name.';
+
+/**
  * The question about [subject], a film or a series ([about]). The first
  * paragraph is unchanged from what `tool/recommendations/` measured; with
  * [facts], they follow it as the bench's T2a does (`told_prompt` in
  * `blind_bench.py`), word for word for a film.
  */
-function question(subject, about, facts) {
+function question(subject, about, facts, lang = null) {
   const notes = facts ?
     `\n\n${IF_UNKNOWN[about] ?? IF_UNKNOWN.film}` +
+      (lang ? ` ${IN_ENGLISH}` : '') +
       `\n\nWhat is known about it:\n${facts}` :
     '';
   if (about === 'series') {
@@ -453,6 +470,8 @@ const SOURCES = {
       text: wiki.factsText(record),
       kind: record?.kind ?? null,
       year: record?.year ?? null,
+      // Which Wikipedia the lead is from, when not the English one.
+      lang: record?.lead && record?.lang ? record.lang : null,
     };
   },
 };
@@ -481,7 +500,10 @@ async function factsFor(deps, type, id, seconds, sources = FACTS_FROM) {
       const found = await SOURCES[source](deps, type, id, left);
       kind = kind ?? found.kind ?? null;
       if (found.text) {
-        return {text: found.text, from: source, kind, year: found.year ?? null};
+        return {
+          text: found.text, from: source, kind, year: found.year ?? null,
+          ...(found.lang ? {lang: found.lang} : {}),
+        };
       }
     } catch (_) {
       failed = true;
@@ -684,11 +706,13 @@ async function askAbout(deps, keys, type, id, {deadline, fallback,
   }
   const about = {
     facts: facts.from,
+    ...(facts.from && facts.lang ? {factsLang: facts.lang} : {}),
     ...(facts.failed ? {factsFailed: true} : {}),
     ...(facts.from && isRecent(facts.year, deps.now()) ? {recent: true} : {}),
   };
   if (onlyWithFacts && !facts.text) return {unchanged: true, ...about};
-  const text = question(subjectIn(meta), TYPES[type], facts.text);
+  const text = question(subjectIn(meta), TYPES[type], facts.text,
+      facts.lang ?? null);
   if (spend) await spend();
   try {
     const titles = await askOpenai(deps, keys.openai, text,
@@ -755,6 +779,9 @@ function answered(answer, now, prior = {}, counts = true) {
     version: QUESTION_VERSION,
     // A name in [SOURCES], or false: the title was asked about by name.
     facts: answer.facts,
+    // The Wikipedia its lead was from, when not the English one.
+    ...(answer.facts && answer.factsLang ?
+      {factsLang: answer.factsLang} : {}),
     ...factState(answer, prior, counts),
     ...(answer.facts && answer.recent ? {recent: true} : {}),
     ...(answer.facts && prior.refreshed ? {refreshed: true} : {}),
