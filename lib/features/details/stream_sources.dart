@@ -44,6 +44,13 @@ final class StreamSourceIndex {
   /// them and however many times: what a collapsed sources rung counts.
   int get length => _sources.length;
 
+  /// How many of them can be played here: a source counts when any addon's
+  /// listing of it is one a press does something with
+  /// ([StreamInfo.isPlayable]). A link that only opens in another app, or a
+  /// kind this app does not know, is listed and is not one of these.
+  int get playable =>
+      _sources.values.where((source) => source.isPlayable).length;
+
   /// [stream] carrying every tracker any listing of the same source named,
   /// first seen first and each one once. [stream] itself when that is
   /// already what it carries.
@@ -75,7 +82,11 @@ final class _SharedSource {
   final List<String> trackers = [];
   final Set<String> _seen = {};
 
+  /// Whether any listing of this source can be played here.
+  bool isPlayable = false;
+
   void add(String addon, StreamInfo stream) {
+    if (stream.isPlayable) isPlayable = true;
     if (!addons.contains(addon)) addons.add(addon);
     for (final tracker in stream.trackers) {
       if (_seen.add(tracker)) trackers.add(tracker);

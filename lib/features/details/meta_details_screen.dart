@@ -725,6 +725,7 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
     // taking it (a row closing, a sliver rebuilt). It is nowhere the viewer
     // can have moved the remote to.
     if (node == null || node is FocusScopeNode) return;
+    _noteWhetherInTheStreams(node);
     if (_startedOn == null) {
       _startedOn = node;
     } else if (node != _startedOn && !_remoteHasMoved) {
@@ -740,6 +741,22 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
       _arrival = null;
     }
     if (_arrival == null) _noteTheRemote(node);
+  }
+
+  /// Whether the remote is on the row of stream groups or on the open row
+  /// under it: the two rows a Back press puts the open row away from.
+  ///
+  /// Anywhere else Back leaves the screen. The first group is opened on
+  /// arrival, while the remote is still up on the header, and a press that
+  /// closed a row below the fold there looked like a press that did
+  /// nothing.
+  bool _remoteInTheStreams = false;
+
+  void _noteWhetherInTheStreams(FocusNode node) {
+    final level = _ladder.locate(node)?.level;
+    final inTheStreams = level == _ladderGroups || level == _ladderSources;
+    if (inTheStreams == _remoteInTheStreams || !mounted) return;
+    setState(() => _remoteInTheStreams = inTheStreams);
   }
 
   /// Writes down where [node] is on the ladder, when it is a stop of it: not
@@ -1852,11 +1869,13 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
     // the scaffold's own colour, which would cover the backdrop with a
     // strip of ground at every edge.
     //
-    // Back comes down a ladder here the way it does in the player: the
-    // open row of sources is put away first, and only a press with
-    // nothing left to put away leaves the screen.
+    // Back comes down a ladder here the way it does in the player: with
+    // the remote on the stream groups or in the open row under them, the
+    // row is put away first, and only a press with nothing left to put
+    // away leaves the screen. From anywhere else on the screen the press
+    // leaves it ([_remoteInTheStreams]).
     return PopScope(
-      canPop: !_openSourceRowDrawn,
+      canPop: !(_openSourceRowDrawn && _remoteInTheStreams),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) {
           setState(() {

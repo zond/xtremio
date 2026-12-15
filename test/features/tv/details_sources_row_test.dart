@@ -5,6 +5,7 @@ import 'package:xtremio/core/core.dart';
 import 'package:xtremio/features/addons/addons_screen.dart';
 import 'package:xtremio/features/details/meta_details_screen.dart';
 import 'package:xtremio/features/details/stream_facts.dart';
+import 'package:xtremio/features/details/stream_list.dart';
 import 'package:xtremio/features/details/tv_meta_header.dart';
 import 'package:xtremio/features/details/tv_source_row.dart';
 import 'package:xtremio/features/player/playback_engine.dart';
@@ -872,6 +873,55 @@ void main() {
     expect(find.text('mirror.example'), findsNothing);
     expect(find.text('quiet.example'), findsNothing);
     expect(find.text('Addons'), findsNothing);
+  });
+
+  testWidgets('streams that only open elsewhere are not counted, and the '
+      'notice says they cannot be played rather than that there are none', (
+    tester,
+  ) async {
+    // An addon with nothing but links to other apps: the cards are on the
+    // panel, so "No streams" over them was false, and "2 from 1 addon" on
+    // the line above said the opposite of the notice under it.
+    await mount(
+      tester,
+      movieWith([
+        readyGroup('links.example', [
+          {'externalUrl': 'https://one.example/watch', 'name': 'Shop one'},
+          {'externalUrl': 'https://two.example/watch', 'name': 'Shop two'},
+        ]),
+      ]),
+      also: {CoreField.ctx: loadCtxLoggedOutFixture()},
+      walkIn: false,
+    );
+
+    expect(find.text(kNoneThatPlayHere), findsOneWidget);
+    expect(find.textContaining('from 1 addon'), findsNothing);
+    expect(find.text(NoStreamsNotice.unplayableTitle), findsOneWidget);
+    expect(find.text('No streams for this title'), findsNothing);
+    expect(
+      find.text('None of your addons had a stream for this film.'),
+      findsNothing,
+    );
+  });
+
+  testWidgets('the count is of what can be played, and of the addons that '
+      'had it', (tester) async {
+    await mount(
+      tester,
+      movieWith([
+        readyGroup('alpha.example', [
+          torrent(hash(1), 'Alpha 1080p', '\u{1f464} 20 \u{1f4be} 2 GB'),
+          {'externalUrl': 'https://one.example/watch', 'name': 'Shop one'},
+        ]),
+        readyGroup('links.example', [
+          {'externalUrl': 'https://two.example/watch', 'name': 'Shop two'},
+        ]),
+      ]),
+    );
+
+    expect(find.text('1 from 1 addon'), findsOneWidget);
+    expect(find.text(kNoneThatPlayHere), findsNothing);
+    expect(find.text(NoStreamsNotice.unplayableTitle), findsNothing);
   });
 
   testWidgets('nobody having anything at all names the rung, and the screen '

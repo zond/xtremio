@@ -125,6 +125,24 @@ class _RootShellState extends State<RootShell> {
     for (final _ in _destinations) FocusMemoryStore(),
   ];
 
+  /// One key per tab's screen, so the screen keeps its state when the shell
+  /// around it changes shape.
+  ///
+  /// A window crossing 720 wide (a phone turned on its side) swaps the
+  /// bottom bar for the rail, which puts the screen at another place in the
+  /// tree. Without a key that was a new screen: what the viewer had typed
+  /// or scrolled to was gone, and the Search field took focus again and
+  /// raised the keyboard, even under a title pushed over it.
+  /// The status light's, for the same reason as [_tabKeys]: it is drawn at
+  /// one place under the rail and another over the bottom bar, and a light
+  /// built again starts its pulse over and stops and restarts the watch on
+  /// the server that feeds it.
+  final GlobalKey _lightKey = GlobalKey(debugLabel: 'sharing light');
+
+  final List<GlobalKey> _tabKeys = [
+    for (final d in _destinations) GlobalKey(debugLabel: 'tab ${d.label}'),
+  ];
+
   /// Above the rail (TV only), so the shell can reach its destinations'
   /// focus nodes: [NavigationRail] hands out none. Not focusable itself.
   final FocusNode _railNode = FocusNode(
@@ -580,6 +598,7 @@ class _RootShellState extends State<RootShell> {
             : kToolbarHeight,
         right: 0,
         child: SharingLight(
+          key: _lightKey,
           focusNode: _lightNode,
           onLeave: isTv ? _leaveLight : null,
         ),
@@ -607,7 +626,10 @@ class _RootShellState extends State<RootShell> {
   Widget _buildShell(BuildContext context) {
     final isTv = DeviceScope.isTv(context);
     final isWide = isTv || MediaQuery.sizeOf(context).width >= 720;
-    final body = _destinations[_index].screen;
+    final body = KeyedSubtree(
+      key: _tabKeys[_index],
+      child: _destinations[_index].screen,
+    );
 
     if (isWide) {
       final rail = NavigationRail(

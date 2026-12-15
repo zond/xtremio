@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:xtremio/core/core.dart';
 import 'package:xtremio/features/details/meta_details_screen.dart';
 import 'package:xtremio/features/details/stream_facts.dart';
+import 'package:xtremio/features/details/stream_list.dart';
 import 'package:xtremio/features/downloads/download_labels.dart';
 import 'package:xtremio/features/player/playback_engine.dart';
 import 'package:xtremio/features/player/player_screen.dart';
@@ -1227,6 +1228,47 @@ void main() {
       expect(find.text('No streams for this title'), findsOneWidget);
       expect(
         find.textContaining('comes without a torrent addon'),
+        findsOneWidget,
+      );
+      expect(find.text('Add an addon'), findsOneWidget);
+    });
+
+    testWidgets('streams that are listed and cannot be played here are not '
+        '"No streams"', (tester) async {
+      // An addon with only links to other apps: its rows are on the screen
+      // under the notice, so the notice says what is true of them.
+      useWideViewport(tester);
+      List<Map<String, dynamic>> links() => [
+        readyGroup(alphaUrl, [
+          {'externalUrl': 'https://one.example/watch', 'name': 'Shop one'},
+          {'externalUrl': 'https://two.example/watch', 'name': 'Shop two'},
+        ]),
+      ];
+      final core = coreWith(links());
+      await tester.pumpWidget(harness(core));
+      await tester.pumpAndSettle();
+
+      expect(find.text(NoStreamsNotice.unplayableTitle), findsOneWidget);
+      expect(find.text(NoStreamsNotice.unplayableExplanation), findsOneWidget);
+      expect(find.text('No streams for this title'), findsNothing);
+      expect(
+        find.text('None of your addons had a stream for this film.'),
+        findsNothing,
+      );
+      expect(find.text('Add an addon'), findsNothing);
+
+      // With no stream addon installed the way to fix it is still offered.
+      final bare = FakeCoreClient(
+        state: {
+          CoreField.metaDetails: loadMetaDetailsFixture()
+            ..['streams'] = links(),
+        },
+      );
+      await tester.pumpWidget(harness(bare));
+      await tester.pumpAndSettle();
+      expect(find.text(NoStreamsNotice.unplayableTitle), findsOneWidget);
+      expect(
+        find.text(NoStreamsNotice.unplayableNoAddonExplanation),
         findsOneWidget,
       );
       expect(find.text('Add an addon'), findsOneWidget);

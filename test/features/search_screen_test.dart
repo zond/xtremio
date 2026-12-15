@@ -61,7 +61,8 @@ void main() {
     },
   };
 
-  Finder field() => find.byKey(const Key('search-field'));
+  Finder field({bool skipOffstage = true}) =>
+      find.byKey(const Key('search-field'), skipOffstage: skipOffstage);
 
   List<CoreAction> searchDispatches(FakeCoreClient core) => [
     for (final action in core.dispatched)
@@ -116,6 +117,60 @@ void main() {
     expect(tester.widget<TvTextField>(field()).autofocus, isTrue);
     expect(core.dispatched, isEmpty);
     expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
+  testWidgets('a tab built again under a screen pushed over it leaves the '
+      'keyboard down', (tester) async {
+    // The field takes focus as it appears, which is right for a tab the
+    // viewer has just chosen. A tab can also be built again while a title
+    // is over it (the shell changing shape), and a field taking focus then
+    // raised a keyboard over a screen that has no field.
+    final core = fakeCore();
+    final tab = ValueNotifier<Key>(const ValueKey('first'));
+    addTearDown(tab.dispose);
+    await tester.pumpWidget(
+      CoreScope(
+        client: core,
+        child: MaterialApp(
+          home: ValueListenableBuilder<Key>(
+            valueListenable: tab,
+            builder: (_, key, _) => SearchScreen(key: key),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    bool fieldFocused() => tester
+        .widget<EditableText>(
+          find.descendant(
+            of: find.byKey(const Key('search-field'), skipOffstage: false),
+            matching: find.byType(EditableText, skipOffstage: false),
+            skipOffstage: false,
+          ),
+        )
+        .focusNode
+        .hasPrimaryFocus;
+    expect(fieldFocused(), isTrue, reason: 'on top, the field takes focus');
+
+    tester
+        .state<NavigatorState>(find.byType(Navigator))
+        .push(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('a title')),
+          ),
+        );
+    await tester.pumpAndSettle();
+    expect(fieldFocused(), isFalse, reason: 'the title has the focus');
+
+    tab.value = const ValueKey('again');
+    await tester.pumpAndSettle();
+    expect(find.text('a title'), findsOneWidget);
+    expect(
+      tester.widget<TvTextField>(field(skipOffstage: false)).autofocus,
+      isFalse,
+    );
+    expect(fieldFocused(), isFalse);
+    expect(tester.testTextInput.isVisible, isFalse);
   });
 
   testWidgets('typing dispatches one Load for the final text after the pause', (

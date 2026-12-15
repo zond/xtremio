@@ -320,6 +320,41 @@ test('a tile names a part once, and three at most', () => {
   ]);
 });
 
+test('a biography is not cut at a stop that only ends an abbreviation', () => {
+  const tail = ` ${'More words follow here. '.repeat(40)}`;
+  const first = 'He was born in a small town and grew up there with his family.';
+  // [first], then a clause whose only stop is not a sentence's end, cut
+  // just past that stop: the text ends with [first].
+  const cutAfter = (clause, rest) => excerpt(
+      `${first} ${clause} ${rest}${tail}`, first.length + clause.length + 3);
+  // "U.S. President": a stop after a single letter, and after a word with
+  // a stop inside it.
+  assert.equal(cutAfter('Honoured by U.S.', 'President Ford'), first);
+  assert.equal(cutAfter('Met John F.', 'Kennedy once'), first);
+  // A title and a company's name.
+  assert.equal(cutAfter('Taught by Dr.', 'Brown'), first);
+  assert.equal(cutAfter('Signed to Warner Bros.', 'Pictures'), first);
+  // A stop before a small letter ends nothing either.
+  assert.equal(cutAfter('The band, est.', 'in 1990'), first);
+  // The same place with a word that does end a sentence is a cut there.
+  assert.equal(cutAfter('He moved west.', 'Then came work'),
+      `${first} He moved west.`);
+  // A question, an exclamation and a closing quote do end one.
+  assert.equal(excerpt(`Who was he? Nobody knew.${tail}`, 16),
+      'Who was he?');
+  assert.equal(excerpt(`Then it ended! Nobody knew.${tail}`, 20),
+      'Then it ended!');
+  assert.equal(excerpt(`It was "a triumph." Critics agreed.${tail}`, 24),
+      'It was "a triumph."');
+  // A real sentence that ends exactly at the limit is kept whole.
+  const exact = 'One sentence here. Another one here.';
+  assert.equal(excerpt(`${exact} And a third one follows it.`, exact.length),
+      exact);
+  // With no sentence end in the second half, the cut is at a word.
+  const none = `Born in Texas. ${'and then and then '.repeat(20)}`;
+  assert.ok(excerpt(none, 200).endsWith(' …'));
+});
+
 test('a long biography is cut at a sentence, a short one left alone', () => {
   assert.equal(excerpt('One. Two.', 600), 'One. Two.');
   assert.equal(excerpt('  Spaced\n\nout.  ', 600), 'Spaced out.');

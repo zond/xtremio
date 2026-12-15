@@ -205,14 +205,55 @@ function creditsWire(record) {
   };
 }
 
+/**
+ * Words that end in a full stop without ending a sentence. A stop after
+ * one of these, after a single letter ("U.S. President", "John F.
+ * Kennedy") or after a word with a stop inside it is passed over.
+ */
+const ABBREVIATIONS = new Set([
+  'mr', 'mrs', 'ms', 'dr', 'prof', 'sr', 'jr', 'st', 'mt', 'ft', 'vs',
+  'vol', 'inc', 'ltd', 'co', 'corp', 'bros', 'gen', 'col', 'lt', 'sgt', 'capt',
+  'cmdr', 'rev', 'hon', 'gov', 'sen', 'rep', 'pres', 'etc', 'ca', 'approx',
+  'jan', 'feb', 'mar', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct',
+  'nov', 'dec',
+]);
+
+/**
+ * Where the last sentence that fits in the first [limit] characters of
+ * [s] ends: the index just past its stop (and a closing quote after it),
+ * or -1.
+ *
+ * A sentence ends at `.`, `!` or `?` followed by a space and then a
+ * capital, a digit or an opening quote. A full stop that only closes an
+ * abbreviation is not one ([ABBREVIATIONS]).
+ */
+function sentenceEnd(s, limit) {
+  const ends = /([.!?])(["”’')\]]*) (?=[\p{Lu}\p{N}"“‘(\[])/gu;
+  let last = -1;
+  for (const m of s.matchAll(ends)) {
+    const end = m.index + m[1].length + m[2].length;
+    if (end > limit) break;
+    if (m[1] === '.') {
+      const word = /(\S*)$/.exec(s.slice(0, m.index))[1]
+          .replace(/^[("“‘\[]+/, '');
+      if (word.length <= 1 || word.includes('.') ||
+          ABBREVIATIONS.has(word.toLowerCase())) {
+        continue;
+      }
+    }
+    last = end;
+  }
+  return last;
+}
+
 /** The first [limit] characters of [value], cut at a sentence's end. */
 function excerpt(value, limit) {
   const s = String(value ?? '').replace(/\s+/g, ' ').trim();
   if (s.length <= limit) return s;
+  const stop = sentenceEnd(s, limit);
+  if (stop > limit / 2) return s.slice(0, stop);
   const cut = s.slice(0, limit);
-  const stop = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.” '));
-  return stop > limit / 2 ? cut.slice(0, stop + 1) :
-    `${cut.slice(0, cut.lastIndexOf(' '))} …`;
+  return `${cut.slice(0, cut.lastIndexOf(' '))} …`;
 }
 
 /** The most characters of a biography sent. */

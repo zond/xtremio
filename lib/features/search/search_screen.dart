@@ -94,9 +94,16 @@ class _SearchScreenState extends State<SearchScreen> {
   /// again: see [SharedFieldOwnership].
   bool _isCurrent = true;
 
+  /// Whether this screen's route was the one on top when the screen was
+  /// first built. Asked once: the field takes focus as it appears only
+  /// then, so a tab built again under a title pushed over it does not
+  /// raise a keyboard nobody can see the field for.
+  bool? _builtOnTop;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _builtOnTop ??= ModalRoute.of(context)?.isCurrent ?? true;
     final client = CoreScope.of(context);
     if (_client != client) {
       _search?.removeListener(_onSearchChanged);
@@ -307,6 +314,7 @@ class _SearchScreenState extends State<SearchScreen> {
         final pushed = widget.query != null;
         final field = _SearchField(
           pushed: pushed,
+          onTop: _builtOnTop ?? true,
           controller: _controller,
           onChanged: _onTextChanged,
           onSubmitted: _onSubmitted,
@@ -383,6 +391,7 @@ class _SearchScreenState extends State<SearchScreen> {
 class _SearchField extends StatelessWidget {
   const _SearchField({
     required this.pushed,
+    required this.onTop,
     required this.controller,
     required this.onChanged,
     required this.onSubmitted,
@@ -391,6 +400,10 @@ class _SearchField extends StatelessWidget {
 
   /// Opened for a query rather than shown as the tab.
   final bool pushed;
+
+  /// Whether the screen was on top when it was built: a field under another
+  /// route does not take focus as it appears.
+  final bool onTop;
 
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
@@ -415,7 +428,9 @@ class _SearchField extends StatelessWidget {
       // without focus there is one more press before typing. A
       // television's pushed screen has no rail to start on, and the field
       // is the one stop that is there before the results are.
-      autofocus: isTv ? pushed : (!pushed || !DeviceScope.of(context).hasTouch),
+      autofocus:
+          onTop &&
+          (isTv ? pushed : (!pushed || !DeviceScope.of(context).hasTouch)),
       textInputAction: TextInputAction.search,
       onChanged: onChanged,
       onSubmitted: onSubmitted,

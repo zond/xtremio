@@ -42,6 +42,7 @@ class NoStreamsNotice extends StatelessWidget {
     required this.isEpisode,
     required this.hasStreamAddon,
     required this.onAddons,
+    this.listedUnplayable = false,
   });
 
   /// Names what came up empty: an episode of a series, or the title.
@@ -58,7 +59,28 @@ class NoStreamsNotice extends StatelessWidget {
 
   final VoidCallback onAddons;
 
+  /// Whether the addons did list streams, none of them a kind that plays
+  /// here (a link that opens in another app, say). The rows are on the
+  /// screen then, so "No streams" would be false, and the notice says what
+  /// is true of them instead.
+  final bool listedUnplayable;
+
   static const String addonsLabel = 'Add an addon';
+
+  /// The title when streams are listed and none can be played
+  /// ([listedUnplayable]).
+  static const String unplayableTitle =
+      'None of these streams can be played here';
+
+  /// Why, when an installed addon could have answered with something that
+  /// plays.
+  static const String unplayableExplanation =
+      'Your addons listed streams. None of them is a kind xtremio can play.';
+
+  /// Why, on a profile with no stream addon for this kind of title.
+  static const String unplayableNoAddonExplanation =
+      'None of the streams listed can be played here. xtremio comes without '
+      'a torrent addon. Add one, and its streams show up here.';
 
   /// Why the list is empty when [hasStreamAddon] is false: a fresh install
   /// has no torrent addon and this is what that looks like.
@@ -73,20 +95,33 @@ class NoStreamsNotice extends StatelessWidget {
   static String explanationOf({
     required bool isEpisode,
     required bool hasStreamAddon,
+    bool listedUnplayable = false,
   }) {
+    if (listedUnplayable) {
+      return hasStreamAddon
+          ? unplayableExplanation
+          : unplayableNoAddonExplanation;
+    }
     if (!hasStreamAddon) return noAddonExplanation;
     final what = isEpisode ? 'episode' : 'film';
     return 'None of your addons had a stream for this $what.';
   }
 
   /// What came up empty: an episode of a series, or the title.
-  static String titleOf(bool isEpisode) =>
-      isEpisode ? 'No streams for this episode' : 'No streams for this title';
+  static String titleOf(bool isEpisode, {bool listedUnplayable = false}) {
+    if (listedUnplayable) return unplayableTitle;
+    return isEpisode
+        ? 'No streams for this episode'
+        : 'No streams for this title';
+  }
 
-  String get title => titleOf(isEpisode);
+  String get title => titleOf(isEpisode, listedUnplayable: listedUnplayable);
 
-  String get explanation =>
-      explanationOf(isEpisode: isEpisode, hasStreamAddon: hasStreamAddon);
+  String get explanation => explanationOf(
+    isEpisode: isEpisode,
+    hasStreamAddon: hasStreamAddon,
+    listedUnplayable: listedUnplayable,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -133,6 +168,10 @@ class NoStreamsNotice extends StatelessWidget {
 /// What the stream section says between a tap on an episode and the
 /// engine's answer.
 const String kLookingForStreams = 'Looking for streams…';
+
+/// What the television's Streams line says in place of a count when streams
+/// are listed and none of them can be played here.
+const String kNoneThatPlayHere = 'None that can be played here';
 
 /// The shortcut to the source this title was last played from, above the
 /// sections on a phone and its own card on a television.

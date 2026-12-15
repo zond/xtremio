@@ -51,6 +51,11 @@ extension _MetaDetailsStreams on _MetaDetailsScreenState {
         driveFiles.isEmpty &&
         localFiles.isEmpty &&
         state.playableStreams.isEmpty;
+    // The addons did list something, and none of it is a kind that plays
+    // here. That is not "no streams": the rows are on the screen. So the
+    // notice says what is true of them instead.
+    final listedUnplayable =
+        foundNothing && groups.any((group) => group.streams.isNotEmpty);
     // A tapped episode whose streams have not arrived: everything below is
     // still the previous selection's, so show none of it.
     if (_isAwaitingStreams(state)) {
@@ -120,10 +125,11 @@ extension _MetaDetailsStreams on _MetaDetailsScreenState {
         grouped: grouped,
         profile: profile,
         foundNothing: foundNothing,
+        listedUnplayable: listedUnplayable,
         noneYet: noneYet,
         lastUsed: lastUsed,
         lastUsedStream: lastUsedStream,
-        sourceCount: sources.length,
+        sourceCount: sources.playable,
         driveCount: derived.driveRows.length,
         localCount: derived.localRows.length,
         downloads: downloads,
@@ -146,6 +152,7 @@ extension _MetaDetailsStreams on _MetaDetailsScreenState {
           child: NoStreamsNotice(
             isEpisode: state.hasVideos,
             hasStreamAddon: hasStreamAddon,
+            listedUnplayable: listedUnplayable,
             onAddons: _openAddons,
           ),
         ),

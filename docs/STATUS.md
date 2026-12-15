@@ -154,7 +154,8 @@ is on it:
 - Sources are the last two rows: a card per group (resolution or addon,
   per the same layout preference), and under the chosen one a row of its
   sources. The last-used source is a card above them, and its rung is the
-  one open when there is one. Back closes the open row before leaving. An
+  one open when there is one. Back closes the open row before leaving,
+  when the remote is on the groups or in that row. An
   addon that failed or had nothing is not drawn at all. When no addon had
   anything, the last rung says so, with a card that opens the addons.
 

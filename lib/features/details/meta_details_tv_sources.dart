@@ -51,6 +51,10 @@ extension _MetaDetailsTvSources on _MetaDetailsScreenState {
     required List<SourceGroup> grouped,
     required ProfileState? profile,
     required bool foundNothing,
+
+    /// Streams are listed and none of them can be played here; see
+    /// [NoStreamsNotice.listedUnplayable].
+    required bool listedUnplayable,
     required bool noneYet,
     required (StreamGroup, StreamInfo)? lastUsed,
     required StreamInfo? lastUsedStream,
@@ -109,6 +113,7 @@ extension _MetaDetailsTvSources on _MetaDetailsScreenState {
         ? _tvNothingFound(
             isEpisode: state.hasVideos,
             hasStreamAddon: hasStreamAddon,
+            listedUnplayable: listedUnplayable,
           )
         : null;
     // A rung with nothing behind its header is not drawn at all, so the
@@ -370,8 +375,14 @@ extension _MetaDetailsTvSources on _MetaDetailsScreenState {
     );
   }
 
-  /// What a shut sources rung says it holds: how many sources there are
-  /// between every addon that answered, and how many addons that was.
+  /// What a shut sources rung says it holds: how many sources can be played
+  /// here between every addon that answered, and how many addons those came
+  /// from.
+  ///
+  /// Only what can be played is counted, the same thing the notice under
+  /// the rung goes by. Counting every listing put "2 from 1 addon" over "No
+  /// streams for this title" when an addon had only links that open
+  /// elsewhere.
   ///
   /// The count is of *sources* and not of listings, which is what the
   /// grouped layout would otherwise say: one release two addons both
@@ -384,16 +395,19 @@ extension _MetaDetailsTvSources on _MetaDetailsScreenState {
     required int local,
   }) {
     final addons = state.allStreamGroups
-        .where((group) => group.streams.isNotEmpty)
+        .where((group) => group.streams.any((stream) => stream.isPlayable))
         .length;
     final from = addons == 1 ? '1 addon' : '$addons addons';
+    final listed = state.allStreamGroups.any(
+      (group) => group.streams.isNotEmpty,
+    );
     // The linked files are counted apart rather than added in. "4 from 2
     // addons" over a row holding three addon sources and one Drive file is a
     // lie in whichever direction it is told. Either the count is short of
     // what the row holds, or two addons are credited with a file that came
     // off the viewer's own Drive.
     return [
-      '$sources from $from',
+      if (sources == 0 && listed) kNoneThatPlayHere else '$sources from $from',
       if (drive > 0) '$drive from $driveSourceLabel',
       if (local > 0) '$local $localSourceLabel',
     ].join(' · ');
@@ -413,13 +427,18 @@ extension _MetaDetailsTvSources on _MetaDetailsScreenState {
   ({String label, List<TvSource> sources}) _tvNothingFound({
     required bool isEpisode,
     required bool hasStreamAddon,
+    required bool listedUnplayable,
   }) {
     final explanation = NoStreamsNotice.explanationOf(
       isEpisode: isEpisode,
       hasStreamAddon: hasStreamAddon,
+      listedUnplayable: listedUnplayable,
     );
     return (
-      label: NoStreamsNotice.titleOf(isEpisode),
+      label: NoStreamsNotice.titleOf(
+        isEpisode,
+        listedUnplayable: listedUnplayable,
+      ),
       sources: [
         if (hasStreamAddon)
           _accountingCard(

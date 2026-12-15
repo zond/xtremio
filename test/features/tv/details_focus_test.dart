@@ -603,6 +603,44 @@ void main() {
       expect(find.byType(TvSourceCard), findsNothing);
     });
 
+    testWidgets('Back from above the streams leaves the screen, though a '
+        'row is open below', (tester) async {
+      // The first group's row is out on arrival. With the remote up on the
+      // chips or the header that row is nothing the viewer walked into,
+      // and a Back press that closed it, below the fold, looked like a
+      // press that did nothing.
+      bool backLeaves() => tester
+          .widgetList<PopScope<dynamic>>(
+            find.byWidgetPredicate((w) => w is PopScope),
+          )
+          .single
+          .canPop;
+      await mountSectioned(tester);
+      expect(sourceCard('Alpha 2160p'), findsOneWidget, reason: 'on arrival');
+      expect(focusIn<TvSourceGroupPill>(), isTrue);
+      expect(backLeaves(), isFalse, reason: 'on the pill, Back is the row\'s');
+
+      await stepUpTo<ChoiceChip>(tester, limit: 4);
+      expect(sourceCard('Alpha 2160p'), findsOneWidget, reason: 'still open');
+      expect(backLeaves(), isTrue, reason: 'above the streams');
+      await systemBack(tester);
+      expect(
+        sourceCard('Alpha 2160p'),
+        findsOneWidget,
+        reason: 'the press was not spent on the row',
+      );
+
+      // Back on the pill, and then in the row, the press is the row's again.
+      for (var i = 0; i < 4 && !focusIn<TvSourceGroupPill>(); i++) {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+      }
+      expect(focusIn<TvSourceGroupPill>(), isTrue);
+      expect(backLeaves(), isFalse);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusIn<TvSourceCard>(), isTrue);
+      expect(backLeaves(), isFalse);
+    });
+
     testWidgets('the order chips take the D-pad, and select picks one', (
       tester,
     ) async {
