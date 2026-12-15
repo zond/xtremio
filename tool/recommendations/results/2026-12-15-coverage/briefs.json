@@ -1,0 +1,1759 @@
+{
+ "tt15047880": {
+  "set": "keys_recent",
+  "model": "openai:gpt-6-luna",
+  "imdb": "tt15047880",
+  "title": "Disclosure Day",
+  "year": 2026,
+  "brief": {
+   "found": true,
+   "title": "Disclosure Day",
+   "year": 2026,
+   "kind": "science-fiction action thriller",
+   "premise": "During a live broadcast, meteorologist Margaret Fairchild begins speaking an unknown language, inadvertently unlocking a decades-old secret. Pursued by powerful government forces, she joins cybersecurity expert Daniel Kellner, and her ability to feel others’ emotions leads them toward a world-changing revelation.",
+   "tone": "Reviewers describe it as a tense, stirring science-fiction thriller, while noting its sentimental detours.",
+   "genres": [
+    "Sci-Fi",
+    "Action",
+    "Thriller"
+   ],
+   "director": [
+    "Steven Spielberg"
+   ],
+   "writers": [
+    "David Koepp",
+    "Steven Spielberg"
+   ],
+   "cast": [
+    "Emily Blunt",
+    "Josh O’Connor",
+    "Colin Firth",
+    "Eve Hewson",
+    "Colman Domingo",
+    "Wyatt Russell"
+   ],
+   "country": [
+    "United States"
+   ],
+   "language": [
+    "English"
+   ],
+   "runtime_minutes": 146,
+   "sources": [
+    "https://www.universalpicturesathome.com/movies/disclosure-day",
+    "https://awards.universalpictures.com/disclosure-day/for-your-consideration",
+    "https://www.bfi.org.uk/sight-and-sound/reviews/disclosure-day-spielbergs-tense-alien-conspiracy-thriller-derailed-sentimental-detours",
+    "https://www.imdb.com/title/tt15047880/fullcredits/writer",
+    "https://www.classification.gov.au/titles/disclosure-day",
+    "https://registers.usfa.gov.ua/view/35036"
+   ]
+  },
+  "seconds": 14.6,
+  "input_tokens": 21702,
+  "output_tokens": 1153,
+  "searches": 2,
+  "urls": [
+   "https://www.gamesradar.com/entertainment/movies/the-25-best-movies-of-2026/",
+   "https://www.creativebloq.com/features/5-ways-steven-spielberg-and-digital-domain-made-aliens-feel-real-in-disclosure-day",
+   "https://www.universalpicturesathome.com/movies/disclosure-day",
+   "https://registers.usfa.gov.ua/view/35036",
+   "https://www.universalpicturesathome.com/press-release/disclosure-day-fact-sheet",
+   "https://www.boxofficemojo.com/title/tt15047880/credits/",
+   "https://sede.mcu.gob.es/CatalogoICAA/en-us/Peliculas/Detalle?pelicula=296525",
+   "https://www.youtube.com/watch?v=aP_uWlVs6-A",
+   "https://tv.apple.com/us/movie/disclosure-day/umc.cmc.1i56xrk36gdembwgd2qfll4qi?ctx_at=6",
+   "https://www.peacocktv.com/stream-movies/disclosure-day?cid=2411evginsdredinbcrownedi339831",
+   "https://www.youtube.com/watch?v=SCYT8vb2siQ",
+   "https://entertainment.latam.com/disclosure-day",
+   "https://www.imdb.com/title/tt15047880/releaseinfo/",
+   "https://www.imdb.com/title/tt15047880/plotsummary/",
+   "https://www.montclairfilm.org/events/disclosureday/",
+   "https://elcinema.com/work/2097925/enrich",
+   "https://camerimage.s3.exea.pl/camerimage_www/assets/toruncamerimage_2026_catalog.pdf#page=21",
+   "https://en.wikipedia.org/wiki/Disclosure_Day",
+   "https://sede.mcu.gob.es/CatalogoICAA/en-us/Peliculas/GetPdf?Pelicula=296525#page=1",
+   "https://sede.mcu.gob.es/CatalogoICAA/es-es/Peliculas/GetPdf?Pelicula=296525#page=1",
+   "https://dgrtc.segob.gob.mx/work/models/DGRTC/Documentos/pdf/Peliculas%20autorizadas/PeliculasAutorizadasDiciembre2025.pdf#page=13",
+   "https://sede.mcu.gob.es/CatalogoICAA/Peliculas/GetPdf?Pelicula=296525#page=1",
+   "https://infoicaa.mcu.es/CatalogoICAA/en-us/Peliculas/GetPdf?Pelicula=296525#page=1",
+   "https://es.wikipedia.org/wiki/El_d%C3%ADa_de_la_revelaci%C3%B3n",
+   "https://ru.wikipedia.org/wiki/%D0%94%D0%B5%D0%BD%D1%8C_%D1%80%D0%B0%D0%B7%D0%BE%D0%B1%D0%BB%D0%B0%D1%87%D0%B5%D0%BD%D0%B8%D1%8F",
+   "https://de.wikipedia.org/wiki/Disclosure_Day_%E2%80%93_Der_Tag_der_Wahrheit",
+   "https://fr.wikipedia.org/wiki/Disclosure_Day",
+   "https://en.wikipedia.org/wiki/Disclosure_Day_%28soundtrack%29",
+   "https://www.reddit.com/r/CineShots/comments/1v3uxr5/disclosure_day_2026/",
+   "https://www.reddit.com/r/CineShots/comments/1vcs587/disclosure_day_2026_dir_steven_spielberg_dop/",
+   "https://www.reddit.com/r/Ijustwatched/comments/1ydwnle/removed/",
+   "https://www.reddit.com/r/CineShots/comments/1v3kusb/disclosure_day_2026_dir_steven_spielberg_dop/",
+   "https://www.reddit.com/r/movies/comments/1u3ic2d/official_discussion_disclosure_day_spoilers/",
+   "https://www.reddit.com/r/Ijustwatched/comments/1uomk7b/ijw_disclosure_day_2026/",
+   "https://www.reddit.com/r/boxoffice/comments/1u3uzph/disclosure_day_rotten_tomatoes_verified_audience/",
+   "https://www.reddit.com/r/Ijustwatched/comments/1uhclqp/ijw_disclosure_day_2026/",
+   "https://www.reddit.com/r/Ijustwatched/comments/1u5ofda/ijw_disclosure_day_2026/",
+   "https://www.reddit.com/r/boxoffice/comments/1u198te/disclosure_day_review_thread/",
+   "https://www.reddit.com/r/Spielberg/comments/1ydh3ns/disclosure_day/",
+   "https://www.reddit.com/r/u_cinephile_corner/comments/1xway10/review_of_disclosure_day_2026/",
+   "https://apnews.com/article/1c7c53aef86850fa4eb4b6097c080424",
+   "https://time.com/article/2026/06/09/disclosure-day-review/",
+   "https://www.theatlantic.com/culture/2026/06/steven-spielberg-alien-movies-disclosure-day-et/687693/?utm_source=apple_news",
+   "https://www.aftenbladet.no/kultur/i/BxbM9Q/steven-spielbergs-disclosure-day-den-moerke-siden-av-e-t",
+   "https://www.lemonde.fr/culture/article/2026/06/10/les-films-a-l-affiche-disclosure-day-the-christophers-le-vertige-une-annee-italienne_6700389_3246.html",
+   "https://omni.se/spielbergs-nya-far-blandade-betyg-habilt-spannande/a/n14bo5",
+   "https://www.imdb.com/title/tt15047880/fullcredits/writer",
+   "https://awards.universalpictures.com/disclosure-day/for-your-consideration",
+   "https://www.youtube.com/watch?v=VCPhAydaRBc",
+   "https://www.bfi.org.uk/sight-and-sound/reviews/disclosure-day-spielbergs-tense-alien-conspiracy-thriller-derailed-sentimental-detours",
+   "https://www.classification.gov.au/titles/disclosure-day",
+   "https://tv.apple.com/us/movie/disclosure-day/umc.cmc.1i56xrk36gdembwgd2qfll4qi?playableId=tvs.sbd.9001%3A1896844187",
+   "https://www.screendaily.com/reviews/disclosure-day-review-emily-blunt-and-josh-oconnor-face-an-astronomical-truth-in-steven-spielbergs-stirring-sci-fi/5217506.article",
+   "https://crewcredits.com/projects/763",
+   "https://www.thedartmouth.com/article/2026/07/konecky-disclosure-day-review",
+   "https://www.timeout.com/movies/disclosure-day-review-2026",
+   "https://www.thewrap.com/creative-content/movies/disclosure-day-review-steven-spielberg/",
+   "https://d130oqd1d1sqmd.cloudfront.net/synopsis/",
+   "https://www.allcinema.net/cinema/pdf/403821#page=1",
+   "https://en.wikipedia.org/wiki/David_Koepp",
+   "https://en.wikipedia.org/wiki/Steven_Spielberg",
+   "https://cad.www.ana.co.jp/skychannel/nov26/top.pdf#page=3",
+   "https://www.broadway.org.uk/sites/default/files/attachments/01_BW_DIGITAL%20PROGRAMME_JUN%2026_compressed.pdf#page=1",
+   "https://fdicfedramp.gov1.qualtrics.com/jfe/file/v2/0b8891419d6db08439ffd4a898b6b8c0126b1b2c71e1f764c024eb01940f822f/8630611158fd04397172fe788be095266a46bab6d8c0e9a03f32a766efcc8e45/F_3HuX5cj4uPU4IRc?staged=1#page=1",
+   "https://www.jdc.quebec/lejournal/PDF-complet/JDC-202606.pdf#page=28",
+   "https://bghjyes5tvivusqb.public.blob.vercel-storage.com/sftp-editions/cmpg180aa0003kw04x2cnsz2a/moscow-pullman-daily-news-2026-06-18.pdf#page=22",
+   "https://www.reddit.com/r/disclosureday/comments/1v370xy/can_someone_explain_a_few_things_about_disclosure/",
+   "https://www.reddit.com/r/oscarrace/comments/1u3fg08/official_discussion_thread_disclosure_day_spoilers/",
+   "https://www.reddit.com/r/universal/comments/1ponuj5/disclosure_day_official_teaser/",
+   "https://www.reddit.com/r/scifi/comments/1x9bqyf/disclosure_day_2026/",
+   "https://www.reddit.com/r/movies/comments/1u195x1/steven_spielbergs_disclosure_day_review_thread/",
+   "https://www.reddit.com/r/oscarrace/comments/1u1967b/disclosure_day_review_thread/",
+   "https://www.reddit.com/r/UFOs/comments/1r0atzb/a_first_look_with_steven_spielberg_disclosure_day/",
+   "https://www.reddit.com/r/Spielberg/comments/1u4sh5c/disclosure_day_my_thoughts_as_a_huge_spielberg/",
+   "https://apnews.com/article/1106f7fcd85aba9debc3b919f2d007cd",
+   "https://www.theatlantic.com/culture/2026/06/disclosure-day-spielberg-movie-review/687474/?utm_source=apple_news",
+   "https://theweek.com/culture-life/film/reviews-disclosure-day-carolina-caroline",
+   "https://www.lemonde.fr/en/culture/article/2026/06/09/steven-spielberg-goes-back-to-the-future-with-disclosure-day_6754286_30.html",
+   "https://www.aftonbladet.se/nojesbladet/film/a/d4kkbo/disclosure-day-har-ar-recensionen",
+   "https://los40.com/2025/12/17/asi-es-disclosure-day-la-nueva-pelicula-de-steven-spielberg/"
+  ],
+  "cost": 0.02235682,
+  "cost_source": "worked out"
+ },
+ "tt27672817": {
+  "set": "no English article",
+  "model": "openai:gpt-6-luna",
+  "engine": null,
+  "imdb": "tt27672817",
+  "title": "In Waves",
+  "year": 2026,
+  "brief": {
+   "found": true,
+   "title": "In Waves",
+   "year": 2026,
+   "kind": "animated feature film",
+   "premise": "Shy teenager AJ meets Kristen, an avid surfer, and falls in love with her. As they share a passion for surfing, they face adversity together.",
+   "tone": "Reviewers describe it as an emotionally tender, idealistic story, with handsome animation and a delicate treatment of grief.",
+   "genres": [
+    "Drama",
+    "Animation",
+    "Romance"
+   ],
+   "director": [
+    "Phuong Mai Nguyen"
+   ],
+   "writers": [
+    "Fanny Burdino",
+    "Samuel Doux",
+    "AJ Dungo"
+   ],
+   "cast": [
+    "Stephanie Hsu",
+    "Will Sharpe",
+    "Lyna Khoudri",
+    "Rio Vega",
+    "Paul Kircher"
+   ],
+   "country": [
+    "Belgium",
+    "France",
+    "Vietnam"
+   ],
+   "language": [
+    "French",
+    "English"
+   ],
+   "runtime_minutes": 90,
+   "sources": [
+    "https://www.imdb.com/title/tt27672817/",
+    "https://www.imdb.com/title/tt27672817/fullcredits/",
+    "https://www.rottentomatoes.com/m/in_waves",
+    "https://www.netflix.com/tudum/articles/in-waves-release-date-cast-photos",
+    "https://www.theguardian.com/film/2026/nov/25/in-waves-review-love-grief-and-surfing-at-heart-of-profoundly-moving-animated-tale",
+    "https://www.screendaily.com/reviews/in-waves-review-french-debut-animation-is-handsome-empathetic-study-of-love-and-grief/5217833.article"
+   ]
+  },
+  "seconds": 19.1,
+  "input_tokens": 21842,
+  "output_tokens": 1586,
+  "searches": 2,
+  "urls": [
+   "https://www.goodto.com/entertainment/streaming-now-in-waves",
+   "https://www.imdb.com/title/tt27672817/fullcredits/",
+   "https://www.rottentomatoes.com/m/in_waves",
+   "https://www.imdb.com/title/tt27672817/?_ssoLoop=1",
+   "https://www.bbfc.co.uk/release/in-waves-q29sbgvjdglvbjpwwc0xmtixnji4",
+   "https://www.streamradar.info/film/in-waves",
+   "https://download.duafile.com/post/in-waves-2026-27672817",
+   "https://www.dyyj.org/309380.html",
+   "https://www.netflix.com/tudum/articles/in-waves-cast-filmmakers-unpack?inapp=true%25",
+   "https://www.youtube.com/watch?v=pzg0OkKku2M",
+   "https://www.reddit.com/r/movieleaks/comments/1yi8hjl/in_waves_2026/",
+   "https://www.imdb.com/fr/title/tt27672817/fullcredits/",
+   "https://subnama.click/fa/posts/in-waves-2026--twr/",
+   "https://evenitto.com/fr/en/movies/in-waves",
+   "https://www.imdb.com/es-es/news/ni66151105/",
+   "https://theamericanfrenchfilmfestival.org/wp-content/uploads/2026/10/dossier-pedagogique-2026.pdf#page=1",
+   "https://images.viff.org/uploads/2026/12/VIFFCentre_Dec04_17_dl_.pdf#page=3",
+   "https://www.youtube.com/watch?v=OC_lUs6Bz8U",
+   "https://festivalcinesevilla.eu/sites/default/files/2026-11/SEFF-Programa%20de%20mano-2026-WEB_v2.pdf#page=41",
+   "https://en.wikipedia.org/wiki/List_of_American_films_of_2026",
+   "https://s3.us-east-1.amazonaws.com/PressReleasesSA/2027_SA_NomineeOnesheet_120326.pdf#page=1",
+   "https://www.animfrance.fr/dwn-ld/single/248#page=1",
+   "https://theemmys.tv/wp-content/uploads/2026/05/2026-Doc-Emmys-Noms-with-names-v-1.1.pdf#page=32",
+   "https://en.wikipedia.org/wiki/In_Waves",
+   "https://fr.wikipedia.org/wiki/In_Waves_%28film%29",
+   "https://en.wikipedia.org/wiki/2026_Annecy_International_Animation_Film_Festival",
+   "https://en.wikipedia.org/wiki/2026_Cannes_Film_Festival",
+   "https://en.wikipedia.org/wiki/In_Waves_and_War",
+   "https://www.reddit.com/r/moviereviews/comments/1tbxvvy/in_waves_cannes_2026/",
+   "https://www.reddit.com/r/oscarrace/comments/1skd9he/cannes_critics_week_lineup_animated_feature_in/",
+   "https://www.tomsguide.com/entertainment/netflix/netflix-is-adding-48-movies-in-december-2026-here-are-the-5-with-the-highest-scores-on-rotten-tomatoes-all-89-percent-or-higher",
+   "https://www.lemonde.fr/cinema/article/2026/07/01/les-films-a-l-affiche-on-l-appelait-robin-des-bois-entroncamento-in-waves_6717385_3476.html",
+   "https://www.lemonde.fr/culture/article/2026/05/13/a-cannes-le-film-d-animation-in-waves-revisite-dans-un-meme-elan-un-amour-perdu-et-l-histoire-du-surf_6688753_3246.html",
+   "https://www.lemonde.fr/culture/article/2026/07/01/dans-le-film-d-animation-in-waves-phuong-mai-nguyen-raconte-une-romance-traversee-par-l-histoire-du-surf_6717467_3246.html",
+   "https://time.com/7330333/in-waves-and-war-documentary-netflix/",
+   "https://www.netflix.com/tudum/articles/in-waves-release-date-cast-photos?inapp=true",
+   "https://www.theguardian.com/film/2026/nov/25/in-waves-review-love-grief-and-surfing-at-heart-of-profoundly-moving-animated-tale",
+   "https://about.netflix.com/en/news/netflix-previews-its-animation-slate-for-2026-and-beyond?pubDate=20260711",
+   "https://www.screendaily.com/reviews/in-waves-review-french-debut-animation-is-handsome-empathetic-study-of-love-and-grief/5217833.article",
+   "https://www.thewrap.com/creative-content/movies/in-waves-review-animated-cannes/",
+   "https://www.rogerebert.com/reviews/in-waves-netflix-movie-review-2026",
+   "https://musesofmedia.ca/2026/12/10/in-waves-review/",
+   "https://cineuropa.org/en/newsdetail/490963/",
+   "https://nextbestpicture.com/in-waves/",
+   "https://inreviewonline.com/2026/11/30/in-waves-review/",
+   "https://www.netflix.com/tudum/features/in-waves-adaptation?inapp=true-65",
+   "https://lefilmfrancais.com/images/CMN3_2026.pdf#page=24",
+   "https://biff.kr/pop/20260918/2026_BIFF_Ticket_Catalogue.pdf?ver=3#page=63",
+   "https://www.miyu.fr/distribution/wp-content/uploads/sites/3/2026/03/BDS_DP.pdf#page=6",
+   "https://www.youtube.com/watch?v=Peu0aLifAUY",
+   "https://www.youtube.com/watch?v=4BkkCZJP_xc",
+   "https://filmneweurope.com/images/FNE%20Critics/Cannes2026critics.pdf#page=4",
+   "https://fr.wikipedia.org/wiki/Phuong_Mai_Nguyen",
+   "https://de.wikipedia.org/wiki/Internationale_Filmfestspiele_von_Cannes_2026",
+   "https://www.reddit.com/r/oscarrace/comments/1th668d/netflix_snaps_up_cannes_critics_weeks_animated/",
+   "https://www.reddit.com/r/IndoFilms/comments/1wqu9kl/netflixs_animated_drama_in_waves_opens_the/",
+   "https://www.reddit.com/r/oscarrace/comments/1skd237/in_waves_animated_feature_premiering_at_cannes/",
+   "https://cadenaser.com/nacional/2026/11/14/la-bola-negra-arrasa-en-los-premios-del-cine-europeo-con-10-nominaciones-cadena-ser/"
+  ],
+  "cost": 0.02258732,
+  "cost_source": "worked out"
+ },
+ "tt32268156 exa": {
+  "set": "OpenRouter probe, engine exa",
+  "model": "openrouter:openai/gpt-6-luna",
+  "engine": "exa",
+  "imdb": "tt32268156",
+  "title": "The Last House",
+  "year": 2026,
+  "brief": {
+   "found": true,
+   "title": "The Last House",
+   "year": 2026,
+   "kind": "Science fiction horror film",
+   "premise": "A family of four is sealed inside their home with no way out. As their resources dwindle, they must work together to survive and face the mysterious threat keeping them trapped.",
+   "tone": "Reviewers describe it as a claustrophobic survival thriller and psychological chamber drama.",
+   "genres": [
+    "Horror",
+    "Mystery",
+    "Thriller"
+   ],
+   "director": [
+    "Louis Leterrier"
+   ],
+   "writers": [
+    "Matthew Robinson"
+   ],
+   "cast": [
+    "Greta Lee",
+    "Wagner Moura",
+    "Riley Chung",
+    "Noah Alexander Sosnowski",
+    "Emma Ho",
+    "Gabriel Barbosa"
+   ],
+   "country": [
+    "United Kingdom",
+    "France",
+    "United States"
+   ],
+   "language": [
+    "English"
+   ],
+   "runtime_minutes": 112,
+   "sources": [
+    "https://www.imdb.com/title/tt32268156/",
+    "https://www.hollywoodreporter.com/movies/movie-reviews/the-last-house-review-greta-lee-wagner-moura-netflix-1236666386/",
+    "https://www.rottentomatoes.com/m/the_last_house_2026",
+    "https://www.netflix.com/tudum/articles/the-last-house-release-date-photos-news"
+   ]
+  },
+  "seconds": 7.9,
+  "input_tokens": 2837,
+  "output_tokens": 715,
+  "searches": null,
+  "urls": [
+   "https://www.imdb.com/title/tt32268156/",
+   "https://www.hollywoodreporter.com/movies/movie-reviews/the-last-house-review-greta-lee-wagner-moura-netflix-1236666386/",
+   "https://www.netflix.com/tudum/articles/the-last-house-release-date-photos-news",
+   "https://en.wikipedia.org/wiki/The_Last_House",
+   "https://www.rottentomatoes.com/m/the_last_house_2026"
+  ],
+  "cost": 0.00771205,
+  "cost_source": "reported"
+ },
+ "tt32268156 native": {
+  "set": "OpenRouter probe, engine native",
+  "model": "openrouter:openai/gpt-6-luna",
+  "engine": "native",
+  "imdb": "tt32268156",
+  "title": "The Last House",
+  "year": 2026,
+  "brief": {
+   "found": true,
+   "title": "The Last House",
+   "year": 2026,
+   "kind": "science-fiction horror feature film",
+   "premise": "Inexplicable forces seal a family of four inside their home. As resources dwindle, they must work together to survive and outwit whatever is keeping them trapped.",
+   "tone": "Reviewers describe it as a grim survival thriller that shifts into sci-fi horror, with critics calling its narrative repetitive and its suspense lacking.",
+   "genres": [
+    "Horror",
+    "Sci-Fi",
+    "Action",
+    "Thriller"
+   ],
+   "director": [
+    "Louis Leterrier"
+   ],
+   "writers": [
+    "Matthew Robinson"
+   ],
+   "cast": [
+    "Greta Lee",
+    "Wagner Moura",
+    "Riley Chung",
+    "Noah Alexander Sosnowski",
+    "Gabriel Barbosa",
+    "Emma Ho"
+   ],
+   "country": [
+    "United Kingdom",
+    "France",
+    "United States"
+   ],
+   "language": [
+    "British English"
+   ],
+   "runtime_minutes": 112,
+   "sources": [
+    "https://www.imdb.com/title/tt32268156/",
+    "https://filmsandfestivals.britishcouncil.org/projects/11817",
+    "https://www.netflix.com/title/81914143",
+    "https://www.rottentomatoes.com/m/the_last_house_2026",
+    "https://www.theguardian.com/film/2026/aug/07/the-last-house-review-thriller-movie"
+   ]
+  },
+  "seconds": 16.3,
+  "input_tokens": 29889,
+  "output_tokens": 1223,
+  "searches": null,
+  "urls": [],
+  "cost": 0.033718575,
+  "cost_source": "reported"
+ },
+ "tt32268156": {
+  "set": "keys_recent",
+  "model": "openai:gpt-6-luna",
+  "imdb": "tt32268156",
+  "title": "The Last House",
+  "year": 2026,
+  "brief": {
+   "found": true,
+   "title": "The Last House",
+   "year": 2026,
+   "kind": "Feature film",
+   "premise": "Inexplicable forces trap a family of four inside their home, where resources begin to run out. They must work together to survive and outsmart whatever is keeping them trapped.",
+   "tone": "Reviewers describe it as a claustrophobic survival thriller, though some find its tone uneven.",
+   "genres": [
+    "Horror",
+    "Science fiction",
+    "Thriller",
+    "Action"
+   ],
+   "director": [
+    "Louis Leterrier"
+   ],
+   "writers": [
+    "Matthew Robinson"
+   ],
+   "cast": [
+    "Greta Lee",
+    "Wagner Moura",
+    "Riley Chung",
+    "Noah Alexander Sosnowski",
+    "Emma Ho",
+    "Gabriel Barbosa"
+   ],
+   "country": [
+    "United Kingdom",
+    "France",
+    "United States"
+   ],
+   "language": [
+    "English"
+   ],
+   "runtime_minutes": 112,
+   "sources": [
+    "https://www.imdb.com/title/tt32268156/",
+    "https://filmsandfestivals.britishcouncil.org/projects/11817",
+    "https://www.netflix.com/title/81914143",
+    "https://www.netflix.com/tudum/articles/the-last-house-release-date-photos-news",
+    "https://www.rottentomatoes.com/m/the_last_house_2026",
+    "https://www.bloody-disgusting.com/reviews/3962668/the-last-house-review-netflixs-high-concept-lockdown-thriller-is-trapped-by-its-own-potential/",
+    "https://www.techradar.com/streaming/netflix/the-last-house-review-this-tedious-thriller-is-the-worst-netflix-movie-of-the-year-and-its-nothing-like-the-trailer-promised"
+   ]
+  },
+  "seconds": 16.4,
+  "input_tokens": 27916,
+  "output_tokens": 1246,
+  "searches": 3,
+  "urls": [
+   "https://filmsandfestivals.britishcouncil.org/projects/11817",
+   "https://www.wikidata.org/wiki/Q134055607",
+   "https://en.wikipedia.org/wiki/The_Last_House",
+   "https://www.rottentomatoes.com/m/the_last_house_2026",
+   "https://nichedb.dev/i/56154710",
+   "https://www.imcdb.org/movie_32268156-The-Last-House.html",
+   "https://www.imdb.com/title/tt32268156/ratings",
+   "https://www.netflix.com/title/81914143?pubDate=20260718",
+   "https://www.imdb.com/title/tt32268156/?_ssoLoop=1",
+   "https://horrorghouls.com/reviews/the-last-house-2026/",
+   "https://www.netflix.com/tudum/articles/the-last-house-release-date-photos-news?inapp=true%25",
+   "https://www.youtube.com/watch?v=MLxgaz2Zp1k",
+   "https://leytonorientforum.co.uk/movies/the-last-house",
+   "https://cinematopedia.com/en/p/la-ultima-casa-2026.html",
+   "https://www.youtube.com/watch?v=VEC-Fyhw0ec",
+   "https://en.wikipedia.org/wiki/List_of_horror_films_of_2026",
+   "https://es.wikipedia.org/wiki/La_%C3%BAltima_casa",
+   "https://static1.squarespace.com/static/5bec7e8d365f028f26ceee33/t/6a5fda64b97c7e4a49f9957f/1784666724731/Team%2BClick_The%2BGuide_Q2_Comics%2B%26%2BSci-Fi_2026.pdf#page=24",
+   "https://www.unitedagents.co.uk/client/david-thackeray/cv/heads_of_department/?token=36a357483bc8#page=1",
+   "https://fr.wikipedia.org/wiki/Le_Dernier_Refuge_%28film%2C_2026%29",
+   "https://en.wikipedia.org/wiki/Yair_Elazar_Glotman",
+   "https://ru.wikipedia.org/wiki/%D0%9F%D0%BE%D1%81%D0%BB%D0%B5%D0%B4%D0%BD%D0%B8%D0%B9_%D0%B4%D0%BE%D0%BC",
+   "https://praesens.com/praesens-pro-presse/katalog/backrooms/regional/de/backrooms-press-kit-dch/#page=35",
+   "https://www.reddit.com/r/movies/comments/1vjv7e6/official_discussion_the_last_house_spoilers/",
+   "https://static1.squarespace.com/static/554cf993e4b0a49321c55407/t/6a8495403646da4c73e8fd71/1787073856734/SCS_260820_00%2BBOOK_web.pdf#page=17",
+   "https://www.reddit.com/r/Ijustwatched/comments/1vj87qx/ijw_the_last_house_2026/",
+   "https://static1.squarespace.com/static/5f5144e1e4b84c73c172fe42/t/60803db8bb54e72b94da6beb/1619017148021/The%2BLast%2BHouse%2BStanding%2BPress%2BKit-2.pdf#page=9",
+   "https://www.reddit.com/r/HorrorMovies/comments/1vi6qn2/the_last_house_is_out_today_anyone_else_checking/",
+   "https://www.reddit.com/r/Ijustwatched/comments/1viz906/ijw_the_last_house_2026/",
+   "https://static1.squarespace.com/static/5f5144e1e4b84c73c172fe42/t/60803db8bb54e72b94da6beb/1619017148021/The%2BLast%2BHouse%2BStanding%2BPress%2BKit-2.pdf#page=2",
+   "https://www.reddit.com/r/HorrorMovies/comments/1u5xzyc/official_poster_for_louis_leterriers_the_last/",
+   "https://www.reddit.com/r/movies/comments/1u6fyiv/the_last_house_greta_lee_and_wagner_moura/",
+   "https://www.reddit.com/r/horror/comments/1vno6zm/the_last_house_impressions/",
+   "https://www.reddit.com/r/antiai/comments/1vixb6y/ai_generated_movie_scripts/",
+   "https://www.reddit.com/r/Filme/comments/1vmk34a/the_last_house_2026_ein_komischer_watch_oder_was/",
+   "https://www.reddit.com/r/movies/comments/1v5japm/new_poster_for_scifi_thriller_the_last_house/",
+   "https://www.reddit.com/r/moviereviews/comments/1vjxu02/the_last_house_2026_a_pale_imitation_of_stephen/",
+   "https://www.reddit.com/r/de_netflix/comments/1vm8n85/the_last_house_2026_ein_komischer_watch_oder_was/",
+   "https://time.com/article/2026/08/07/the-last-house-ending/",
+   "https://www.gamesradar.com/entertainment/horror-movies/our-favorite-film-critic-hideo-kojima-compares-netflixs-new-low-rated-horror-movie-to-death-stranding/",
+   "https://apnews.com/article/dfa7f10a03a09dfd0a044f1c30aebba9",
+   "https://www.tomsguide.com/entertainment/netflix/3-new-to-netflix-thriller-movies-to-watch-this-week-including-a-masterpiece-murder-mystery-from-the-director-of-fight-club-and-gone-girl-august-13-19",
+   "https://www.cinemablend.com/streaming-news/last-house-reviews-netflix-greta-lee",
+   "https://www.thedailybeast.com/obsessed/the-last-house-netflixs-terrifying-new-thriller-traps-you-inside-forever/",
+   "https://www.cinemablend.com/streaming-news/fans-three-specific-pride-and-prejudice-complaints-jack-lowden-emma-corrin-olivia-colman-jane-austen-adaptation",
+   "https://www.tomsguide.com/entertainment/netflix/3-new-to-netflix-thriller-movies-to-watch-this-week-including-one-of-the-darkest-films-of-the-last-5-years-dec-10-16",
+   "https://www.tomsguide.com/entertainment/netflix/netflixs-new-no-1-series-is-trinity-here-are-5-better-thriller-shows-to-watch-instead",
+   "https://www.theatlantic.com/culture/2026/12/letterboxd-explained-sale-new-york-times/689708/?utm_source=openai",
+   "https://www.theguardian.com/film/2026/aug/07/the-last-house-review-thriller-movie",
+   "https://www.rogerebert.com/reviews/the-last-house-netflix-movie-review-2026",
+   "https://film.one/film/the-last-house",
+   "https://bloody-disgusting.com/reviews/3962668/the-last-house-review-netflixs-high-concept-lockdown-thriller-is-trapped-by-its-own-potential/",
+   "https://www.techradar.com/streaming/netflix/the-last-house-review-this-tedious-thriller-is-the-worst-netflix-movie-of-the-year-and-its-nothing-like-the-trailer-promised",
+   "https://www.tomsguide.com/entertainment/netflix/netflixs-new-sci-fi-thriller-movie-could-have-been-the-streamers-best-movie-of-the-year-but-the-watered-down-finale-sinks-it",
+   "https://www.metacritic.com/movie/the-last-house/",
+   "https://www.nme.com/reviews/film-reviews/the-last-house-review-netflix-greta-lee-wagner-moura-3961219",
+   "https://www.thewrap.com/creative-content/movies/the-last-house-review-netflix-wagner-moura-greta-lee/",
+   "https://www.whats-on-netflix.com/what-to-watch/the-last-house-review-netflixs-new-suburban-sci-fi-creature-feature-packs-heart-and-mystery/",
+   "https://www.youtube.com/watch?v=NquPP3NoVaI",
+   "https://pt.wikipedia.org/wiki/A_%C3%9Altima_Casa_%282026%29",
+   "https://de.wikipedia.org/wiki/The_Last_House",
+   "https://mvd.cloud/press/ARROW/BOOKLETS/THE_LAST_HOUSE_ON_THE_LEFT_BOOKLET_WATERMARKED.pdf#page=11",
+   "https://www.reddit.com/r/netflix/comments/1vp8am5/the_last_house/",
+   "https://www.reddit.com/r/TvShows_Movies/comments/1vm0nkz/the_last_house_2026/",
+   "https://www.reddit.com/r/u_cinephile_corner/comments/1vl0gfl/movie_review_of_the_last_house_2026/"
+  ],
+  "cost": 0.0334146,
+  "cost_source": "worked out"
+ },
+ "tt33219707": {
+  "set": "no English article",
+  "model": "openai:gpt-6-luna",
+  "engine": null,
+  "imdb": "tt33219707",
+  "title": "40 Dates and 40 Nights",
+  "year": 2026,
+  "brief": {
+   "found": true,
+   "title": "40 Dates and 40 Nights",
+   "year": 2026,
+   "kind": "Feature film",
+   "premise": "Burned out on dating, Leah accepts her grandmother's challenge to go on 40 dates in 40 nights in exchange for a year's rent. Amid awkward dinners and unexpected sparks, she discovers that she may be her own biggest obstacle to finding love.",
+   "tone": "Reviewers describe it as a frothy but predictable romantic comedy, with likable characters and a familiar, warm feel.",
+   "genres": [
+    "Romance",
+    "Comedy"
+   ],
+   "director": [
+    "Andy Delaney"
+   ],
+   "writers": [
+    "Sarah \"Howie\" Howard"
+   ],
+   "cast": [
+    "Bailee Madison",
+    "Joel Courtney",
+    "Annie Potts",
+    "Jai Rodriguez",
+    "Jack Schumacher",
+    "Luxy Banner"
+   ],
+   "country": [
+    "United States"
+   ],
+   "language": [
+    "English"
+   ],
+   "runtime_minutes": 101,
+   "sources": [
+    "https://www.imdb.com/title/tt33219707/",
+    "https://www.rottentomatoes.com/m/40_dates_and_40_nights",
+    "https://www.commonsensemedia.org/movie-reviews/40-dates-and-40-nights"
+   ]
+  },
+  "seconds": 7.8,
+  "input_tokens": 21029,
+  "output_tokens": 799,
+  "searches": 2,
+  "urls": [
+   "https://www.imdb.com/title/tt33219707/",
+   "https://www.rottentomatoes.com/m/40_dates_and_40_nights",
+   "https://tv.apple.com/us/movie/40-dates-and-40-nights/umc.cmc.6fvlb7tfnj4simi5g0y28u9h9?ctx_at=6",
+   "https://www.400talents.com/en/projects/40-dates-and-40-nights",
+   "https://www.rottentomatoes.com/m/40_dates_and_40_nights/cast-and-crew",
+   "https://www.imdb.com/title/tt33219707/releaseinfo/",
+   "https://www.fandango.com/40-dates-and-40-nights-2026-245979/movie-overview",
+   "https://www.the-numbers.com/movie/40-Dates-and-40-Nights-%282026%29",
+   "https://www.commonsensemedia.org/movie-reviews/40-dates-and-40-nights",
+   "https://www.imdb.com/title/tt33219707/ratings/",
+   "https://elcinema.com/en/work/2100382/enrich",
+   "https://pro.imdb.com/title/tt33219707?rf=cons_nm_filmo",
+   "https://en.wikipedia.org/wiki/List_of_American_films_of_2026",
+   "https://www.youtube.com/watch?v=12vMdt4cYko",
+   "https://www.youtube.com/watch?v=Lde5KNe2nJU",
+   "https://www.criterionpic.com/CPL/mm/criterion_titles.pdf#page=4",
+   "https://ousurvey.qualtrics.com/jfe/file/v2/74bb556cb7201394aea673f3aa86aa9c506552f24cb49add04a697babe0315be/1539a9651e9fc1cb23d10057fa8a1f8579eecc7402a25d8be6358493fca8a15b/F_2s5P1l6d6CxvqQt?staged=1#page=1",
+   "https://ousurvey.qualtrics.com/jfe/file/v2/74bb556cb7201394aea673f3aa86aa9c506552f24cb49add04a697babe0315be/1539a9651e9fc1cb23d10057fa8a1f8579eecc7402a25d8be6358493fca8a15b/F_2s5P1l6d6CxvqQt?staged=1#page=4",
+   "https://ousurvey.qualtrics.com/jfe/file/v2/74bb556cb7201394aea673f3aa86aa9c506552f24cb49add04a697babe0315be/1539a9651e9fc1cb23d10057fa8a1f8579eecc7402a25d8be6358493fca8a15b/F_2s5P1l6d6CxvqQt?staged=1#page=3",
+   "https://ousurvey.qualtrics.com/jfe/file/v2/74bb556cb7201394aea673f3aa86aa9c506552f24cb49add04a697babe0315be/1539a9651e9fc1cb23d10057fa8a1f8579eecc7402a25d8be6358493fca8a15b/F_2s5P1l6d6CxvqQt?staged=1#page=8",
+   "https://ousurvey.qualtrics.com/jfe/file/v2/74bb556cb7201394aea673f3aa86aa9c506552f24cb49add04a697babe0315be/1539a9651e9fc1cb23d10057fa8a1f8579eecc7402a25d8be6358493fca8a15b/F_2s5P1l6d6CxvqQt?staged=1#page=7"
+  ],
+  "cost": 0.02211252,
+  "cost_source": "worked out"
+ },
+ "tt35856133": {
+  "set": "no English article",
+  "model": "openai:gpt-6-luna",
+  "engine": null,
+  "imdb": "tt35856133",
+  "title": "De Gaulle: Liberté",
+  "year": 2026,
+  "brief": {
+   "found": true,
+   "title": "De Gaulle: Liberté",
+   "year": 2026,
+   "kind": "French docudrama",
+   "premise": "In 1943–1944, General de Gaulle must unite a divided Resistance to free France. He also fights to establish his legitimacy with the Allies.",
+   "tone": "Reviewers describe it as fun and rollicking, with pacy storytelling and energetic action spectacles.",
+   "genres": [
+    "History",
+    "War"
+   ],
+   "director": [
+    "Antonin Baudry"
+   ],
+   "writers": [
+    "Antonin Baudry",
+    "Julian T. Jackson",
+    "Bérénice Vila"
+   ],
+   "cast": [
+    "Simon Abkarian",
+    "Niels Schneider",
+    "Anamaria Vartolomei",
+    "Félix Kysyl",
+    "Thierry Lhermitte",
+    "Karim Leklou"
+   ],
+   "country": [
+    "France"
+   ],
+   "language": [
+    "French"
+   ],
+   "runtime_minutes": 157,
+   "sources": [
+    "https://www.imdb.com/title/tt35856133/",
+    "https://lsf.go.id/en/film/de-gaulle-liberte/1553",
+    "https://www.timeout.com/movies/de-gaulle-liberte-review-2026"
+   ]
+  },
+  "seconds": 15.1,
+  "input_tokens": 21715,
+  "output_tokens": 1366,
+  "searches": 2,
+  "urls": [
+   "https://www.imdb.com/title/tt35856133",
+   "https://www.imdb.com/title/tt35856133/fullcredits/",
+   "https://www.ifco.ie/en/ifco/pages/DC182AEB00367D6B",
+   "https://international.pathefilms.com/en/movies/de-gaulle-liberte/",
+   "https://lsf.go.id/en/film/de-gaulle-liberte/1553",
+   "https://tv.apple.com/us/movie/de-gaulle-liberte/umc.cmc.2r0gjiwrdphqaqxunqnikuxzi",
+   "https://www.bbfc.co.uk/release/de-gaulle-liberte-q29sbgvjdglvbjpwwc0xmtiwmjm0",
+   "https://www.imdb.com/de/title/tt35856133/",
+   "https://en.wikipedia.org/wiki/De_Gaulle_%282026_film%29",
+   "https://mooveedb.com/movie/2026/de-gaulle-liberte-tt35856133",
+   "https://evenitto.com/gb/en/movies/de-gaulle-liberte",
+   "https://pro.imdb.com/title/tt35856133?rf=mojo_rl_summary",
+   "https://lsf.go.id/film/de-gaulle-liberte/1544",
+   "https://www.youtube.com/watch?v=J6MRNchmZkY",
+   "https://www.youtube.com/watch?v=qHfhN82RvcM",
+   "https://fr.wikipedia.org/wiki/La_Bataille_de_Gaulle_%3A_J%27%C3%A9cris_ton_nom",
+   "https://www.derbyquad.co.uk/application/files/8317/9560/0962/Final_December_Film_Brochure.pdf#page=9",
+   "https://www.filmbythesea.nl/app/uploads/2026/08/260826_PROGRAMMAKRANT_FBTS_2026_digitaal.pdf#page=7",
+   "https://pontsaintemarie.cinemas-utopia.org/wp-content/uploads/2026/12/Pont-Sainte-Marie-041-1.pdf#page=30",
+   "https://www.institut-francais.org.uk/?download_weekly_calendar=1#page=1",
+   "https://wff.pl/cdn/documents/wiff_gazetka.pdf#page=22",
+   "https://fr.wikipedia.org/wiki/La_Bataille_de_Gaulle_%3A_L%27%C3%82ge_de_fer",
+   "https://panneau-pocket.s3.gra.perf.cloud.ovh.net/source/sign_pdf/11004204906a291c441eccf3.08494029-1781079108.pdf#page=2",
+   "https://es.wikipedia.org/wiki/Niels_Schneider",
+   "https://www.reddit.com/r/FrancePirate/comments/1xcuay1/trouver_film/",
+   "https://www.reddit.com/r/PeriodDramas/comments/1yjfy6w/la_bataille_de_gaulle_pt1_and_pt2_faithful/",
+   "https://www.reddit.com/r/france/comments/1xrjux7/de_gaulle_liberté_timecodes_des_scènes_de_torture/",
+   "https://www.reddit.com/r/CineSeries/comments/1y21kj1/antonin_baudry_writerdirector_of_de_gaulle_a/",
+   "https://www.reddit.com/r/CineworldUnlimited/comments/1w6lr7l/de_gaulle_part_2/",
+   "https://www.theguardian.com/film/2026/sep/17/de-gaulle-liberte-review-biopic-of-conquering-french-war-hero-reaches-his-imperial-era",
+   "https://www.timeout.com/movies/de-gaulle-liberte-review-2026",
+   "https://www.imdb.com/title/tt35856133/externalreviews/",
+   "https://foreignpolicy.com/2026/11/25/review-de-gaulle-film-resistance-liberte-world-war-ii/",
+   "https://foreignpolicy.com/2026/11/25/review-de-gaulle-film-resistance-liberte-world-war-ii/?tpcc=recirc_latest062921",
+   "https://www.imdb.com/name/nm4422007/news/",
+   "https://film.one/film/de-gaulle-liberte",
+   "https://inreviewonline.com/2026/12/01/de-gaulle-liberte-review/",
+   "https://cineuropa.org/en/newsdetail/492818/en/news/cat/intsale/8988/",
+   "https://email.foreignpolicy.com/2026/11/25/review-de-gaulle-film-resistance-liberte-world-war-ii/?tpcc=recirc_trending062921",
+   "https://petekirkpatrickreviews.wordpress.com/2026/09/24/film-de-gaulle-liberte-2026-antonin-baudry/",
+   "https://www.youtube.com/watch?v=szF4E3Q4bgM",
+   "https://viry-chatillon.fr/app/uploads/1/2026/05/programme-calypso-du-27-mai-au-9-juin-2026.pdf#page=5",
+   "https://lhemicycle.com/wp-content/uploads/2025/11/Hemicycle_503.pdf#page=81",
+   "https://eduscol.education.gouv.fr/sites/default/files/document/fcanalysememoiresdeguerre-degaulle1334190pdf-85899.pdf#page=1",
+   "https://3cines.vitry94.fr/fileadmin/3cines.vitry94.fr/MEDIA/programme/04-programme-3Cines-juil-aout-2020.pdf#page=5",
+   "https://www.reddit.com/r/CinemaFrancais/comments/1xrjvdq/de_gaulle_liberté_timecodes_des_scènes_de_torture/",
+   "https://fr.wikipedia.org/wiki/Fernand_Bonnier_de_La_Chapelle"
+  ],
+  "cost": 0.02246462,
+  "cost_source": "worked out"
+ },
+ "tt36363971": {
+  "set": "no English article",
+  "model": "openai:gpt-6-luna",
+  "engine": null,
+  "imdb": "tt36363971",
+  "title": "Mexicali",
+  "year": 2026,
+  "brief": {
+   "found": true,
+   "title": "Mexicali",
+   "year": 2026,
+   "kind": "Action thriller",
+   "premise": "Former fighter Joe helps run his partner Estrella’s farm in Mexico and enters underground fights to pay the workers. When Chavez’s gang attacks, Joe must defend himself and Marco.",
+   "tone": "Reviewers describe it as an entertaining action film with plenty of action and stunts, and as a well-made, satisfying pick for action fans.",
+   "genres": [
+    "Action",
+    "Crime",
+    "Drama",
+    "Martial Arts"
+   ],
+   "director": [
+    "Luke LaFontaine"
+   ],
+   "writers": [
+    "Jesse V. Johnson"
+   ],
+   "cast": [
+    "Bren Foster",
+    "Tania Raymonde",
+    "Plutarco Haza",
+    "Kris Van Damme",
+    "Louis Mandylor",
+    "Edgar de Santiago"
+   ],
+   "country": [
+    "United States"
+   ],
+   "language": [
+    "English"
+   ],
+   "runtime_minutes": 99,
+   "sources": [
+    "https://www.imdb.com/title/tt36363971/",
+    "https://www.samuelgoldwynfilms.com/press-detail/?filmname=mexicali",
+    "https://www.rottentomatoes.com/m/mexicali_2026",
+    "https://tv.apple.com/us/movie/mexicali/umc.cmc.wcc2zv3xazjcoekip8x15hrw"
+   ]
+  },
+  "seconds": 10.5,
+  "input_tokens": 21554,
+  "output_tokens": 1058,
+  "searches": 2,
+  "urls": [
+   "https://www.imdb.com/title/tt36363971",
+   "https://www.samuelgoldwynfilms.com/press-detail/?filmname=mexicali",
+   "https://www.imdb.com/title/tt36363971/releaseinfo/",
+   "https://www.rottentomatoes.com/m/mexicali_2026",
+   "https://www.imdb.com/es/title/tt36363971/",
+   "https://tv.apple.com/us/movie/mexicali/umc.cmc.wcc2zv3xazjcoekip8x15hrw",
+   "https://pro.imdb.com/title/tt36363971/",
+   "https://www.imdb.com/title/tt36363971/?bypassRefViewPref=1",
+   "https://watchmov.com/es/peliculas/movie-1636891-mexicali",
+   "https://www.imdb.com/title/tt36363971/ratings/",
+   "https://www.imdb.com/es-es/title/tt36363971/fullcredits/",
+   "https://films.waploaded.com/movie/885909/mexicali-2026",
+   "https://www.youtube.com/watch?v=9AkozvR_n2k",
+   "https://www.youtube.com/watch?v=UhRept8r2qc",
+   "https://ru.wikipedia.org/wiki/%D0%9C%D0%B5%D0%BA%D1%81%D0%B8%D0%BA%D0%B0%D0%BB%D0%B8_%28%D1%84%D0%B8%D0%BB%D1%8C%D0%BC%2C_2026%29",
+   "https://www.imcine.gob.mx/media/2026/5/cm-2026_compressed-file_69fe400872511.pdf#page=61",
+   "https://www.imcine.gob.mx/media/2026/6/cinemamexico-2026-file_6a289abb10919.pdf#page=61",
+   "https://www.imcine.gob.mx/media/2025/2/cm-2025-v3.pdf#page=6",
+   "https://en.wikipedia.org/wiki/Jesse_V._Johnson",
+   "https://repositorioinstitucional.uabc.mx/server/api/core/bitstreams/47bae3bf-e680-4843-9ce9-4fcba80be0aa/content#page=105",
+   "https://www.bajacalifornia.gob.mx/Documentos/quintoinforme/Desarrollo%20Econ%C3%B3mico%20y%20Sostenible%20P7.pdf#page=12",
+   "https://en.wikipedia.org/wiki/Mexicali",
+   "https://www.filmmaudit.org/_files/ugd/33eb33_f8f3659a831640b9abfc939f479a13bf.pdf#page=12",
+   "https://es.wikipedia.org/wiki/Mexicali",
+   "https://es.wikipedia.org/wiki/El_cocinero_chino",
+   "https://en.wikipedia.org/wiki/Mexicali_Rose",
+   "https://apnews.com/article/0a030c90e73f7ff41a212b2079609633",
+   "https://elpais.com/mexico/2026-09-30/marina-del-pilar-avila-socia-hasta-hace-tres-anos-en-la-empresa-de-su-exposo-sancionada-por-estados-unidos-por-nexos-criminales.html",
+   "https://elpais.com/mexico/2026-10-26/fuerzas-federales-detienen-en-mexicali-al-isra-operador-regional-de-los-rusos.html",
+   "https://elpais.com/mexico/2026-03-27/elma-correa-si-yo-fuera-hombre-o-si-yo-fuera-blanca-hubiera-ganado-este-premio-hace-15-anos.html",
+   "https://elpais.com/mexico/2026-07-28/detenido-el-exjefe-policial-de-mexicali-por-desaparicion-forzada-y-el-denuncia-una-persecucion-politica.html",
+   "https://elpais.com/mexico/2026-05-05/la-fiscalia-de-baja-california-acusa-de-homicidio-a-una-madre-que-dejo-12-horas-a-su-bebe-dentro-de-un-coche.html"
+  ],
+  "cost": 0.02229452,
+  "cost_source": "worked out"
+ },
+ "tt36958312": {
+  "set": "keys_recent",
+  "model": "openai:gpt-6-luna",
+  "imdb": "tt36958312",
+  "title": "The Devil's Mouth",
+  "year": 2026,
+  "brief": {
+   "found": true,
+   "title": "The Devil's Mouth",
+   "year": 2026,
+   "kind": "Survival horror thriller",
+   "premise": "A group of college friends on an adventure in Thailand become trapped in submerged caves with a dangerous predator. As oxygen runs low, past conflicts surface as they fight to survive.",
+   "tone": "Reviewers describe it as a claustrophobic, solidly entertaining B-movie, while some find it forgettable and lacking tension.",
+   "genres": [
+    "Survival",
+    "Horror",
+    "Thriller"
+   ],
+   "director": [
+    "Jeff Wadlow"
+   ],
+   "writers": [
+    "Aja Gabel",
+    "Myung Joh Wesner"
+   ],
+   "cast": [
+    "Kathryn Newton",
+    "Lana Condor",
+    "Nico Hiraga",
+    "Gavin Casalegno",
+    "Tommi Rose",
+    "Tayme Thapthimthong"
+   ],
+   "country": [
+    "United States"
+   ],
+   "language": [
+    "English"
+   ],
+   "runtime_minutes": 106,
+   "sources": [
+    "https://www.imdb.com/title/tt36958312/",
+    "https://www.rottentomatoes.com/m/the_devils_mouth",
+    "https://www.theguardian.com/film/2026/jul/29/the-devils-mouth-review-amazon-shark-thriller",
+    "https://www.rogerebert.com/reviews/the-devils-mouth-movie-review-2026"
+   ]
+  },
+  "seconds": 10.7,
+  "input_tokens": 21597,
+  "output_tokens": 811,
+  "searches": 2,
+  "urls": [
+   "https://www.imdb.com/title/tt36958312/",
+   "https://www.rottentomatoes.com/m/the_devils_mouth",
+   "https://tv.apple.com/us/movie/the-devils-mouth/umc.cmc.1jvf7332kh2hgdxwcwro1l0j7",
+   "https://www.imdb.com/title/tt36958312/?reasonForLanguagePrompt=language_preference_mismatch",
+   "https://mooveedb.com/movie/2026/the-devil-s-mouth-tt36958312",
+   "https://neodb.social/movie/6KSs9vjF5fta3CoxQIxOTL",
+   "https://www.fzuploads.com/movie-The%20Devils%20Mouth%202026--hmp4.htm",
+   "https://en.wikipedia.org/wiki/The_Devil%27s_Mouth",
+   "https://www.ufa067.net/movies/the-devils-mouth",
+   "https://www.imdb.com/title/tt36958312/companycredits/",
+   "https://www.primevideo.com/detail/0STZE8PTP4X3KY6LTBU93B8OE1?tr=la",
+   "https://www.imdb.com/es-es/title/tt36958312/",
+   "https://www.imdb.com/title/tt36958312/parentalguide/",
+   "https://www.youtube.com/watch?v=2bp4Viru6Xc",
+   "https://www.youtube.com/watch?v=_g7Qp8yPSbU",
+   "https://ru.wikipedia.org/wiki/%D0%9F%D0%B0%D1%81%D1%82%D1%8C_%D0%B4%D1%8C%D1%8F%D0%B2%D0%BE%D0%BB%D0%B0",
+   "https://en.wikipedia.org/wiki/List_of_Amazon_MGM_Studios_films",
+   "https://en.wikipedia.org/wiki/List_of_horror_films_of_2026",
+   "https://en.wikipedia.org/wiki/List_of_thriller_films_of_the_2020s",
+   "https://de.wikipedia.org/wiki/The_Devil%E2%80%99s_Mouth_%E2%80%93_Der_Teufelsschlund",
+   "https://static1.squarespace.com/static/5bec7e8d365f028f26ceee33/t/68cb584612ce59386b5ef19b/1758156870877/Team%2BClick_The%2BGuide_Q3_Horror_2025.pdf#page=17",
+   "https://www.thefraser.com/pdfs/gekkan-fraser-2026-09.pdf#page=4",
+   "https://www.independenttalent.com/wp-admin/admin-ajax.php?action=get_clients_cv_pdf&client_id=32134#page=1",
+   "https://c.ekstatic.net/ecl/documents/inflight-entertainment/ice-magazine-november-2026.pdf#page=9",
+   "https://www.reddit.com/r/moviecritic/comments/1v9zqwq/the_devils_mouth_2026_prime_videos_new_shark_movie/",
+   "https://time.com/article/2026/07/29/devils-mouth-ending/",
+   "https://www.tomsguide.com/entertainment/prime-video/prime-videos-new-shark-thriller-movie-has-one-big-problem-lurking-beneath-the-surface-and-its-not-the-shark",
+   "https://los40.com/2026/07/09/todos-los-actores-y-personajes-de-la-boca-del-diablo-la-esperada-pelicula-de-terror-psicologico-que-llega-a-prime-video/",
+   "https://www.enotes.com/topics/cay/questions/hubs/phillips-journey-from-helplessness-to-independence/pdf#page=4",
+   "https://cdn.bookey.app/files/pdf/book/en/timothy-of-the-cay.pdf#page=53",
+   "https://www.rogerebert.com/reviews/the-devils-mouth-movie-review-2026",
+   "https://www.theguardian.com/film/2026/jul/29/the-devils-mouth-review-amazon-shark-thriller",
+   "https://www.metacritic.com/movie/the-devils-mouth/",
+   "https://arwinreviews.com/r/the-devil-s-mouth-2026/",
+   "https://www.filmaffinity.com/en/film666876.html",
+   "https://www.latimes.com/entertainment-arts/story/2026-07-29/the-devils-mouth-review-amazon-kathryn-newton-lana-condor",
+   "https://www.metacritic.com/movie/the-devils-mouth/?ftag=MCD-06-10aaa0f&jw_start=%7Bseek_to_second_number%7D",
+   "https://bloody-disgusting.com/reviews/3961367/the-devils-mouth-review-kathryn-newton-leads-the-summers-best-shark-movie/",
+   "https://tollbit.forbes.com/sites/sabrinareed/2026/07/29/the-devils-mouth-review-a-shark-thriller-thatll-keep-you-hooked/",
+   "https://www.youtube.com/watch?v=k3ODZKhYk2M",
+   "https://www.mattpais.com/movie-reviews/2026/8/8/devils-mouth-review",
+   "https://www.youtube.com/watch?v=pwIxeFFJFA8",
+   "https://fr.wikipedia.org/wiki/La_Bouche_du_Diable",
+   "https://it.wikipedia.org/wiki/La_bocca_del_diavolo",
+   "https://www.reddit.com/r/movieinfopost_dev/comments/1ven78o/the_devils_mouth_2026_66710/",
+   "https://www.tomsguide.com/entertainment/movies/7-top-new-movies-to-stream-this-week-on-netflix-hbo-max-hulu-and-more-including-one-of-the-years-best-films-with-a-pair-of-the-odyssey-stars-july-28-august-3",
+   "https://www.tomsguide.com/entertainment/netflix/netflix-just-added-one-of-the-best-shark-movies-of-the-past-decade-and-this-survival-thriller-has-some-serious-bite",
+   "https://cultmtl.com/wp-content/uploads/2026/04/Cult-MTL-April-2026.pdf#page=20",
+   "https://los40.com/2026/07/09/si-te-gustaron-tiburon-o-a-47-metros-te-va-a-encantar-esta-nueva-pelicula-de-prime-video/",
+   "https://www.austrianfilms.com/jart/prj3/afc-new/data/uploads/presse/thedevilsbath_review_thehollywoodreporter_2024-02-21_1202471.pdf#page=2",
+   "https://www.reddit.com/r/GearsOfWars/comments/1vhc6t7/gears_of_wars_gavin_casalegno_enough_said_the/",
+   "https://www.acau.gub.uy/innovaportal/file/832/1/vs-fantastic-vs2026_v06.pdf#page=15",
+   "https://www.reddit.com/r/GearsOfWars/comments/1va0p4n/gears_of_wars_no_turning_this_boat_around_the/",
+   "https://www.reddit.com/r/GameProfessional/comments/1vi3bh3/game_professional_the_pda_in_thailand_goes_crazy/",
+   "https://www.reddit.com/r/Tekkens/comments/1vhc6ss/tekkens_gavin_casalegno_enough_said_the_devils/",
+   "https://static1.squarespace.com/static/5bec7e8d365f028f26ceee33/t/6abfdbb98ce6b622cb2a0010/1790958521770/Team%2BClick_The%2BGuide_Q3_Horror_2026.pdf#page=14",
+   "https://www.reddit.com/r/HaloInfinity/comments/1va0p4w/halo_infinity_no_turning_this_boat_around_the/",
+   "https://www.reddit.com/r/HaloInfinity/comments/1vhc6td/halo_infinity_gavin_casalegno_enough_said_the/",
+   "https://www.reddit.com/r/Tekkens/comments/1va0p4f/tekkens_no_turning_this_boat_around_the_devils/",
+   "https://www.reddit.com/r/GameProfessional/comments/1va0p2v/game_professional_no_turning_this_boat_around_the/",
+   "https://www.reddit.com/r/247videogame/comments/1vhc6rw/247_video_game_gavin_casalegno_enough_said_the/",
+   "https://www.reddit.com/r/GameProfessional/comments/1vhc6re/game_professional_gavin_casalegno_enough_said_the/",
+   "https://www.reddit.com/r/247videogame/comments/1va0p3f/247_video_game_no_turning_this_boat_around_the/"
+  ],
+  "cost": 0.02217532,
+  "cost_source": "worked out"
+ },
+ "tt37027309": {
+  "set": "no English article",
+  "model": "openai:gpt-6-luna",
+  "engine": null,
+  "imdb": "tt37027309",
+  "title": "Therapy Done Right",
+  "year": 2026,
+  "brief": {
+   "found": true,
+   "title": "Therapy Done Right",
+   "year": 2026,
+   "kind": "feature film",
+   "premise": "A renowned psychoanalyst who has lost faith in traditional therapy secretly intervenes in his patients’ lives, with remarkable results. His methods are tested when a creatively blocked writer enters his practice.",
+   "tone": "Reviewers describe it as a cutting Argentine dark comedy.",
+   "genres": [
+    "Comedy",
+    "Drama"
+   ],
+   "director": [
+    "Hernán Goldfrid"
+   ],
+   "writers": [
+    "Emanuel Diez"
+   ],
+   "cast": [
+    "Ricardo Darín",
+    "Diego Peretti",
+    "Antonia Bengoechea",
+    "Inés Efron",
+    "Andrea Politti",
+    "Patricia Echegoyen"
+   ],
+   "country": [
+    "Argentina"
+   ],
+   "language": [
+    "Spanish"
+   ],
+   "runtime_minutes": 98,
+   "sources": [
+    "https://www.imdb.com/title/tt37027309/",
+    "https://www.imdb.com/title/tt37027309/fullcredits/",
+    "https://www.rottentomatoes.com/m/therapy_done_right",
+    "https://sansebastianfestival.com/2026/secciones_y_peliculas/otras_actividades/7/741032/es"
+   ]
+  },
+  "seconds": 7.3,
+  "input_tokens": 12923,
+  "output_tokens": 639,
+  "searches": 1,
+  "urls": [
+   "https://www.imdb.com/title/tt37027309",
+   "https://www.imdb.com/title/tt37027309/fullcredits/",
+   "https://www.rottentomatoes.com/m/therapy_done_right",
+   "https://sansebastianfestival.com/2026/secciones_y_peliculas/otras_actividades/7/741032/es",
+   "https://media.netflix.com/en/only-on-netflix/82027563",
+   "https://www.filmdraft.co/movies/therapy-done-right",
+   "https://latestnetflix.com/movies/1487317-therapy-done-right",
+   "https://www.imdb.com/title/tt37027309/news/",
+   "https://ottweek.com/title/movie/1487317-therapy-done-right",
+   "https://tvmv.online/v/therapy-done-right",
+   "https://fanart.tv/movie/1487317/therapy-done-right/",
+   "https://www.flickchart.com/movie/therapy-done-right/credits",
+   "https://www.allcinema.net/cinema/pdf/408151#page=1",
+   "https://www.staff.ces.funai.edu.ng/textbook-solutions/browse/_pdfs/Clinically_Oriented_Anatomy_Moore_7th.pdf#page=1",
+   "https://www.crimeandjustice.org.uk/sites/default/files/PSJ%20255%2C%20Psychological%20therapies.pdf#page=5",
+   "https://imp.dayawisesa.com/wp-content/uploads/2023/08/How_to_Be_Sad.pdf#page=177",
+   "https://watermark02.silverchair.com/toc.pdf?token=AQECAHi208BE49Ooan9kkhW_Ercy7Dm3ZL_9Cf3qfKAc485ysgAAAz8wggM7BgkqhkiG9w0BBwagggMsMIIDKAIBADCCAyEGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMSP-dl-Sswx28U85eAgEQgIIC8vfbH4fQ_7rzCRMhEKyp9cHSw5Agvc_aHiTLtsY62qqEc9fHzKFUUrdNc9rTgO1mlAdOPPT4KLhyQrWQVwRco5CxX-3wlMJNPV3Ez7Iaw6S2Yix_LhMl-WNEnHpjN18AIKHTOC50nMfTr5f66eVgA7vuE1y4MQMM9hdkbqunNHt1Cu1W43carGypI6AoALbt8u46KY2c7uInoSdRzDXdVEMBYxnFjS-edSziK9Vvc-xvbm5BBhvm7CINfDe0eP9Vfc46YU5B2yqUkYgyIJu4DHcs99aZGGvi5PrY3SMro086vgMEQfPC5e1JIZlGek7--Ie3L_492qEmQoXhAh5kz87cErz-jY-T02gjPwNv05IkDAM1mVqk2ixTd0USDo2BLRw3erPcH0Mo6_oTmuJLGaDx0sfD2tPaQESYr8frQ12tuMak8BTxfxeZJOfrPGwRhojUhNAGxB3SkjpOhiufxIT-0fnsUZw3ZxREXEHtnAfKAfVy7MBENJ8M2zCi3iwk3eqRq6OvYgdoLdBU0rhioce1bLwCbUbOL0bU2BWeRY9pRshJhooL7Z6GmHHGEItIoKo3oSRGH905zrYiKvF3aJ93OP1Tm_yq4B_4X2Bi_qSyI0p4LK4mZNu3Abg8se2BfB__VfndkHzArCqEpg8LZXnxm-on5uMjuMv2hmrj5mZUbAhxGt7T31wZgijMZPscm0XBThO9foqNR02DcOhhlrujLaccf-J8qLdWY7w7AnmeH7G8SRxtIouR2mR8orKDLNnNuogvRXeFDORTmQ13yMM5HmRxTiAST2PiiJFWAwFPkBiw64rYyvWQhBNId2AZixNAOjxjnpWM3tck0Y2d1UE2TXvzC3sjgl3i3fiQ32MHlN-MaUJ3X0tbWnd3pK8A1Rj1xRJA-LvEaeZM9qQfloAx3SOp4zoAtmGQZRouyEaKzEFYZ6Y25h04OZuLTmuAYK2dipl79wEzLPW9jU5-lJOxIqrbl-MzIqmImhedzA6ojxI#page=1"
+  ],
+  "cost": 0.01122192,
+  "cost_source": "worked out"
+ },
+ "tt37287335": {
+  "set": "keys_recent",
+  "model": "openai:gpt-6-luna",
+  "imdb": "tt37287335",
+  "title": "Obsession",
+  "year": 2026,
+  "brief": {
+   "found": true,
+   "title": "Obsession",
+   "year": 2026,
+   "kind": "Supernatural horror feature film",
+   "premise": "Bear, a hopeless romantic, uses a mysterious “One Wish Willow” to make his longtime crush fall completely in love with him. The wish turns into a nightmare as he faces its disturbing consequences.",
+   "tone": "Reviewers describe it as pitch-black, satirical horror with mounting dread and an uncomfortable, unsettling edge.",
+   "genres": [
+    "Supernatural horror"
+   ],
+   "director": [
+    "Curry Barker"
+   ],
+   "writers": [
+    "Curry Barker"
+   ],
+   "cast": [
+    "Michael Johnston",
+    "Inde Navarrette",
+    "Cooper Tomlinson"
+   ],
+   "country": [
+    "USA"
+   ],
+   "language": [],
+   "runtime_minutes": 108,
+   "sources": [
+    "https://www.ifco.ie/en/ifco/pages/F4F81130005EB8DB",
+    "https://floridafilmfestival.com/images/uploads/FFF26_Program.pdf#page=15",
+    "https://www.timeout.com/movies/obsession-2026"
+   ]
+  },
+  "seconds": 15.8,
+  "input_tokens": 30146,
+  "output_tokens": 1094,
+  "searches": 3,
+  "urls": [
+   "https://www.gamesradar.com/entertainment/horror-movies/obsession-director-curry-barker-on-his-breakout-year-sequel-ideas-and-very-different-follow-up-anything-but-ghosts-you-can-expect-it-to-be-scary/",
+   "https://www.ifco.ie/en/ifco/pages/F4F81130005EB8DB",
+   "https://cineprem.com/movie/obsession-2026",
+   "https://www.kbmisc.com/moviedatabase/title/tt37287335",
+   "https://registers.usfa.gov.ua/view/35236",
+   "https://cinegraph.org/movies/obsession-2026",
+   "https://cadrame.org/record/01a14c70-baef-74a4-81c3-102e989955f6",
+   "https://www.imdb.com/title/tt39060004/",
+   "https://www.streamradar.info/film/obsession",
+   "https://englishcinemaparis.com/m/obsession/in-english-in-paris",
+   "https://moviemoxie.net/obsession/",
+   "https://mv.peoplentools.com/film/599018-obsession",
+   "https://www.imdb.com/title/tt37287335/?newac=true",
+   "https://www.ismp.org/system/files/webform/merp_form/_sid_/NewTV_108.pdf#page=2",
+   "https://m.media-amazon.com/images/G/01/IMDb/pr/pdf/IMDb_BestOf2026_PressRelease_FINAL.pdf#page=1",
+   "https://www.youtube.com/watch?v=fWLaCC8L6Jo",
+   "https://www.academiadecine.com/wp-content/uploads/2026/11/Aca.-Dic.-2026_compressed-2.pdf#page=14",
+   "https://www.sxsw.com/wp-content/uploads/2026/01/DRAFT-Press-Release-SXSW-2026-First-Wave-Film-TV-Programming.pdf#page=12",
+   "https://www.youtube.com/watch?v=Lfq5fpbgDSc",
+   "https://www.academiadecine.com/pdfs/diciembre-26/#page=14",
+   "https://virginiahsd.co1.qualtrics.com/jfe/file/v2/12909cb844dd76f0e20c45aa8afe7c54e9919d65a3df90e32261feb6fd52d889/c9e8b843e219b183b38d6891a2470075fb603f6892d61aa41cd422d74c768678/F_3CZvT9wIRiPmSt7?staged=1#page=2",
+   "https://en.wikipedia.org/wiki/Obsession_%282025_film%29",
+   "https://ru.wikipedia.org/wiki/%D0%9E%D0%B1%D1%81%D0%B5%D1%81%D1%81%D0%B8%D1%8F_%28%D1%84%D0%B8%D0%BB%D1%8C%D0%BC%29",
+   "https://de.wikipedia.org/wiki/Obsession_%E2%80%93_Du_sollst_mich_lieben",
+   "https://www.reddit.com/r/classywomen/comments/1wooro5/removed/",
+   "https://www.reddit.com/r/shittymoviedetails/comments/1uvxojo/obsession_2026_was_not_produced_or_funded_by_one/",
+   "https://en.wikipedia.org/wiki/Obsession",
+   "https://es.wikipedia.org/wiki/Obsession_%28pel%C3%ADcula_de_2025%29",
+   "https://en.wikipedia.org/wiki/Curry_Barker",
+   "https://apnews.com/article/b90a552212501352e2a9167e09a4b73a",
+   "https://www.theatlantic.com/culture/2026/06/obsession-movie-gen-z-anxiety/687459/?utm_source=apple_news",
+   "https://www.gamesradar.com/entertainment/horror-movies/after-an-even-better-second-weekend-in-theaters-new-horror-movie-obsession-has-made-its-production-budget-back-almost-75-times-over/",
+   "https://elpais.com/gente/2026-07-31/curry-barker-el-director-que-paso-de-servir-cafe-para-financiar-sus-cortos-de-youtube-a-convertirse-en-millonario-con-su-primera-pelicula.html",
+   "https://as.com/meristation/cine/tarantino-63-ya-tiene-su-pelicula-favorita-de-2026-llevo-semanas-dandole-vueltas-sobre-que-quiere-decir-f202612-n/",
+   "https://omni.se/obsession-stjarnan-vill-gora-marvel-film/a/43WovG",
+   "https://www.lemonde.fr/culture/article/2026/05/13/avec-obsession-curry-barker-signe-un-premier-long-metrage-prometteur-sur-une-relation-amoureuse-qui-vire-a-l-emprise-morbide_6688638_3246.html",
+   "https://elpais.com/cultura/cine/2026-12-12/inde-navarrete-estrella-de-obsession-quiero-escribir-producir-dirigir-y-que-me-dejen-equivocarme-y-aprender-de-los-errores.html",
+   "https://www.gamesradar.com/entertainment/movies/the-25-best-movies-of-2026/",
+   "https://www.rogerebert.com/reviews/obsession-curry-barker-movie-review-2026",
+   "https://www.timeout.com/movies/obsession-2026",
+   "https://www.screendaily.com/reviews/obsession-review-curry-barker-puts-an-incisive-schlocky-spin-on-the-wish-fulfillment-horror/5216576.article",
+   "https://www.bfi.org.uk/sight-and-sound/reviews/obsession-curry-barker-plays-twisted-ideas-manosphere-violent-make-wish-horror",
+   "https://www.moma.org/calendar/events/11791",
+   "https://www.nme.com/reviews/film-reviews/obsession-review-horror-curry-barker-inde-navarrette-3945651",
+   "https://sede.mcu.gob.es/CatalogoICAA/Peliculas/Detalle?Pelicula=48626",
+   "https://trashwire.com/2026/05/25/obsession-review-curry-barker-inde-navarrette-michael-johnston/",
+   "https://www.the-independent.com/arts-entertainment/films/reviews/obsession-review-curry-barker-b2975719.html",
+   "https://access.redhat.com/sites/profiles/files/attachments/2026-11/Obsession-us4.pdf#page=2",
+   "https://www.simonleasher.com/p/obsession-2026-review",
+   "https://www.slantmagazine.com/film/curry-barker-interview-obsession/",
+   "https://www.metropolitanreview.org/p/wishin-and-hopin-and-dyin?source=queue",
+   "https://www.youtube.com/watch?v=Ya9-7T_qdtc",
+   "https://www.bifff.net/wp-content/uploads/2026/03/Press-File-BIFFF-2026.pdf#page=8",
+   "https://icfilmscene.org/wp-content/uploads/2026/05/in_focus_may_june_2026_public.pdf#page=3",
+   "https://static1.squarespace.com/static/6983170065e30003dce67831/t/6a79cb0b430d1e30fcabaa00/1786366731700/Issue%2B2%2B2026_compressed.pdf#page=28",
+   "https://floridafilmfestival.com/images/uploads/FFF26_Program.pdf#page=15",
+   "https://www.reddit.com/r/movies/comments/1ta8jk6/obsession_review_thread/",
+   "https://www.reddit.com/r/CineShots/comments/1ujbj1d/obsession_2026_dir_curry_barker/",
+   "https://www.reddit.com/r/boxoffice/comments/1tawu08/obsession_review_thread/",
+   "https://en.wikipedia.org/wiki/Inde_Navarrette",
+   "https://www.reddit.com/r/Cinema/comments/1tj66fp/curry_barkers_obsession_put_alot_on_my_mind/",
+   "https://www.reddit.com/r/obsessionmovie/comments/1v9sx3y/i_consider_obsession_to_be_at_least_partially_a/",
+   "https://www.reddit.com/r/HorrorReviewed/comments/1ttaycn/obsession_2026_psychological_supernatural/",
+   "https://en.wikipedia.org/wiki/YouTuber_film",
+   "https://www.reddit.com/r/HorrorMovies/comments/1tdacrp/just_saw_obsession_by_curry_barker_holy_shit/",
+   "https://www.reddit.com/r/movies/comments/1szktz6/new_official_poster_for_curry_barkers_obsession/",
+   "https://www.reddit.com/r/boxoffice/comments/1tdfiui/obsession_rotten_tomatoes_verified_audience_score/",
+   "https://www.reddit.com/r/Ijustwatched/comments/1v7yv8q/ijw_obsession_2026/",
+   "https://www.reddit.com/r/MauLer/comments/1tga9jf/obsession/",
+   "https://www.reddit.com/r/moviereviews/comments/1unyl9i/obsession_movie_review/",
+   "https://www.tomsguide.com/entertainment/movies/we-rated-the-scariness-of-the-14-biggest-horror-movies-of-2026-so-far-including-obsession-backrooms-scream-7-and-more",
+   "https://elpais.com/babelia/2026-12-12/las-15-mejores-peliculas-de-2026.html",
+   "https://www.whowhatwear.com/fashion/celebrity/inde-navarrette-obsession",
+   "https://elpais.com/cultura/cine/2026-06-26/obsession-la-terrorifica-bomba-artistica-que-retrata-a-la-generacion-de-internet.html",
+   "https://theweek.com/culture-life/film/spring-movies-the-holy-boy-hokum-obsession-thrash",
+   "https://as.com/meristation/cine/la-nueva-pelicula-de-fantasmas-del-director-de-obsession-ficha-a-una-estrella-de-stranger-things-f202612-n/"
+  ],
+  "cost": 0.03317172,
+  "cost_source": "worked out"
+ },
+ "tt37522541": {
+  "set": "no English article",
+  "model": "openai:gpt-6-luna",
+  "engine": null,
+  "imdb": "tt37522541",
+  "title": "Apocalypse Z: New World",
+  "year": 2026,
+  "brief": {
+   "found": true,
+   "title": "Apocalypse Z: New World",
+   "year": 2026,
+   "kind": "Spanish zombie action-horror film",
+   "premise": "After the TSJ virus outbreak, the Canary Islands become Europe's last refuge. Roberto joins a mission to Madrid for supplies with questionable intentions, and the team must face infected hordes, divided loyalties, and a choice between survival and risking everything for humanity.",
+   "tone": "Reviewers describe it as fast-paced zombie action with effective suspense, though one reviewer also notes thin characters and clunky CGI.",
+   "genres": [
+    "Drama",
+    "Horror",
+    "Thriller"
+   ],
+   "director": [
+    "Carles Torrens"
+   ],
+   "writers": [
+    "Ángel Agudo"
+   ],
+   "cast": [
+    "Carlos Alcaide",
+    "José María Yazpik",
+    "Julia Martínez",
+    "Mónica López",
+    "Tamara Casellas",
+    "Berta Vázquez"
+   ],
+   "country": [
+    "Spain"
+   ],
+   "language": [
+    "Spanish"
+   ],
+   "runtime_minutes": 98,
+   "sources": [
+    "https://www.imdb.com/title/tt37522541/",
+    "https://www.primevideo.com/region/na/detail/0NBVXAJ6EQW7OTHPOIWASZ9313",
+    "https://www.senses.se/en/review-apocalypse-z-new-world/",
+    "https://www.classification.gov.au/titles/apocalypse-z-new-world"
+   ]
+  },
+  "seconds": 9.7,
+  "input_tokens": 21365,
+  "output_tokens": 829,
+  "searches": 2,
+  "urls": [
+   "https://www.staticvfx.com/project/apocalypse-z-new-world",
+   "https://www.classification.gov.au/titles/apocalypse-z-new-world",
+   "https://www.wikidata.org/wiki/Q142091368",
+   "https://www.imdb.com/title/tt37522541/ratings/",
+   "https://thesubtitledb.org/title/tt37522541-apocalypse-z-new-world",
+   "https://www.imdb.com/title/tt37522541/?_ssoLoop=1",
+   "https://subversiverabbit.com/movie-reviews/action/apocalypse-z-new-world-2026/",
+   "https://elcinema.com/work/2102207/enrich",
+   "https://pirateproxylive.org/torrent/85135510/APOCALYPSE_Z__NEW_WORLD_%282026%29_1080p_WEB-DL_%5BUkr_Dub%5D",
+   "https://www.torrentfunk2.com/torrent/51723527/you-me-us-2026-1080p-webrip-dual-h264-playfuldarkness.html",
+   "https://www.allcinema.net/cinema/pdf/408251#page=1",
+   "https://www.youtube.com/watch?v=iDcjvg7znD0",
+   "https://tv.apple.com/br/movie/apocalypse-z-new-world/umc.cmc.26wd2luv4k0rrd7tz1srmjdcq?l=en",
+   "https://jjs.page/apocalypse-z-neue-welt-2026-german-dl-hdr-2160p-web-h265-w4k/",
+   "https://www.youtube.com/watch?v=NaeeNnuBXzY",
+   "https://en.wikipedia.org/wiki/List_of_horror_films_of_2026",
+   "https://en.wikipedia.org/wiki/Apocalypse_Z%3A_The_Beginning_of_the_End",
+   "https://www.reddit.com/r/zombies/comments/1xjgui1/apocalypse_z_new_world_2026_released_today_on/",
+   "https://www.reddit.com/r/GearsOfWars/comments/1wmd4qi/gears_of_wars_apocalypse_z_new_world_official/",
+   "https://www.reddit.com/r/Tekkens/comments/1wmd4q3/tekkens_apocalypse_z_new_world_official_teaser/",
+   "https://www.tomsguide.com/entertainment/prime-video/3-new-to-prime-video-thriller-movies-to-watch-this-week-including-daniel-craigs-most-exhilarating-outing-as-james-bond-oct-27-nov-2",
+   "https://www.tomsguide.com/entertainment/prime-video/prime-video-top-10-movies-heres-the-3-worth-watching-this-week-nov-2-8",
+   "https://www.t3.com/entertainment/streaming/3-best-all-new-netflix-and-prime-video-arrivals-for-a-mid-week-binge-oct-26-30",
+   "https://www.techradar.com/entertainment/streaming/7-new-movies-and-tv-shows-to-watch-on-netflix-prime-video-hbo-max-and-more-this-weekend-october-30",
+   "https://www.reddit.com/r/UpGameShop/comments/1wmd4pl/game_shop_apocalypse_z_new_world_official_teaser/",
+   "https://www.reddit.com/r/GameProfessional/comments/1wmd4og/game_professional_apocalypse_z_new_world_official/",
+   "https://www.reddit.com/r/HaloInfinity/comments/1wmd4qx/halo_infinity_apocalypse_z_new_world_official/",
+   "https://www.reddit.com/r/247videogame/comments/1wmd4p5/247_video_game_apocalypse_z_new_world_official/",
+   "https://www.reddit.com/r/malatidiserie/comments/1wtbyuz/su_prime_video_sta_arrivando_un_nuovo_film_di/",
+   "https://www.staff.ces.funai.edu.ng/papersCollection/Resources/fetch.php/apocalypse_2000_economic_breakdown_and_the_suicide_of_democracy_1989_2000.pdf#page=1",
+   "https://www.senses.se/en/review-apocalypse-z-new-world/",
+   "https://www.commonsensemedia.org/movie-reviews/apocalypse-z-new-world",
+   "https://www.primevideo.com/region/na/detail/0NBVXAJ6EQW7OTHPOIWASZ9313",
+   "https://filmdraft.co/movies/apocalypse-z-new-world/reviews",
+   "https://elcinema.com/en/work/2102207/enrich",
+   "https://officialhomeofhorror.com/news-feed/f/apocalypse-z-new-world-review-survival-at-its-best",
+   "https://movieadayreview.com/reviews/apocalypse-z-new-world",
+   "https://filmkini.com/en/review/apocalypse-z-new-world-2026-review",
+   "https://www.pajiba.com/film_reviews/review-apocalypse-z-new-world-is-intense-actionpacked-nonsense.php",
+   "https://www.omkar.cloud/tools/imdb-scraper/most-popular-movies",
+   "https://watch.plex.tv/en-GB/movie/apocalypse-z-new-world-2026/review/pkway?metricsOrigin=movie",
+   "https://www.youtube.com/watch?v=dC7zUr2rW_s"
+  ],
+  "cost": 0.02216112,
+  "cost_source": "worked out"
+ },
+ "tt37961714": {
+  "set": "no English article",
+  "model": "openai:gpt-6-luna",
+  "engine": null,
+  "imdb": "tt37961714",
+  "title": "Surviving Hurricane Otis",
+  "year": 2026,
+  "brief": {
+   "found": true,
+   "title": "Surviving Hurricane Otis",
+   "year": 2026,
+   "kind": "Mexican drama and disaster feature film",
+   "premise": "At sea off Acapulco, Wirpul and his half-brother Candi fight to survive when an unexpected storm becomes Category 5 Hurricane Otis. Their bond and courage become their hope amid the disaster.",
+   "tone": "A critic describes it as a disaster film that turns the hurricane into a harsh argument about who dies for whose property.",
+   "genres": [
+    "Drama",
+    "Disaster",
+    "Survival"
+   ],
+   "director": [
+    "Jorge Michel Grau"
+   ],
+   "writers": [
+    "Jose Leonor Alejandro",
+    "Jorge Michel Grau",
+    "Venancio Villalobos"
+   ],
+   "cast": [
+    "Benny Emmanuel",
+    "Kristyan Ferrer",
+    "Mónica Del Carmen",
+    "Mónica Jiménez",
+    "Andrew Leland Rogers",
+    "Gonzalo Vega Jr."
+   ],
+   "country": [
+    "Mexico"
+   ],
+   "language": [
+    "Spanish"
+   ],
+   "runtime_minutes": 96,
+   "sources": [
+    "https://www.imdb.com/title/tt37961714/",
+    "https://www.netflix.com/title/81913551",
+    "https://www.rottentomatoes.com/m/surviving_hurricane_otis"
+   ]
+  },
+  "seconds": 7.0,
+  "input_tokens": 13004,
+  "output_tokens": 804,
+  "searches": 1,
+  "urls": [
+   "https://www.imdb.com/title/tt37961714",
+   "https://www.netflix.com/title/81913551",
+   "https://media.netflix.com/en/only-on-netflix/81913551",
+   "https://www.rottentomatoes.com/m/surviving_hurricane_otis",
+   "https://www.netflix.com/tudum/articles/surviving-hurricane-otis-release-date-news?inapp=true-65",
+   "https://latestnetflix.com/movies/1780005-surviving-hurricane-otis",
+   "https://www.whats-on-netflix.com/news/surviving-hurricane-otis-netflix-release-date/",
+   "https://seenorio.com/en/movie/surviving-hurricane-otis",
+   "https://english.elpais.com/culture/2026-09-30/surviving-hurricane-otis-mexican-director-jorge-michel-grau-crafts-ambitious-film-about-two-sailors-who-lived-to-tell-the-tale.html",
+   "https://cineflow.nguyenhongduc.com/movie/vuot-qua-bao-otis",
+   "https://www.streamradar.hu/film/surviving-hurricane-otis",
+   "https://zoovie.cc/movie/surviving-hurricane-otis",
+   "https://www.youtube.com/watch?v=qC0HZLUXRXw",
+   "https://www.youtube.com/watch?v=bhwuU4VdpZs",
+   "https://www.staff.ces.funai.edu.ng/papersCollection/threads/_pdfs/Surviving_In_Symbols_A_Visit_To_The_Pictish_Nation.pdf#page=1",
+   "https://www.reddit.com/r/TheTrendingAngle/comments/1xeyrk8/the_true_story_behind_netflixs_surviving/",
+   "https://www.tomsguide.com/entertainment/streaming/netflixs-no-1-movie-surviving-hurricane-otis-is-a-relentless-survival-thriller-3-movies-to-watch-next",
+   "https://www.tomsguide.com/entertainment/netflix/netflix-top-10-movies-heres-the-3-worth-watching-right-now-october-31-nov-1",
+   "https://www.tomsguide.com/entertainment/netflix/new-on-netflix-october-2026-5-best-movies-and-shows-to-stream-plus-full-release-list",
+   "https://www.tomsguide.com/entertainment/netflix/netflix-top-10-movies-heres-the-3-worth-watching-right-now-october-24-25"
+  ],
+  "cost": 0.01131252,
+  "cost_source": "worked out"
+ },
+ "tt37961742": {
+  "set": "no English article",
+  "model": "openai:gpt-6-luna",
+  "engine": null,
+  "imdb": "tt37961742",
+  "title": "Mexico 86",
+  "year": 2026,
+  "brief": {
+   "found": true,
+   "title": "Mexico 86",
+   "year": 2026,
+   "kind": "Biopic and dramatic comedy",
+   "premise": "Mexican bureaucrat Martín de la Torre’s devotion to soccer leads him to try to make Mexico the host of the 1986 World Cup. To get there, he cons his way through FIFA, breaking rules along the way.",
+   "tone": "Reviewers describe it as a light, breezy, entertaining satire and crowd-pleaser.",
+   "genres": [
+    "Comedy",
+    "Drama"
+   ],
+   "director": [
+    "Gabriel Ripstein"
+   ],
+   "writers": [
+    "Daniel Krauze",
+    "Gabriel Ripstein"
+   ],
+   "cast": [
+    "Diego Luna",
+    "Karla Souza",
+    "Daniel Giménez Cacho",
+    "Álvaro Guerrero",
+    "Memo Villegas",
+    "Juan Pablo Fernández"
+   ],
+   "country": [
+    "United States of America (USA)"
+   ],
+   "language": [
+    "Spanish"
+   ],
+   "runtime_minutes": 95,
+   "sources": [
+    "https://about.netflix.com/en/news/mira-el-trailer-de-mexico-86",
+    "https://www.rottentomatoes.com/m/mexico_86_2026",
+    "https://www.boxofficemojo.com/title/tt37961742/credits/",
+    "https://www.gaumont.com/en/movie/mexico-86"
+   ]
+  },
+  "seconds": 10.5,
+  "input_tokens": 21615,
+  "output_tokens": 929,
+  "searches": 2,
+  "urls": [
+   "https://about.netflix.com/en/news/mira-el-trailer-de-mexico-86",
+   "https://www.rottentomatoes.com/m/mexico_86_2026",
+   "https://about.netflix.com/es/news/mira-el-trailer-de-mexico-86",
+   "https://www.gaumont.com/en/movie/mexico-86",
+   "https://www.boxofficemojo.com/title/tt37961742/credits/",
+   "https://www.bbfc.co.uk/release/mexico-86-q29sbgvjdglvbjpwwc0xmte3oty1",
+   "https://pro.imdb.com/title/tt37961742/?rf=cons_tt_ov_hdr",
+   "https://es.wikipedia.org/wiki/M%C3%A9xico_86_%28pel%C3%ADcula_de_2026%29",
+   "https://www.sensacine.com.mx/peliculas/pelicula-1000031269/",
+   "https://images.assettype.com/mimorelia/2026-01-07/x0fthp3c/archivosecretonetflix.pdf#page=46",
+   "https://www.imdb.com/title/tt37961742/releaseinfo/",
+   "https://www.filmaffinity.com/en/film650623.html",
+   "https://www.cinetecanacional.net/sedes/detallePelicula.php?FilmId=HO00009650&cinemaId=002",
+   "https://www.decco.tv/movie/m-xico-86-37961742",
+   "https://youmark-images.b-cdn.net/wp-content/uploads/2026/01/WHAT-NEXT_-Netflix-Line-Up-2026-1.pdf#page=49",
+   "https://en.wikipedia.org/wiki/Mexico_86_%28film%29",
+   "https://www.youtube.com/watch?v=XdMYZV3imGc",
+   "https://www.plataformarampa.com/images/documentos/catalogo_crfic_compressed.pdf#page=83",
+   "https://www.youtube.com/watch?v=BIVgPq4-mOM",
+   "https://en.wikipedia.org/wiki/Mexico_86",
+   "https://imcine.gob.mx/pdf/anuarios/bbf093980f29f793.pdf#page=78",
+   "https://es.wikipedia.org/wiki/Gabriel_Ripstein",
+   "https://www.betv.be/static/pdf/MAG_BETV_AVRIL_2025.pdf#page=43",
+   "https://mediatheque-lattes.fr/wp-content/uploads/2026/06/NOUVEAUTES-DVD-JUIN-2026.pdf#page=45",
+   "https://en.wikipedia.org/wiki/Diego_Luna",
+   "https://it.wikipedia.org/wiki/Messico_1986_%28film%29",
+   "https://elpais.com/mexico/2026-01-23/trece-titulos-con-los-que-netflix-apuesta-en-mexico-para-2026.html",
+   "https://apnews.com/article/4fb04771bfe1b29a113044382f5a3de6",
+   "https://www.tomsguide.com/entertainment/netflix/5-new-netflix-movies-and-shows-you-need-to-stream-this-week-june-1-7-2026",
+   "https://elpais.com/mexico/2026-12-09/belinda-sobre-interpretar-a-florence-cassez-con-este-personaje-me-ha-costado-mucho-volver-a-casa-y-decir-soy-beli.html",
+   "https://www.lemonde.fr/culture/article/2025/04/23/dans-mexico-86-berenice-bejo-incarne-une-mere-tiraillee-entre-son-fils-et-son-engagement_6599276_3246.html",
+   "https://cadenaser.com/cataluna/2026/06/11/els-documentals-que-parlen-de-mundials-sercat/"
+  ],
+  "cost": 0.02223612,
+  "cost_source": "worked out"
+ },
+ "tt38046984": {
+  "set": "no English article",
+  "model": "openai:gpt-6-luna",
+  "engine": null,
+  "imdb": "tt38046984",
+  "title": "Familia a la deriva",
+  "year": 2026,
+  "brief": {
+   "found": true,
+   "title": "Familia a la Deriva",
+   "year": 2026,
+   "kind": "Comedy and family film",
+   "premise": "Gonzalo Suárez, a used-car dealer and mostly absent father of four, decides to reconnect with his children on a Caribbean yacht trip. A booking mistake leaves them stranded on an old boat, turning the vacation into a chaotic adventure.",
+   "tone": "A reviewer describes it as family entertainment that makes few demands, though it is unlikely to leave a lasting impression.",
+   "genres": [
+    "Comedy",
+    "Family"
+   ],
+   "director": [
+    "Alfonso Pineda Ulloa"
+   ],
+   "writers": [
+    "Jorge Edelstein",
+    "Elena Manzo",
+    "Marcos Osorio Vidal"
+   ],
+   "cast": [
+    "Mauricio Ochmann",
+    "Memo Villegas",
+    "Irán Castillo",
+    "Ana González Bello",
+    "Farah Justiniani"
+   ],
+   "country": [
+    "Mexico"
+   ],
+   "language": [
+    "Spanish"
+   ],
+   "runtime_minutes": 98,
+   "sources": [
+    "https://www.imdb.com/title/tt38046984/",
+    "https://www.disneyplus.com/es-mx/browse/entity-82bafbf0-64e3-400d-a380-d15fd06f0da8",
+    "https://www.filmaffinity.com/es/film970376.html"
+   ]
+  },
+  "seconds": 7.2,
+  "input_tokens": 12716,
+  "output_tokens": 761,
+  "searches": 1,
+  "urls": [
+   "https://www.imdb.com/title/tt38046984/",
+   "https://dgrtc.segob.gob.mx/work/models/DGRTC/Documentos/pdf/Peliculas%20autorizadas/PeliculasAutorizadasEnero2026.pdf#page=12",
+   "https://www.imdb.com/es/title/tt38046984/",
+   "https://www.disneyplus.com/es-mx/browse/entity-82bafbf0-64e3-400d-a380-d15fd06f0da8",
+   "https://www.panoptico.tv/movie/familia-a-la-deriva",
+   "https://www.filmaffinity.com/es/film970376.html",
+   "https://www.imdb.com/title/tt38046984/releaseinfo/",
+   "https://www.imdb.com/title/tt38046984/ratings/",
+   "https://cinenacional.com/pelicula/familia-a-la-deriva",
+   "https://www.sensacine.com.mx/peliculas/pelicula-1000038450/",
+   "https://www.primevideo.com/-/es/detail/0SQF0I14EEGBE2KG5MA9QUH2AN",
+   "https://www.imdb.com/title/tt38046984/parentalguide/",
+   "https://www.ecartelera.com/peliculas/familia-a-la-deriva/",
+   "https://www.youtube.com/watch?v=6gJFGoa9xWQ",
+   "https://www.youtube.com/watch?v=-76wb48m-hA",
+   "https://dgrtc.segob.gob.mx/work/models/DGRTC/Documentos/pdf/Peliculas%20avances/AvancesPeliculasOctubre2025.pdf#page=21",
+   "https://en.wikipedia.org/wiki/List_of_Mexican_films_of_2026",
+   "https://el-mexicano.com.mx/Uploads/PrintEdition/2026-01-22.pdf#page=24",
+   "https://pdf.lajornadamaya.mx/LJM-Camp-21012026.pdf#page=11",
+   "https://imcine.gob.mx/pdf/anuarios/bbf093980f29f793.pdf#page=83",
+   "https://impreso.excelsior.com.mx/Periodico/flip-funcion/20-01-2026/portada.pdf#page=3",
+   "https://elpais.com/babelia/2026-12-12/las-15-mejores-peliculas-de-2026.html"
+  ],
+  "cost": 0.01126222,
+  "cost_source": "worked out"
+ },
+ "tt38190257": {
+  "set": "no English article",
+  "model": "openai:gpt-6-luna",
+  "engine": null,
+  "imdb": "tt38190257",
+  "title": "Your Heart Will Be Broken",
+  "year": 2026,
+  "brief": {
+   "found": true,
+   "title": "Your Heart Will Be Broken",
+   "year": 2026,
+   "kind": "Russian teen drama and romance film",
+   "premise": "A new student makes a deal with her school's top bully: he will pose as her boyfriend and protect her if she follows his every command. As their fake relationship turns real, outside forces threaten to separate them.",
+   "tone": "A reviewer describes it as a teen-targeted romantic melodrama whose awkward moments can work as guilty pleasure.",
+   "genres": [
+    "Drama",
+    "Romance",
+    "Teen"
+   ],
+   "director": [
+    "Michael Vaynberg"
+   ],
+   "writers": [
+    "Anna Dzheyn",
+    "Mariya Elisovetskaya",
+    "Marianna Kadrzhanova",
+    "Evgeniya Nazipova",
+    "Michael Vaynberg",
+    "Ulyana Zvereva"
+   ],
+   "cast": [
+    "Veronika Zhuravleva",
+    "Daniel Vegas",
+    "Alya Mayer",
+    "Maksim Saprykin",
+    "Evgeniya Loza",
+    "Pavel Kuzmin"
+   ],
+   "country": [
+    "Russia"
+   ],
+   "language": [
+    "Russian"
+   ],
+   "runtime_minutes": 134,
+   "sources": [
+    "https://www.imdb.com/title/tt38190257/",
+    "https://www.imdb.com/title/tt38190257/fullcredits/",
+    "https://www.rottentomatoes.com/m/your_heart_will_be_broken",
+    "https://okko.tv/media/reviews/tvoyo-serdce-budet-razbito-po-romanu-anny-dzhein-nura-i-vilyam-v-rossiiskom-skame"
+   ]
+  },
+  "seconds": 11.4,
+  "input_tokens": 21235,
+  "output_tokens": 892,
+  "searches": 2,
+  "urls": [
+   "https://www.imdb.com/title/tt38190257/",
+   "https://www.imdb.com/title/tt38190257/fullcredits/",
+   "https://pro.imdb.com/title/tt38190257/?rf=cons_tt_btf_cc",
+   "https://pro.imdb.com/title/tt38190257/?rf=cons_tt_bo_tt",
+   "https://www.rottentomatoes.com/m/your_heart_will_be_broken",
+   "https://www.imdb.com/title/tt38190257/?bypassRefViewPref=1",
+   "https://www.imdb.com/title/tt38190257/companycredits/",
+   "https://www.boxofficemojo.com/title/tt38190257/credits/",
+   "https://www.imdb.com/title/tt38190257/?_ssoLoop=1",
+   "https://www.wikidata.org/wiki/Q139499171",
+   "https://thefilm.ca/films/your-heart-will-be-broken-2026-tmdb-1523145?lang=en",
+   "https://thesubtitledb.org/title/tt38190257-your-heart-will-be-broken",
+   "https://sevierready.sevier.org/wp-content/uploads/wpjobboard/resume/tmp_s_1777947344-4909/upload-resume/Your-Heart-Will-Be-Broken-media-us4.pdf#page=2",
+   "https://stanforduniversity.qualtrics.com/jfe/file/v2/629f3b6d775f30d9a93a0f46c9f04e3f2dc4a22f7363e000599c361c28bd98ab/d86c97232e424ba6b15d0467c4396a43213e259f25a3a45c3541b8eada2bef5b/F_7NH0Chx7ivHlMjf?staged=1#page=2",
+   "https://www.youtube.com/watch?v=KhnhR14VH94",
+   "https://www.youtube.com/watch?v=4Rw6nVRBsnY",
+   "https://sevierready.sevier.org/wp-content/uploads/wpjobboard/resume/tmp_s_1777947366-2840/upload-resume/Your-Heart-Will-Be-Broken-media-us5.pdf#page=1",
+   "https://stanforduniversity.qualtrics.com/jfe/file/v2/629f3b6d775f30d9a93a0f46c9f04e3f2dc4a22f7363e000599c361c28bd98ab/d86c97232e424ba6b15d0467c4396a43213e259f25a3a45c3541b8eada2bef5b/F_7NH0Chx7ivHlMjf?staged=1#page=1",
+   "https://sevierready.sevier.org/wp-content/uploads/wpjobboard/resume/tmp_s_1777947344-4909/upload-resume/Your-Heart-Will-Be-Broken-media-us4.pdf#page=10",
+   "https://sevierready.sevier.org/wp-content/uploads/wpjobboard/resume/tmp_s_1777947327-8945/upload-resume/Your-Heart-Will-Be-Broken-media-us3.pdf#page=1",
+   "https://www.reddit.com/r/cinehunters/comments/1u9a0m4/looking_for_your_heart_will_be_broken_2026_with/",
+   "https://www.reddit.com/r/u_Maleficent-Grab2337/comments/1s7mffb/where_can_i_download_your_heart_will_be_broken/",
+   "https://www.imdb.com/title/tt38190257",
+   "https://ru.wikipedia.org/wiki/%D0%A2%D0%B2%D0%BE%D1%91_%D1%81%D0%B5%D1%80%D0%B4%D1%86%D0%B5_%D0%B1%D1%83%D0%B4%D0%B5%D1%82_%D1%80%D0%B0%D0%B7%D0%B1%D0%B8%D1%82%D0%BE",
+   "https://okko.tv/media/reviews/tvoyo-serdce-budet-razbito-po-romanu-anny-dzhein-nura-i-vilyam-v-rossiiskom-skame",
+   "https://www.kinopoisk.ru/film/8290235/?purchaseAfterAuth=true",
+   "https://static.rottentomatoes.com/m/your_heart_will_be_broken",
+   "https://www.kinoafisha.info/reviews/8329995/",
+   "https://tv.apple.com/cr/movie/your-heart-will-be-broken/umc.cmc.5jx9m0uh88c99mc24h7r9kb2y?l=en",
+   "https://www.kinopoisk.ru/film/8290235/reviews/?ord=rating&rnd=1788524241",
+   "https://www.kinoafisha.info/en/movies/8380314/",
+   "https://t-j.ru/tvoe-serdce-budet-razbito-2026-review/",
+   "https://www.youtube.com/watch?v=Y8Q3dPBOGl8",
+   "https://www.youtube.com/watch?v=WyKmqyE7_yw",
+   "https://consejodecalificacioncinematografica.cl/calificaciones-recientes/buscador-de-calificaciones/page/17/",
+   "https://ru.wikipedia.org/wiki/%D0%90%D0%BD%D0%BD%D0%B0_%D0%94%D0%B6%D0%B5%D0%B9%D0%BD",
+   "https://archive.gazetametro.ru/MOW/2026/2026-03/2026-03-26/2026-03-26.pdf#page=8",
+   "https://filmmarket.pro/images/gallery/11.12.2025/gid-foruma-2025.pdf#page=5",
+   "https://www.fond-kino.ru/documents/download/2715/#page=2",
+   "https://fond-kino.ru/documents/download/2741/#page=2",
+   "https://www.fond-kino.ru/documents/download/2748/#page=2",
+   "https://www.reddit.com/r/u_Loser_virgin6133/comments/1x5y956/какую_книгу_вы_ненавидите_до_жути/",
+   "https://www.reddit.com/r/russian/comments/1s283t1/twoje_serce_zostało_złamane/",
+   "https://www.reddit.com/r/russian/comments/1u6yw8b/твое_сердце_будет_разбито_на_английском/"
+  ],
+  "cost": 0.0225695,
+  "cost_source": "worked out"
+ },
+ "tt45368240": {
+  "set": "keys_recent",
+  "model": "openai:gpt-6-luna",
+  "imdb": "tt45368240",
+  "title": "You Can See Everything",
+  "year": 2026,
+  "brief": {
+   "found": true,
+   "title": "You Can See Everything",
+   "year": 2026,
+   "kind": "Documentary film",
+   "premise": "Thirty-four days before she is sent to prison, Elizabeth Holmes invites a skeptical film crew to document her every move. What begins as an intimate portrait becomes a three-year journey that questions what the filmmakers—and viewers—are really seeing.",
+   "tone": "Reviewers describe it as provocative, bracingly weird, head-spinning, frequently hilarious, and haunting.",
+   "genres": [
+    "Documentary"
+   ],
+   "director": [
+    "Nathan Fielder",
+    "Lance Oppenheim"
+   ],
+   "writers": [],
+   "cast": [
+    "Nathan Fielder",
+    "Elizabeth Holmes",
+    "Amanda Seyfried",
+    "Christopher Abbott"
+   ],
+   "country": [
+    "United States"
+   ],
+   "language": [
+    "English"
+   ],
+   "runtime_minutes": 174,
+   "sources": [
+    "https://www.imdb.com/title/tt45368240/",
+    "https://a24films.com/films/you-can-see-everything",
+    "https://www.filmlinc.org/nyff2026/films/you-can-see-everything/",
+    "https://www.rottentomatoes.com/m/you_can_see_everything",
+    "https://festival.idfa.nl/en/film/715217e7-beea-4efa-b608-600b0caf2636/you-can-see-everything/"
+   ]
+  },
+  "seconds": 10.7,
+  "input_tokens": 21419,
+  "output_tokens": 773,
+  "searches": 2,
+  "urls": [
+   "https://www.gamesradar.com/entertainment/movies/the-25-best-movies-of-2026/",
+   "https://www.whattowatch.com/tv-shows/watch-you-can-see-everything-where-to-see-nathan-fielders-shocking-elizabeth-holmes-documentary",
+   "https://apnews.com/article/916d9480b4a2b1c35bef01afcf204a28",
+   "https://www.cinemablend.com/movies/nathan-fielder-felt-more-fake-off-camera-while-making-you-can-see-everything",
+   "https://apnews.com/article/74d11bf2c7e1c3afa0590c8ed8b90573",
+   "https://a24films.com/films/you-can-see-everything?lctg=598cdd4c8cc2b200398b463b&stream=top",
+   "https://www.filmlinc.org/nyff2026/films/you-can-see-everything/?trk=article-ssr-frontend-pulse_little-text-block",
+   "https://www.rottentomatoes.com/m/you_can_see_everything",
+   "https://www.ifco.ie/en/ifco/pages/DAD36E830037B82E",
+   "https://festival.idfa.nl/en/film/715217e7-beea-4efa-b608-600b0caf2636/you-can-see-everything/",
+   "https://submit.digital.gov.bc.ca/app/api/v1/files/a6217bdb-f6da-4b7d-879c-530dfd439e1e#page=2",
+   "https://www.imdb.com/title/tt45368240/?_ssoLoop=1&newac=true",
+   "https://tv.apple.com/us/movie/you-can-see-everything/umc.cmc.53krxiwz0dcf0t35gbnonzs0f",
+   "https://www.laemmle.com/film/you-can-see-everything",
+   "https://en.wikipedia.org/wiki/You_Can_See_Everything",
+   "https://www.wikidata.org/wiki/Q141336617",
+   "https://www.lucid-nonsense.com/media/you-can-see-everything-2026/",
+   "https://centipedia.org/articles/you-can-see-everything",
+   "https://cinegraph.org/movies/you-can-see-everything-2026",
+   "https://images.amcnetworks.com/docnyc.net/wp-content/uploads/2026/10/DOC-NYC-SL_WC_SE-Media-Release-2026.pdf#page=4",
+   "https://www.youtube.com/watch?v=HvW_N5p1q44",
+   "https://www.academiadecine.com/wp-content/uploads/2026/11/Aca.-Dic.-2026_compressed-1.pdf#page=17",
+   "https://www.agcom.it/sites/default/files/provvedimenti/determina/2026/DDA_15317_determina_306_26_audiovisivo_cautelare%20PS_FAPAV.pdf#page=3",
+   "https://www.agcom.it/sites/default/files/provvedimenti/determina/2026/DDA_15317_determina_306_26_audiovisivo_cautelare%20PS_FAPAV.pdf#page=10",
+   "https://www.youtube.com/watch?v=J34X0TJA-OU",
+   "https://www.torinofilmfest.org/tt-contenuto/uploads/2026/10/04_You-Can-See-Everything-in-anteprima-al-44TFF_ENG.pdf#page=1",
+   "https://en.wikipedia.org/wiki/92nd_New_York_Film_Critics_Circle_Awards",
+   "https://en.wikipedia.org/wiki/You_Can_See_Everything_%28soundtrack%29",
+   "https://en.wikipedia.org/wiki/Lance_Oppenheim",
+   "https://en.wikipedia.org/wiki/2026_New_York_Film_Festival",
+   "https://ru.wikipedia.org/wiki/%D0%A3%D0%B2%D0%B8%D0%B4%D0%B5%D1%82%D1%8C_%D0%B2%D1%81%D1%91",
+   "https://www.reddit.com/r/torrentrequest/comments/1x7wxwc/you_can_see_everything/",
+   "https://www.reddit.com/r/movies/comments/1x7493f/official_discussion_you_can_see_everything/",
+   "https://www.reddit.com/r/MoviePosterPorn/comments/1xaub3m/you_can_see_everything_2026_4808x3019_by/",
+   "https://www.reddit.com/r/MoviePosterPorn/comments/1xhb9df/you_can_see_everything_2026_2025x3000_by_jeremy/",
+   "https://www.reddit.com/r/movies/comments/1wwpgtg/a24s_you_can_see_everything_review_thread/",
+   "https://www.reddit.com/r/boxoffice/comments/1x5dxkm/you_can_see_everything_review_thread/",
+   "https://www.reddit.com/r/CineShots/comments/1y8mmgu/you_can_see_everything_2026_dir_nathan_fielder/",
+   "https://www.reddit.com/r/MoviePosterPorn/comments/1xg5pvf/you_can_see_everything_2026_1700x2550/",
+   "https://www.reddit.com/r/CineShots/comments/1y4bqkj/you_can_see_everything_2026_dir_nathan_fielder/",
+   "https://www.reddit.com/r/CineShots/comments/1ya7evm/you_can_see_everything_2026_dir_nathan_fielder/",
+   "https://www.reddit.com/r/MoviesTelugu/comments/1y6plhl/you_can_see_everything_2026_movie_review_public/",
+   "https://www.reddit.com/r/askmovie/comments/1xay3nw/does_anyone_know_where_to_actually_watch_you_can/",
+   "https://apnews.com/article/cc89d956b120a0f7035d044e4c6bb3d6",
+   "https://time.com/article/2026/12/07/entertainer-of-the-year-2026-nathan-fielder/",
+   "https://www.theatlantic.com/culture/2026/10/elizabeth-holmes-documentary-explained-nathan-fielder/688869/?utm_source=openai",
+   "https://www.aftenbladet.no/kultur/i/lMAQrL/du-kan-sjaa-alt-men-kva-skal-du-tru",
+   "https://www.livingetc.com/features/cultural-inspiration-november-2026",
+   "https://www.lemonde.fr/m-le-mag/article/2026/11/01/nathan-fielder-corealisateur-de-you-can-see-everything-qui-pourrait-devenir-le-premier-documentaire-nomme-a-l-oscar-du-meilleur-film_6803900_4500055.html",
+   "https://elpais.com/television/2026-12-12/cinco-de-las-mejores-series-documentales-del-2026-para-ver-en-plataformas.html"
+  ],
+  "cost": 0.022138520000000002,
+  "cost_source": "worked out"
+ },
+ "tt8036976": {
+  "set": "keys_recent",
+  "model": "openai:gpt-6-luna",
+  "imdb": "tt8036976",
+  "title": "Send Help",
+  "year": 2026,
+  "brief": {
+   "found": true,
+   "title": "Send Help",
+   "year": 2026,
+   "kind": "Survival horror thriller",
+   "premise": "Two colleagues are stranded on a deserted island as the only survivors of a plane crash. They must overcome past grievances and work together to survive, in a battle of wills and wits.",
+   "tone": "Reviewers describe it as a darkly humorous, gleefully nasty survival thriller with shifting psychological tension.",
+   "genres": [
+    "Comedy",
+    "Horror",
+    "Thriller"
+   ],
+   "director": [
+    "Sam Raimi"
+   ],
+   "writers": [
+    "Damian Shannon",
+    "Mark Swift"
+   ],
+   "cast": [
+    "Rachel McAdams",
+    "Dylan O'Brien",
+    "Edyll Ismail",
+    "Dennis Haysbert",
+    "Xavier Samuel",
+    "Chris Pang"
+   ],
+   "country": [
+    "United States"
+   ],
+   "language": [
+    "English"
+   ],
+   "runtime_minutes": 113,
+   "sources": [
+    "https://www.imdb.com/title/tt8036976/",
+    "https://www.20thcenturystudios.com/movies/send-help",
+    "https://www.rottentomatoes.com/m/send_help",
+    "https://editorial.rottentomatoes.com/article/send-help-first-reviews/",
+    "https://www.the-numbers.com/movie/Send-Help-%282026%29"
+   ]
+  },
+  "seconds": 15.1,
+  "input_tokens": 27903,
+  "output_tokens": 1227,
+  "searches": 3,
+  "urls": [
+   "https://www.gamesradar.com/entertainment/movies/the-25-best-movies-of-2026/",
+   "https://www.rottentomatoes.com/m/send_help",
+   "https://www.rogerebert.com/reviews/send-help-film-review-2026",
+   "https://nichedb.dev/i/56254278",
+   "https://upcdiscdb.com/releases/send-help-4k-uhd",
+   "https://editorial.rottentomatoes.com/article/send-help-first-reviews/",
+   "https://cinegraph.org/movies/send-help-2026",
+   "https://www.youtube.com/watch?v=R4wiXj9NmEE",
+   "https://voxizer.com/review/send-help-review",
+   "https://www.bbfc.co.uk/release/send-help-q29sbgvjdglvbjpwwc0xmdmzndk1",
+   "https://elcinema.com/work/2095820/enrich",
+   "https://thereviewmonk.com/movie/send-help/",
+   "https://production-gcp.moma.org/calendar/events/11794",
+   "https://www.filmdraft.co/movies/send-help/reviews",
+   "https://www.youtube.com/watch?v=yOfGwZwhsjg",
+   "https://en.wikipedia.org/wiki/Send_Help",
+   "https://dgrtc.segob.gob.mx/work/models/DGRTC/Documentos/pdf/Peliculas%20autorizadas/PeliculasAutorizadasEnero2026.pdf#page=15",
+   "https://sede.mcu.gob.es/CatalogoICAA/Peliculas/GetPdf?Pelicula=255125#page=1",
+   "https://bachelor.wabash.edu/wp-content/uploads/2026/02/Final_Pages_02-13-2026.pdf#page=3",
+   "https://sede.mcu.gob.es/CatalogoICAA/info/255125/1/34/209.pdf#page=1",
+   "https://northwesternnews.rangerpulse.com/wp-content/uploads/2026/03/2026-Vol-87-Issue-20-March-5.pdf#page=8",
+   "https://hippopress.com/wp-content/uploads/Hippo_PDFs/2026/HIP_20260402_000BOOK_web.pdf#page=21",
+   "https://www.reddit.com/r/boxoffice/comments/1qnlq2j/send_help_review_thread/",
+   "https://www.reddit.com/r/movies/comments/1qnlpk9/sam_raimis_send_help_review_thread/",
+   "https://de.wikipedia.org/wiki/Send_Help",
+   "https://es.wikipedia.org/wiki/Send_Help",
+   "https://fr.wikipedia.org/wiki/Send_Help",
+   "https://ru.wikipedia.org/wiki/%D0%9D%D0%B0_%D0%BF%D0%BE%D0%BC%D0%BE%D1%89%D1%8C%21_%28%D1%84%D0%B8%D0%BB%D1%8C%D0%BC%2C_2026%29",
+   "https://en.wikipedia.org/wiki/Send_Help_%28soundtrack%29",
+   "https://www.reddit.com/r/flicks/comments/1qqof7v/send_help_an_instant_sam_raimi_classic_anchored/",
+   "https://www.reddit.com/r/moviereviews/comments/1qxnabm/send_help_2026/",
+   "https://www.reddit.com/r/FIlm/comments/1r3t30m/send_help_review/",
+   "https://www.reddit.com/r/boxoffice/comments/1qr2sk8/send_help_rotten_tomatoes_verified_audience_score/",
+   "https://www.reddit.com/r/HorrorReviewed/comments/1qsoabx/send_help_2026_survival/",
+   "https://www.reddit.com/r/RegalUnlimited/comments/1qqxod7/send_help_is_that_btch/",
+   "https://www.reddit.com/r/TrueFilm/comments/1r3t3p2/send_help_review/",
+   "https://www.reddit.com/r/moviereviews/comments/1qnrz7l/send_help_2026_sam_raimi_gets_nasty_again/",
+   "https://www.reddit.com/r/Scarymovies/comments/1u5x0jn/send_help_bmovie_survival_thriller_featuring_a/",
+   "https://theweek.com/culture-life/film/reviews-send-help-private-life",
+   "https://www.theatlantic.com/culture/2026/01/send-help-movie-review-sam-raimi/685839/?utm_source=apple_news",
+   "https://time.com/7362199/send-help-movie-ending-explained/",
+   "https://www.lemonde.fr/culture/article/2026/02/11/dans-send-help-le-cineaste-sam-raimi-orchestre-un-duel-de-naufrages-gore-et-rejouissant_6666281_3246.html",
+   "https://www.20thcenturystudios.com/movies/send-help",
+   "https://www.the-numbers.com/movie/Send-Help-%282026%29",
+   "https://www.imdb.com/title/tt8036976/criticreviews/",
+   "https://www.youtube.com/watch?v=cOmnmFz_Uzs",
+   "https://www.imdb.com/title/tt8036976/reviews/?featured=rw11168404",
+   "https://www.imdb.com/name/nm0000600",
+   "https://www.imdb.com/title/tt8036976/movieconnections/",
+   "https://catalog.spokanelibrary.org/catalog/Record/2d55ee80-1d63-466c-935b-834b6eb7b7e2",
+   "https://www.disneyplus.com/explore/articles/send-help-2026?msockid=166a6c5b85f66eae2a717aaa84566f70",
+   "https://www.imdb.com/title/tt8036976/characters/nm2632521/",
+   "https://www.imdb.com/title/tt8036976/trivia/",
+   "https://www.20thcenturystudios.com/movies",
+   "https://www.imdb.com/title/tt8036976/news/",
+   "https://media.ausfilm.com.au/wp-content/uploads/2025/10/Annual-Report-24-25.pdf#page=18",
+   "https://en.wikipedia.org/wiki/List_of_20th_Century_Studios_films",
+   "https://api.screendollars.com/wp-content/uploads/2026/02/SCREENDOLLARS-NEWSLETTER-2026-02-22.pdf#page=7",
+   "https://filmexpos.com/wp-content/uploads/2025/09/CL25PJ_POST.pdf#page=53",
+   "https://api.screendollars.com/wp-content/uploads/2026/02/SCREENDOLLARS-NEWSLETTER-2026-02-08.pdf#page=2",
+   "https://www.asianexpress.co.uk/wp-content/uploads/epapers/AE_Feb_2_2026.pdf#page=37",
+   "https://apnews.com/article/f0d26c19af33c0e5ded9a1c6b8ae79d0",
+   "https://www.cinemablend.com/movies/box-office/send-help-wins-box-office-biggest-weekend-2026-so-far-surprising-competition",
+   "https://www.cinemablend.com/movies/sam-raimi-recalls-stephen-king-helping-launch-career-dismissing-comparisons-between-send-help-misery-king-beat",
+   "https://www.cinemablend.com/movies/box-office/send-help-survives-number-one-solid-numbers-slow-box-office-weekend",
+   "https://as.com/meristation/cine/la-decision-clave-de-sam-raimi-que-hizo-que-send-help-fuese-todo-un-taquillazo-una-experiencia-para-el-publico-f202602-n/",
+   "https://apnews.com/article/67fa24354122565d0b7642d93d24f7fd"
+  ],
+  "cost": 0.03301392,
+  "cost_source": "worked out"
+ }
+}

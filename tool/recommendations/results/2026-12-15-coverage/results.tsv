@@ -1,0 +1,25 @@
+model	group	facts	films	of	runs	full_runs	answers	errors	rating	rating_min	rating_max	lift	lift_min	lift_max	in_key	per_film
+openrouter:openai/gpt-6-luna	recent, known	T0	3	3	3	3	9	0	6.333	6.200	6.533	0.271	0.258	0.291	1.000	{"Disclosure Day (2026)": 0.304, "Obsession (2026)": 0.198, "Send Help (2026)": 0.312}
+openrouter:openai/gpt-6-luna	recent, known	TMDB	3	3	3	3	9	0	6.164	6.122	6.237	0.254	0.250	0.262	0.967	{"Disclosure Day (2026)": 0.309, "Obsession (2026)": 0.132, "Send Help (2026)": 0.322}
+openrouter:openai/gpt-6-luna	recent, known	W	3	3	3	3	9	0	6.376	6.085	6.633	0.275	0.246	0.301	0.956	{"Disclosure Day (2026)": 0.32, "Obsession (2026)": 0.201, "Send Help (2026)": 0.305}
+openrouter:openai/gpt-6-luna	recent, known	S	3	3	3	3	9	0	6.191	6.100	6.244	0.257	0.248	0.262	0.956	{"Disclosure Day (2026)": 0.337, "Obsession (2026)": 0.172, "Send Help (2026)": 0.261}
+openrouter:openai/gpt-6-luna	recent, not known	T0	3	3	3	1	9	3	0.517	0.567	0.567	-0.280	-0.275	-0.275	1.000	{"The Devil's Mouth (2026)": -0.296, "The Last House (2026)": -0.189, "You Can See Everything (2026)": -0.355}
+openrouter:openai/gpt-6-luna	recent, not known	TMDB	3	3	3	3	9	0	6.048	5.867	6.192	0.273	0.255	0.287	0.933	{"The Devil's Mouth (2026)": 0.362, "The Last House (2026)": 0.231, "You Can See Everything (2026)": 0.226}
+openrouter:openai/gpt-6-luna	recent, not known	W	3	3	3	3	9	0	6.101	6.044	6.200	0.278	0.273	0.288	0.944	{"The Devil's Mouth (2026)": 0.399, "The Last House (2026)": 0.207, "You Can See Everything (2026)": 0.229}
+openrouter:openai/gpt-6-luna	recent, not known	S	3	3	3	3	9	0	5.874	5.696	6.074	0.256	0.238	0.276	0.933	{"The Devil's Mouth (2026)": 0.375, "The Last House (2026)": 0.141, "You Can See Everything (2026)": 0.251}
+openrouter:openai/gpt-6-luna	Obsession	T0	1	1	3	3	3	0	5.700	5.500	6.000	0.198	0.178	0.228	1.000	{"Obsession (2026)": 0.198}
+openrouter:openai/gpt-6-luna	Obsession	TMDB	1	1	3	3	3	0	5.041	4.800	5.222	0.132	0.108	0.150	0.967	{"Obsession (2026)": 0.132}
+openrouter:openai/gpt-6-luna	Obsession	W	1	1	3	3	3	0	5.733	5.200	6.000	0.201	0.148	0.228	1.000	{"Obsession (2026)": 0.201}
+openrouter:openai/gpt-6-luna	Obsession	S	1	1	3	3	3	0	5.444	5.333	5.600	0.172	0.161	0.188	0.967	{"Obsession (2026)": 0.172}
+openrouter:google/gemini-3.1-flash-lite	recent, all six not known	T0	6	6	3	3	18	0	0.839	0.733	0.950	-0.263	-0.274	-0.252	1.000	{"Disclosure Day (2026)": -0.096, "Obsession (2026)": -0.315, "Send Help (2026)": -0.318, "The Devil's Mouth (2026)": -0.311, "The Last House (2026)": -0.227, "You Can See Everything (2026)": -0.31}
+openrouter:google/gemini-3.1-flash-lite	recent, all six not known	TMDB	6	6	3	3	18	0	5.521	5.450	5.622	0.205	0.198	0.215	0.944	{"Disclosure Day (2026)": 0.204, "Obsession (2026)": 0.069, "Send Help (2026)": 0.137, "The Devil's Mouth (2026)": 0.309, "The Last House (2026)": 0.298, "You Can See Everything (2026)": 0.214}
+openrouter:google/gemini-3.1-flash-lite	recent, all six not known	W	6	6	3	3	18	0	5.579	5.541	5.654	0.211	0.207	0.218	0.867	{"Disclosure Day (2026)": 0.134, "Obsession (2026)": 0.136, "Send Help (2026)": 0.163, "The Devil's Mouth (2026)": 0.337, "The Last House (2026)": 0.232, "You Can See Everything (2026)": 0.262}
+openrouter:google/gemini-3.1-flash-lite	recent, all six not known	S	6	6	3	3	18	0	5.291	5.040	5.518	0.182	0.157	0.205	0.861	{"Disclosure Day (2026)": 0.167, "Obsession (2026)": 0.047, "Send Help (2026)": 0.146, "The Devil's Mouth (2026)": 0.323, "The Last House (2026)": 0.163, "You Can See Everything (2026)": 0.246}
+openrouter:google/gemini-3.1-flash-lite	unknown to both	T0	3	3	3	3	9	0	0.489	0.367	0.567	-0.283	-0.295	-0.275	1.000	{"The Devil's Mouth (2026)": -0.311, "The Last House (2026)": -0.227, "You Can See Everything (2026)": -0.31}
+openrouter:google/gemini-3.1-flash-lite	unknown to both	TMDB	3	3	3	3	9	0	6.055	5.967	6.183	0.274	0.265	0.286	0.922	{"The Devil's Mouth (2026)": 0.309, "The Last House (2026)": 0.298, "You Can See Everything (2026)": 0.214}
+openrouter:google/gemini-3.1-flash-lite	unknown to both	W	3	3	3	3	9	0	6.088	5.921	6.312	0.277	0.260	0.299	0.878	{"The Devil's Mouth (2026)": 0.337, "The Last House (2026)": 0.232, "You Can See Everything (2026)": 0.262}
+openrouter:google/gemini-3.1-flash-lite	unknown to both	S	3	3	3	3	9	0	5.760	5.598	6.018	0.244	0.228	0.270	0.822	{"The Devil's Mouth (2026)": 0.323, "The Last House (2026)": 0.163, "You Can See Everything (2026)": 0.246}
+openrouter:google/gemini-3.1-flash-lite	Obsession	T0	1	1	3	3	3	0	0.567	0.400	0.800	-0.315	-0.332	-0.292	1.000	{"Obsession (2026)": -0.315}
+openrouter:google/gemini-3.1-flash-lite	Obsession	TMDB	1	1	3	3	3	0	4.407	3.889	5.333	0.069	0.017	0.161	0.933	{"Obsession (2026)": 0.069}
+openrouter:google/gemini-3.1-flash-lite	Obsession	W	1	1	3	3	3	0	5.083	4.444	5.429	0.136	0.072	0.171	0.800	{"Obsession (2026)": 0.136}
+openrouter:google/gemini-3.1-flash-lite	Obsession	S	1	1	3	3	3	0	4.185	3.556	5.444	0.047	-0.016	0.172	0.900	{"Obsession (2026)": 0.047}

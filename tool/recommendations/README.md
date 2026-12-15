@@ -330,6 +330,20 @@ lines where it has them:
   subject and "based on".
 * `CW` is C's lines, then Wikidata's for the fields Cinemeta lacks, then
   the Wikipedia lead.
+* `S` is a web search. One call asks `SEARCHER` (by default
+  `openai:gpt-6-luna`, with OpenAI's web search tool) to find the film by
+  its title, year and IMDb id. It answers a fixed JSON brief: the kind of
+  film, the premise, its tone as reviewers describe it, genres, director,
+  writers, cast, country, language, runtime and the URLs used. It is told
+  not to recommend anything. The brief becomes `Kind:`, `Premise:` and
+  `Tone:` lines and W's fields. The URLs are not sent on. Each brief is
+  cached in `cache/briefs/` under the question's hash. A
+  `openrouter:` searcher uses OpenRouter's `web` plugin, and
+  `SEARCH_ENGINE=exa` (or another engine) picks its engine. OpenAI
+  reports no cost, so it is worked out from the usage at the listed
+  prices plus $0.01 a search (`providers.TOKEN_PRICES`).
+  `python3 blind_bench.py --briefs out.json <tmdb id> ...` makes briefs
+  and asks nothing else.
 
 The IMDb id comes from the TMDB record cached for the key's film. That
 is an id, and nothing TMDB wrote reaches the question. A source with
@@ -378,6 +392,14 @@ but the rewriter. `--report runs/unknown-....jsonl [out.tsv]` prints the
 counts by release month and the films unknown to every model and to
 `gemini-3.1-flash-lite` only, and writes those to `out.tsv`.
 
+**`coverage.py`** counts what W has for the 200 films the screen
+took, and asks no model. For each it finds the Wikidata item by IMDb id,
+reads all its sitelinks and the English lead, and writes one row:
+item, article, lead length, whether W would send a lead of 300
+characters with a genre and a director, and the other-language
+Wikipedias. `python3 coverage.py results/2026-12-15-unknown/unknown_films.tsv
+out.tsv` also splits the films unknown to the models.
+
 **`model_bench.py`** -- the older sort, kept because it ranks every model a
 Google key can reach and reports why the rest failed (gone, not in tier,
 too slow, other API).
@@ -390,8 +412,8 @@ carry `match`, or nothing is written.
 
 `tests/` holds offline tests for the matching, the scoring, the pool and
 its lock, the run files, both lists, the blind descriptions and their
-scrubbing, the nameless levels, the told levels, the fact sources, the keys directory, the knowledge
-edge and the unknown-film screen. They reach no network and need no key:
+scrubbing, the nameless levels, the told levels, the fact sources, the search briefs, the coverage count, the keys
+directory, the knowledge edge and the unknown-film screen. They reach no network and need no key:
 
 ```bash
 python3 -m unittest discover -s tests
@@ -430,6 +452,289 @@ chosen here and named in `xtremio-xervice/functions/similar.js`, and these
 numbers are what that choice rests on.
 
 ## What was measured
+
+### 2026-12-15, how often Wikipedia has the facts, and a web search when it does not
+
+The round below found that W, the Wikipedia lead and the Wikidata
+fields, gives a film the model does not know the whole gain of TMDB's
+facts. All 13 films it was tried on have an article. This round asks
+two things. How many recent films have one? And for those without,
+can a web search write the facts instead, and at what price?
+
+The raw data is in `results/2026-12-15-coverage/`. The round cost
+$0.42.
+
+**How many recent films W can describe.** `coverage.py` looked up the
+200 films of 2026 that `unknown_screen.py` screened. It asked no model.
+For each film it took the IMDb id from the cached TMDB record, found
+the Wikidata item with that id, read all its sitelinks, and read the
+English lead. "W full" means W would send a lead of at least 300
+characters, a genre and a director. The lead lengths are over the films
+with an article, in characters, before W cuts them at about 900.
+
+| films | n | Wikidata item | English article | lead q1 / median / q3 | W full | other languages only |
+|---|---|---|---|---|---|---|
+| all | 200 | 94% | 83% | 527 / 708 / 1,298 | 68% | 6% |
+| the 100 most voted | 100 | 100% | 97% | 599 / 807 / 1,406 | 93% | 3% |
+| the 100 small (40-300 votes) | 100 | 87% | 69% | 423 / 587 / 952 | 42% | 8% |
+| Q1 | 50 | 92% | 82% | 564 / 683 / 996 | 62% | 4% |
+| Q2 | 50 | 94% | 82% | 500 / 855 / 1,443 | 68% | 6% |
+| Q3 | 50 | 94% | 86% | 444 / 625 / 1,288 | 68% | 6% |
+| Q4 (Oct-Nov) | 50 | 94% | 82% | 564 / 727 / 1,323 | 72% | 6% |
+| unknown to both models | 43 | 86% | 70% | 422 / 576 / 844 | 51% | 12% |
+| unknown to Flash-lite only | 65 | 94% | 83% | 547 / 702 / 1,041 | 63% | 3% |
+
+The 12 films with an article only in other languages have them in
+French (3), Catalan, German, Spanish, Russian and Ukrainian (2 each),
+and Persian, Galician, Armenian, Italian, Kazakh, Dutch and Swedish (1
+each). A film can have several.
+
+13 films have no Wikidata item with their IMDb id, so W has nothing at
+all. All are small films: *BTS The Comeback Live: Arirang*, *Milky
+Subway: The Galactic Limited Express*, *Familia a la deriva*, *The Truth
+and Tragedy of Moriah Wilson*, *Apple Music Live: Lady Gaga Mayhem
+Requiem*, *A Gorilla Story: Told by David Attenborough*, *Jamie Vardy*,
+*Until the End of the World*, *Crazy Magical Mexico*, *Zip Wire*,
+*Schumacher '94*, *Surviving Hurricane Otis* and *Wolves Up Close with
+Bertie Gregory*. Ten more have an item and no article in any language.
+W sends only Wikidata's fields for those. They are *Stray Kids: The
+dominATE Experience*, *¿Quieres ser mi novia?*, *Un hombre por semana*,
+*A Neighborhood Family*, *S4: The Bob Lazar Story*, *Finding Harry*,
+*Infiltrate*, *Rammstein: Live in Mexico City*, *12 Days of Snoopy* and
+*Holiday Ever After*. Most of the 23 are concert films, documentaries
+and streaming comedies.
+
+What this supports:
+
+* **The release date does not matter.** Each quarter has an item for
+  92 to 94% of its films and an article for 82 to 86%. October and
+  November are no thinner than January.
+* **Popularity does.** Every one of the 100 most voted films has an item,
+  and 97 an article. Of the small 100, 87 have an item and 69 an
+  article. Only 42 of the small films get a full W.
+* **The films no model knows are thinner.** 30% of the 43 unknown to both
+  models have no English article, and 14% have no item. These are the
+  films the facts are for.
+* **An article is usually enough, and Wikidata is the weak half.** 78%
+  of all films have a lead of 300 characters or more, but only 68% are
+  full. Of the 166 films with an article, 31 are not full. Most of those
+  lack a director or a genre on Wikidata, though the lead often names
+  them.
+* **Other languages add little.** Only 6% of films have an article in
+  another language and none in English. A lead in French or Kazakh would
+  need translating or sending as it is.
+
+**The search step, `FACTS=S`.** One call asks a model with a web search
+tool to find the film by its title, its year and its IMDb id. It is told
+to check that each page is about this film, to write only what the pages
+say, and not to recommend or compare other films. It answers a fixed JSON
+shape: what kind of film it is, the premise in two sentences, its tone
+and register in one sentence "as reviewers describe it", the genres,
+director, writers, up to six cast, country, language, runtime, and the
+URLs it used. The brief becomes labelled lines (`Kind:`, `Premise:`,
+`Tone:`, then the same fields as W). The URLs are not sent on. The
+ordinary model then gets T2a's question with those lines as the facts,
+without search. The brief is cached in `cache/briefs/`, so a film is
+searched once.
+
+What the documentation says, read on 2026-12-15:
+
+* **OpenAI.** The Responses API takes `tools: [{"type": "web_search"}]`.
+  `tool_choice: "required"` makes the model search, `max_tool_calls` caps
+  it (4 here), and `include: ["web_search_call.action.sources"]` lists
+  every URL read. The guide's examples use larger models and do not
+  mention Luna. `gpt-6-luna` accepted the tool. The pricing page charges "$10.00 / 1k calls
+  + Search content tokens billed at model rates". Luna is $0.10 per
+  million input tokens and $0.50 per million output. OpenAI reports no
+  cost, so the lab works it out from the usage.
+* **OpenRouter.** The `web` plugin (or a `:online` model suffix) adds
+  search to any model. For an OpenAI model the default engine is the
+  provider's own, at the provider's price. The `exa` engine is $0.007 a
+  request with up to 10 results. `parallel` and `perplexity` are $0.001
+  to $0.005. OpenRouter's `usage.cost` includes the search: the native
+  probe reported $0.0337 where OpenAI's own was worked out at $0.0334.
+
+The briefs used `openai:gpt-6-luna` directly (`SEARCHER`). 16 briefs
+cost $0.0223 each on average, from $0.011 to $0.033. Nearly all of it
+is the search fee: each brief made 1 to 3 searches, 2 at the median.
+The tokens came to about $0.002 a brief, around 21,600 input and 900
+output. A brief took 11 seconds at the median and 19 at the most.
+OpenRouter's `exa` engine wrote a comparable brief of *The Last House*
+for $0.0077 in 8 seconds. Its premise was TMDB's overview almost word
+for word.
+
+T2a with S's facts, three runs each, against the saved answers. Lift
+over chance, then the lowest and highest per-run lift, then the share of
+the answer the keys rate.
+
+| `gpt-6-luna` | T0 | TMDB | W | S |
+|---|---|---|---|---|
+| recent, known (3) | +0.27 (0.26-0.29), 1.00 | +0.25 (0.25-0.26), 0.97 | +0.28 (0.25-0.30), 0.96 | +0.26 (0.25-0.26), 0.96 |
+| recent, not known (3) | -0.28, 1.00 | +0.27 (0.25-0.29), 0.93 | +0.28 (0.27-0.29), 0.94 | +0.26 (0.24-0.28), 0.93 |
+| *Obsession* | +0.20 (0.18-0.23), 1.00 | +0.13 (0.11-0.15), 0.97 | +0.20 (0.15-0.23), 1.00 | +0.17 (0.16-0.19), 0.97 |
+
+| `gemini-3.1-flash-lite` | T0 | TMDB | W | S |
+|---|---|---|---|---|
+| recent, all six not known | -0.26 (-0.27 to -0.25), 1.00 | +0.21 (0.20-0.22), 0.94 | +0.21 (0.21-0.22), 0.87 | +0.18 (0.16-0.20), 0.86 |
+| unknown to both (3) | -0.28 (-0.30 to -0.28), 1.00 | +0.27 (0.26-0.29), 0.92 | +0.28 (0.26-0.30), 0.88 | +0.24 (0.23-0.27), 0.82 |
+| *Obsession* | -0.32 (-0.33 to -0.29), 1.00 | +0.07 (0.02-0.16), 0.93 | +0.14 (0.07-0.17), 0.80 | +0.05 (-0.02 to 0.17), 0.90 |
+
+As mean ratings, out of 10: Luna on the films it does not know scores
+5.9 with S, 6.1 with W and 0.5 told the title alone. Flash-lite on the
+films neither knows scores 5.8 with S and 6.1 with W.
+
+By film, Luna's S against W: *The Devil's Mouth* +0.38 against +0.40,
+*The Last House* +0.14 against +0.21, *You Can See Everything* +0.25
+against +0.23, *Disclosure Day* +0.34 against +0.32, *Send Help* +0.26
+against +0.31.
+
+The *Last House* brief shows where S loses. Its premise says
+"inexplicable forces trap a family of four inside their home". That is
+the distributor's synopsis, which TMDB's overview also follows. The
+Wikipedia lead says the whole world is struck by a disaster, which is the
+point. With S, Luna named *10 Cloverfield Lane* (7) and *The Mist* (6)
+in every run, but also *The Lodge* (2) in every run. *Obsession* went the
+same way: S's premise is the "hopeless romantic" and his "crush", so
+*The One I Love* (5) and *Spring* (4) came back beside *May* (8) and
+*Fresh* (8). The tone line ("pitch-black, satirical horror") did not pull
+it back to where W does.
+
+**Ten films with no English article.** Briefs only, nothing scored:
+*Your Heart Will Be Broken* (Russian), *Mexicali*, *De Gaulle: Liberté*
+(French), *Mexico 86* (Spanish), *40 Dates and 40 Nights*, *Apocalypse
+Z: New World* (Spanish), *Therapy Done Right* (Argentine), *In Waves*
+(French-Belgian animation), and two with no Wikidata item at all,
+*Familia a la deriva* and *Surviving Hurricane Otis* (Mexican). Each was
+read by eye, and its credits checked against the cached TMDB record
+(read here, never sent):
+
+* **Every brief is about the right film.** None of the 16 found a film of
+  the same name. *Obsession*, a common title, came back as Curry Barker's
+  film.
+* **The facts check out.** The director matches TMDB on all 16. One is
+  transliterated differently (*Michael* for *Mikhail* Vaynberg). The
+  runtime is within two minutes on all 16. 14 of the 16 cast lists are
+  in TMDB's credits whole or but for one name. The other two name the
+  English voice cast of *In Waves* (Stephanie Hsu, Will Sharpe) and two
+  actors of *Therapy Done Right*, and a web search confirmed both. The
+  four single names missing from TMDB were not checked.
+* **Small slips.** *Mexico 86* gives the country as the United States
+  only; it is also Mexican. *The Last House* and *Therapy Done Right* say
+  only "feature film" for the kind. *Obsession* leaves the language empty.
+  *You Can See Everything* lists Amanda Seyfried and Christopher Abbott
+  in the cast, as Wikidata and TMDB both do.
+* **Every brief cites its pages.** 3 to 7 URLs each: IMDb, Rotten
+  Tomatoes, the distributor or streamer, festival pages and reviews
+  (Time Out, the Guardian, Screen Daily, FilmAffinity, Okko). The tone
+  line reads as a fair summary of reviews, and where only one review
+  exists it says "a reviewer".
+* **No refusals, and no "not found".** Every call answered in the shape
+  asked. None recommended a film.
+
+Three in full, as the T2a model receives them:
+
+```
+Your Heart Will Be Broken (2026), tt38190257, Russian article only
+Kind: Russian teen drama and romance film
+Premise: A new student makes a deal with her school's top bully: he will pose as her boyfriend and protect her if she follows his every command. As their fake relationship turns real, outside forces threaten to separate them.
+Tone: A reviewer describes it as a teen-targeted romantic melodrama whose awkward moments can work as guilty pleasure.
+Year: 2026
+Genres: Drama, Romance, Teen
+Runtime: 134 minutes
+Original language: Russian
+Country: Russia
+Director: Michael Vaynberg
+Writers: Anna Dzheyn, Mariya Elisovetskaya, Marianna Kadrzhanova, Evgeniya Nazipova, Michael Vaynberg, Ulyana Zvereva
+Cast: Veronika Zhuravleva, Daniel Vegas, Alya Mayer, Maksim Saprykin, Evgeniya Loza, Pavel Kuzmin
+(sources: imdb.com x2, rottentomatoes.com, okko.tv review)
+
+Surviving Hurricane Otis (2026), tt37961714, no Wikidata item
+Kind: Mexican drama and disaster feature film
+Premise: At sea off Acapulco, Wirpul and his half-brother Candi fight to survive when an unexpected storm becomes Category 5 Hurricane Otis. Their bond and courage become their hope amid the disaster.
+Tone: A critic describes it as a disaster film that turns the hurricane into a harsh argument about who dies for whose property.
+Year: 2026
+Genres: Drama, Disaster, Survival
+Runtime: 96 minutes
+Original language: Spanish
+Country: Mexico
+Director: Jorge Michel Grau
+Writers: Jose Leonor Alejandro, Jorge Michel Grau, Venancio Villalobos
+Cast: Benny Emmanuel, Kristyan Ferrer, Mónica Del Carmen, Mónica Jiménez, Andrew Leland Rogers, Gonzalo Vega Jr.
+(sources: imdb.com, netflix.com, rottentomatoes.com)
+
+In Waves (2026), tt27672817, French and Dutch articles only
+Kind: animated feature film
+Premise: Shy teenager AJ meets Kristen, an avid surfer, and falls in love with her. As they share a passion for surfing, they face adversity together.
+Tone: Reviewers describe it as an emotionally tender, idealistic story, with handsome animation and a delicate treatment of grief.
+Year: 2026
+Genres: Drama, Animation, Romance
+Runtime: 90 minutes
+Original language: French, English
+Country: Belgium, France, Vietnam
+Director: Phuong Mai Nguyen
+Writers: Fanny Burdino, Samuel Doux, AJ Dungo
+Cast: Stephanie Hsu, Will Sharpe, Lyna Khoudri, Rio Vega, Paul Kircher
+(sources: imdb.com x2, rottentomatoes.com, netflix.com, theguardian.com, screendaily.com)
+```
+
+What this supports:
+
+* **S works, and is a little below W.** In every group S is 0.02 to
+  0.04 below W, except Flash-lite on *Obsession* (0.09 below). The run
+  ranges overlap for Luna, and for Flash-lite on the three films neither
+  knows. They do not overlap for Flash-lite over all six (0.16-0.20
+  against 0.21-0.22). Luna on the films it does not know rates 5.9 with S
+  against 6.1 with W and 0.5 told the title alone. Nearly all of the
+  gain survives.
+* **S is worse than W where the synopsis misleads.** The premise of a
+  search brief follows the distributor's synopsis, which TMDB's overview
+  also follows. Where that synopsis hides what the film is (*The Last
+  House*, *Obsession*), S drifts as TMDB did. The Wikipedia lead is
+  written after release and says what the film turned out to be. The
+  tone line helps less than expected.
+* **The briefs are accurate.** 16 of 16 found the right film. No fact
+  checked was invented. The slips were an incomplete country and a
+  vague "kind".
+* **It is cheap enough as a fallback, not as the default.** $0.022 a
+  brief at OpenAI's price, about 40 times a Luna answer, and 11
+  seconds. Through OpenRouter's `exa` engine it is about $0.008.
+
+Read with care:
+
+* **The scored test is six films that all have an article.** S was never
+  scored on a film where W has nothing, because no such film has a key.
+  The ten no-article briefs were judged by reading only.
+* **Fewer of the S answers are rated.** 0.82 to 0.97 of each is in the
+  keys. The 35 unrated titles are in the pool, and the pool for these
+  keys has mostly rated low, so S is more likely to fall than rise.
+* **The search reads TMDB's text, indirectly.** The premise of *The Last
+  House* is close to TMDB's overview, through the distributor's synopsis
+  on IMDb and Netflix. The `exa` probe was closer still. A search brief
+  is not proof against what TMDB's terms are about. Whether a paraphrase
+  of a synopsis found on the web is covered by them is a question for a
+  reader of the terms.
+* **"No English article" is a proxy.** The tier test in production would
+  be what W actually returns.
+
+**What follows: the tiered design.** W first. A web search only when W
+has too little. Which films reach the search tier depends on where the
+line is drawn, so here are three, priced at $0.022 a brief (OpenAI's
+tool) and $0.008 (OpenRouter `exa`). New titles in the app are not
+these 200, so both the all-200 and the small-film shares are given.
+
+| search when | all 200 | small 100 | per 1,000 new titles, at $0.022 | at $0.008 |
+|---|---|---|---|---|
+| no Wikidata item | 6% | 13% | $1.30-2.90 | $0.50-1.00 |
+| no English article | 17% | 31% | $3.80-6.90 | $1.30-2.40 |
+| W not full | 32% | 58% | $7.10-12.90 | $2.50-4.50 |
+
+Each brief is made once per title and kept, like the answer. "No
+English article" is the line this data supports. Below it W sends no
+lead, only Wikidata's fields, and those are thin for these films. Above
+it W beats S. On that line one new title in six reaches the search, one
+in three among small films. Search costs $4 to $7 per 1,000 new titles
+at OpenAI's price. The answers themselves cost about $0.5 per 1,000.
+The search also adds about 11 seconds to the first ask for a title.
 
 ### 2026-12-15, facts from sources other than TMDB
 

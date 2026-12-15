@@ -81,6 +81,12 @@ labelled lines where they have them (`sourced_facts`):
         main subject and "based on".
   CW    C's lines first, then Wikidata's for the fields Cinemeta lacks,
         then the Wikipedia lead as a "Summary:" paragraph.
+  S     A web search: SEARCHER, with a search tool, is asked for a factual
+        brief on the film named by the key's title and year and the IMDb
+        id (`brief_prompt`), never for recommendations. The brief's kind,
+        premise, tone and fields become the lines (`brief_lines`). It is
+        cached in `cache/briefs/`. `--briefs out.json <tmdb id> ...` makes
+        briefs alone.
 
 The IMDb id comes from the TMDB record already cached for the key's film
 (an id, not text). Nothing else of TMDB's reaches the question at C, W
@@ -115,6 +121,8 @@ pool, as the bench does:
   KEYS_DIR=keys_recent LEVELS=T0,T2,T2L,T3 python3 blind_bench.py [provider:model ...]
   LEVELS=T2a,T2b,T2c python3 blind_bench.py [provider:model ...]
   FACTS=CW LEVELS=T2a python3 blind_bench.py [provider:model ...]
+  KEYS_DIR=keys_recent FACTS=S LEVELS=T2a python3 blind_bench.py [provider:model ...]
+  python3 blind_bench.py --briefs out.json <tmdb id> ...   search briefs, nothing else
   python3 blind_bench.py --describe [out.json]            prints the descriptions
   python3 blind_bench.py --rescore runs/blind-....jsonl   asks nothing
   PAUSE=2 LEVELS=... python3 blind_bench.py --again runs/blind-....jsonl
@@ -169,7 +177,7 @@ def label(level):
 LEVELS = parse_levels(os.environ.get("LEVELS", "1,2,3"))
 # Where the told levels' facts come from, by every spelling FACTS accepts.
 FACT_SOURCES = {"TMDB": "tmdb", "C": "C", "CINEMETA": "C", "W": "W", "WIKI": "W",
-                "WIKIPEDIA": "W", "CW": "CW"}
+                "WIKIPEDIA": "W", "CW": "CW", "S": "S", "SEARCH": "S"}
 # The told levels whose facts are `told` and nothing else of TMDB's.
 SOURCED = ("T2", "T2a", "T2c")
 
@@ -178,7 +186,7 @@ def parse_facts(text):
     """`cw` as "CW", `tmdb` as "tmdb". Anything else stops the script."""
     found = FACT_SOURCES.get(str(text or "tmdb").strip().upper())
     if not found:
-        sys.exit(f"FACTS: {text!r} is not tmdb, C, W or CW")
+        sys.exit(f"FACTS: {text!r} is not tmdb, C, W, CW or S")
     return found
 
 
@@ -512,29 +520,115 @@ def wikidata_lines(entity, directory=None):
     return [(k, v) for k, v in fields if v]
 
 
-def wikipedia_lead(title, directory=None):
-    """The lead of English Wikipedia article [title] as one paragraph of
-    plain text, cut to about LEAD_CHARS at a sentence, or ""."""
+def wikipedia_lead_whole(title, directory=None):
+    """The whole lead of English Wikipedia article [title] as one
+    paragraph of plain text, or ""."""
     safe = re.sub(r"[^A-Za-z0-9]+", "_", title)
     answer = cached(f"wiki/lead-{safe}.json", lambda: web_get(WIKIPEDIA, {
         "action": "query", "prop": "extracts", "exintro": 1, "explaintext": 1,
         "redirects": 1, "titles": title, "format": "json", "formatversion": 2}), directory)
     pages = ((answer or {}).get("query") or {}).get("pages") or []
-    text = " ".join(str((pages[0].get("extract") if pages else "") or "").split())
+    return " ".join(str((pages[0].get("extract") if pages else "") or "").split())
+
+
+def wikipedia_lead(title, directory=None):
+    """The lead of English Wikipedia article [title] as one paragraph of
+    plain text, cut to about LEAD_CHARS at a sentence, or ""."""
+    text = wikipedia_lead_whole(title, directory)
     return sentences_upto(text, LEAD_CHARS) if text else ""
 
 
-def sourced_facts(source, d, directory=None):
-    """The told levels' facts about TMDB film [d] from [source] (C, W or
-    CW), and the record of what each source had: {"imdb", "cinemeta",
-    "wikidata", "article", "notes"}. The text is "" when the source has
-    nothing."""
+def brief_prompt(title, year, imdb):
+    """The searching model's question about the film named by [title],
+    [year] and IMDb id [imdb]: a factual brief in BRIEF_SHAPE, and no
+    recommendations."""
+    return (
+        f'Search the web for the film "{title}" ({year}), IMDb id {imdb} '
+        f"(https://www.imdb.com/title/{imdb}/), and write a short factual brief about it.\n\n"
+        "Make sure every page you use is about this film and not another work with the "
+        "same name: check the year, the IMDb id or the director. Write only what the pages "
+        "say, and guess nothing. Leave a field empty when the pages do not say. Do not "
+        "recommend, list or compare other films or series.\n\n"
+        "Answer JSON only, in exactly this shape:\n" + json.dumps(BRIEF_SHAPE, indent=1) +
+        '\n\nIf you cannot find this film, answer {"found": false} and nothing else.')
+
+
+BRIEF_SHAPE = {
+    "found": True, "title": "", "year": 0,
+    "kind": "what kind of film it is, in a few words",
+    "premise": "the premise, in two sentences",
+    "tone": "its tone and register, in one sentence, as reviewers describe it",
+    "genres": [""], "director": [""], "writers": [""], "cast": ["up to six, leads first"],
+    "country": [""], "language": [""], "runtime_minutes": 0,
+    "sources": ["the URL of every page used"]}
+BRIEF_SYSTEM = "You look up facts about films on the web and report them. JSON only."
+# The searching model: Luna through OpenAI's own web search tool.
+SEARCHER = os.environ.get("SEARCHER", "openai:gpt-6-luna")
+
+
+def search_brief(title, year, imdb, directory=None, search=None):
+    """The searching model's brief about the film, and what it cost, as
+    one record, cached under the question's and the model's hash, so a
+    film is searched once. [search] stands in for `providers.search`."""
+    prompt = brief_prompt(title, year, imdb)
+    engine = os.environ.get("SEARCH_ENGINE", "")
+    spec = f"{SEARCHER}\n{engine}" if engine else SEARCHER
+    digest = hashlib.sha256(f"{spec}\n{prompt}".encode()).hexdigest()[:12]
+
+    def fetch():
+        start = time.monotonic()
+        reply = (search or providers.search)(SEARCHER, prompt, BRIEF_SYSTEM)
+        return {"model": SEARCHER, "engine": engine or None, "imdb": imdb, "title": title, "year": year,
+                "brief": reply["json"], "seconds": round(time.monotonic() - start, 1),
+                **{k: reply.get(k) for k in ("input_tokens", "output_tokens", "searches",
+                                             "urls", "cost", "cost_source")}}
+    return cached(f"briefs/{imdb}-{digest}.json", fetch, directory)
+
+
+def joined(value):
+    """A brief's field as text: a list joined with commas, else the value."""
+    if isinstance(value, list):
+        return ", ".join(str(v).strip() for v in value if str(v or "").strip())
+    return " ".join(str(value or "").split())
+
+
+def brief_lines(brief):
+    """The labelled lines of a brief, in the order the other sources have
+    them, or "" when the brief found nothing. The URLs are not sent."""
+    if not isinstance(brief, dict) or brief.get("found") is False:
+        return ""
+    minutes = brief.get("runtime_minutes")
+    fields = [("Kind", joined(brief.get("kind"))), ("Premise", joined(brief.get("premise"))),
+              ("Tone", joined(brief.get("tone"))),
+              ("Year", str(brief.get("year")) if brief.get("year") else ""),
+              ("Genres", joined(brief.get("genres"))),
+              ("Runtime", f"{minutes} minutes" if isinstance(minutes, (int, float))
+               and not isinstance(minutes, bool) and minutes > 0 else ""),
+              ("Original language", joined(brief.get("language"))),
+              ("Country", joined(brief.get("country"))),
+              ("Director", joined(brief.get("director"))),
+              ("Writers", joined(brief.get("writers"))), ("Cast", joined(brief.get("cast")))]
+    return "\n".join(f"{k}: {v}" for k, v in fields if v)
+
+
+def sourced_facts(source, d, directory=None, title=None, year=None, search=None):
+    """The told levels' facts about TMDB film [d] from [source] (C, W, CW
+    or S), and the record of what each source had: {"imdb", "cinemeta",
+    "wikidata", "article", "notes"}, and for S the `brief`. The text is ""
+    when the source has nothing. S asks the searching model about [title]
+    and [year] and the IMDb id; [search] stands in for it in a test."""
     imdb = imdb_of(d, directory)
     found = {"source": source, "imdb": imdb, "cinemeta": False, "wikidata": None,
              "article": None, "notes": []}
     if not imdb:
         found["notes"].append(f"no IMDb id, so {source} has nothing")
         return "", found
+    if source == "S":
+        found["brief"] = search_brief(title, year, imdb, directory, search)
+        text = brief_lines(found["brief"].get("brief"))
+        if not text:
+            found["notes"].append("the search found nothing, so the question is T0's")
+        return text, found
     overview, c_fields, w_fields, lead = "", [], [], ""
     if "C" in source:
         meta = cinemeta_meta(imdb, directory)
@@ -674,7 +768,7 @@ def describe(d, level, overview=True):
 
 
 def subject(target, directory=None, nameless=False, rewrite=None, tmdb_id=None, card=None,
-            told=(), facts="tmdb"):
+            told=(), facts="tmdb", search=None):
     """Everything the bench needs about [target]: TMDB's detail, the names
     to scrub, and the scrubbed description at each level, with notes.
 
@@ -684,7 +778,9 @@ def subject(target, directory=None, nameless=False, rewrite=None, tmdb_id=None, 
     title and year. [told] names the told levels beyond T2 to build
     (T2L, T3); T3 needs [card]. [facts] other than "tmdb" takes the
     facts of T2, T2a and T2c from that source (`sourced_facts`), and
-    builds no told level that would send TMDB's."""
+    builds no told level that would send TMDB's. S names the film to the
+    searching model by the key's title and year and the IMDb id;
+    [search] stands in for that model in a test."""
     if facts != "tmdb" and set(told) - set(SOURCED):
         raise LookupError(f"FACTS={facts} sends only {', '.join(SOURCED)}, not {', '.join(told)}")
     title, year = name_and_year(target)
@@ -706,7 +802,7 @@ def subject(target, directory=None, nameless=False, rewrite=None, tmdb_id=None, 
     if facts != "tmdb":
         # The told levels' facts from another source: nothing TMDB wrote
         # is left where a told level could send it.
-        subj["told"], subj["sourced"] = sourced_facts(facts, d, directory)
+        subj["told"], subj["sourced"] = sourced_facts(facts, d, directory, title, year, search)
         subj["told_no_overview"] = None
         subj["notes"] = list(subj["sourced"]["notes"])
     if "T2L" in told or "T3" in told:
@@ -1285,6 +1381,32 @@ def table(by_model, keys, reality):
     return lines, pool
 
 
+def briefs_for(out, tmdb_ids, directory=None, search=None):
+    """S's brief for each TMDB film in [tmdb_ids], with no question after
+    it, written to [out] as one JSON object by IMDb id. The film is named
+    by TMDB's title, its year and its IMDb id, and nothing else of TMDB's
+    is sent. Answers the printed lines."""
+    lines, shown = [], {}
+    for movie_id in tmdb_ids:
+        d = details(movie_id, directory)
+        year = int((d.get("release_date") or "0")[:4] or 0)
+        imdb = imdb_of(d, directory)
+        if not imdb:
+            lines.append(f"{movie_id}: no IMDb id, no brief")
+            continue
+        record = search_brief(d.get("title"), year, imdb, directory, search)
+        shown[imdb] = {"tmdb_id": movie_id, **record}
+        cost = record.get("cost")
+        lines.append(f"{d.get('title')} ({year}) {imdb}: {record.get('searches')} searches, "
+                     f"{len(record.get('urls') or [])} URLs, "
+                     f"{'$%.4f' % cost if cost is not None else 'no cost'}, "
+                     f"{record.get('seconds')} s, found {(record.get('brief') or {}).get('found')}")
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump(shown, f, ensure_ascii=False, indent=1)
+    lines.append(f"the briefs are in {out}")
+    return lines
+
+
 def main(argv):
     keys = rb.load_keys()
     if not keys:
@@ -1300,6 +1422,11 @@ def main(argv):
         print("\n".join(lines))
         return
     bench_env.require("TMDB", "blind_bench.py")
+    if FACTS == "S" or (argv and argv[0] == "--briefs"):
+        bench_env.require(bench_env.PROVIDER_KEYS[SEARCHER.partition(":")[0]], "the searcher")
+    if argv and argv[0] == "--briefs":
+        print("\n".join(briefs_for(argv[1], [int(a) for a in argv[2:]])))
+        return
     nameless = any(level in NAMELESS for level in LEVELS)
     if nameless:
         bench_env.require(bench_env.PROVIDER_KEYS[REWRITER.partition(":")[0]], "the rewriter")

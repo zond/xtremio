@@ -8,7 +8,7 @@ No sampling parameter is sent unless TEMPERATURE is set, because the
 app's function sends none (see `bench_env.temperature`). Every key goes
 in a header. None goes in a URL.
 """
-import json, urllib.request
+import json, os, urllib.request
 
 import bench_env
 
@@ -163,6 +163,104 @@ def ask(spec, prompt, system=None, google_schema=None, timeout=180):
     provider = spec.partition(":")[0]
     text = text_of(provider, answer)
     return {"json": parse_json(text), "text": text, **usage_of(provider, answer)}
+
+
+# --- asking with a web search tool --------------------------------------------
+#
+# OpenAI's Responses API, as documented on 2026-12-15 at
+# https://developers.openai.com/api/docs/guides/tools-web-search: the tool
+# is `{"type": "web_search"}`, `tool_choice: "required"` makes the model
+# search, `max_tool_calls` caps the calls, and `include:
+# ["web_search_call.action.sources"]` lists every URL it read. The guide
+# names no model list that excludes gpt-6-luna; it answered (2026-12-15).
+# OpenAI reports no cost, so it is worked out from the usage and
+# https://developers.openai.com/api/docs/pricing (2026-12-15): "Web search
+# | $10.00 / 1k calls + Search content tokens billed at model rates".
+SEARCH_CALL_FEE = 0.010
+# US dollars per million tokens: input, cached input, output (the pricing
+# page, 2026-12-15). A model not listed has no worked-out cost.
+TOKEN_PRICES = {"gpt-6-luna": (0.10, 0.01, 0.50), "gpt-6.1-terra": (1.00, 0.05, 5.00)}
+SEARCH_CALLS = int(os.environ.get("SEARCH_CALLS", "4"))
+
+
+def search_request(spec, prompt, system=None, max_calls=SEARCH_CALLS):
+    """The URL, JSON body and headers of a question asked with web search.
+
+    `openai:` uses the Responses API's web_search tool. `openrouter:` asks
+    with OpenRouter's `web` plugin, which uses the provider's own search
+    for an OpenAI model (https://openrouter.ai/docs/guides/features/plugins/web-search).
+    No JSON mode is sent: the question asks for JSON and [parse_json] cuts it out.
+    """
+    provider, _, model = spec.partition(":")
+    key = bench_env.key(provider)
+    if provider == "openai":
+        payload = {"model": model, "input": prompt, "tools": [{"type": "web_search"}],
+                   "tool_choice": "required", "max_tool_calls": max_calls,
+                   "include": ["web_search_call.action.sources"]}
+        if system:
+            payload["instructions"] = system
+        return "https://api.openai.com/v1/responses", payload, {"Authorization": f"Bearer {key}"}
+    if provider == "openrouter":
+        plugin = {"id": "web", "max_results": 5}
+        if os.environ.get("SEARCH_ENGINE"):
+            # native, exa, parallel, firecrawl or perplexity; unset is
+            # OpenRouter's default, native for an OpenAI model.
+            plugin["engine"] = os.environ["SEARCH_ENGINE"]
+        payload = {"model": model, "plugins": [plugin],
+                   "messages": ([{"role": "system", "content": system}] if system else [])
+                   + [{"role": "user", "content": prompt}]}
+        return ("https://openrouter.ai/api/v1/chat/completions", payload,
+                {"Authorization": f"Bearer {key}"})
+    raise ValueError(f"no web search for {spec!r}")
+
+
+def search_usage(spec, answer):
+    """What a searching answer cost and read: tokens, the number of search
+    calls, the URLs it read or cited, and the cost in US dollars, as
+    reported (OpenRouter) or worked out from the usage (OpenAI)."""
+    provider, _, model = spec.partition(":")
+    if provider == "openai":
+        u = answer.get("usage") or {}
+        calls = [i for i in answer.get("output", []) if i.get("type") == "web_search_call"]
+        urls = []
+        for c in calls:
+            for s in (c.get("action") or {}).get("sources") or []:
+                if s.get("url"):
+                    urls.append(s["url"])
+        for item in answer.get("output", []):
+            for part in item.get("content") or [] if item.get("type") == "message" else []:
+                for a in part.get("annotations") or []:
+                    if a.get("type") == "url_citation" and a.get("url"):
+                        urls.append(a["url"])
+        tokens_in, tokens_out = u.get("input_tokens"), u.get("output_tokens")
+        cached = (u.get("input_tokens_details") or {}).get("cached_tokens") or 0
+        price = TOKEN_PRICES.get(model)
+        cost = None
+        if price and isinstance(tokens_in, int) and isinstance(tokens_out, int):
+            cost = ((tokens_in - cached) * price[0] + cached * price[1]
+                    + tokens_out * price[2]) / 1e6 + len(calls) * SEARCH_CALL_FEE
+        return {"input_tokens": tokens_in, "output_tokens": tokens_out, "searches": len(calls),
+                "urls": list(dict.fromkeys(urls)), "cost": cost, "cost_source": "worked out"}
+    u = answer.get("usage") or {}
+    message = (answer.get("choices") or [{}])[0].get("message") or {}
+    urls = [(a.get("url_citation") or a).get("url") for a in message.get("annotations") or []
+            if a.get("type") == "url_citation"]
+    return {"input_tokens": u.get("prompt_tokens"), "output_tokens": u.get("completion_tokens"),
+            "searches": None, "urls": list(dict.fromkeys(x for x in urls if x)),
+            "cost": u.get("cost"), "cost_source": "reported"}
+
+
+def search(spec, prompt, system=None, max_calls=SEARCH_CALLS, timeout=300):
+    """Ask [spec] with a web search tool. Answers `json`, `text` and
+    everything [search_usage] gives. A refusal raises ValueError."""
+    url, payload, headers = search_request(spec, prompt, system, max_calls)
+    req = urllib.request.Request(url, json.dumps(payload).encode(),
+                                 {"Content-Type": "application/json", **headers})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        answer = json.load(r)
+    provider = spec.partition(":")[0]
+    text = text_of(provider, answer)
+    return {"json": parse_json(text), "text": text, **search_usage(spec, answer)}
 
 
 def complete(spec, prompt, system=None, google_schema=None, timeout=180):
