@@ -294,6 +294,13 @@ A nameless level needs the rewriter's key even then, the first time.
 It writes the whole set to a new file. A failed recognition call counts
 among all answers and in neither split.
 
+`LEVELS=T2` asks the other way round: the app's question about the
+film by name, word for word, followed by "What is known about it:" and
+the L2 description with the title left in. It has no recognition call,
+since the model is told. It measures whether sending the facts with the
+title would help the app. With more than one run, the table also gives
+the lowest and highest per-run mean and their standard deviation.
+
 **`knowledge_edge.py`** asks where a model's knowledge of films ends. It
 takes the most voted films on TMDB for each month from January 2025 to
 November 2026, two a month. Each model gets the title and year only, and
@@ -301,6 +308,31 @@ is asked for the director and a one-sentence premise, with "unknown"
 allowed. The director is scored against TMDB's credits by code. A call
 that fails is counted apart, never as wrong, and `--again` asks only the
 calls that failed.
+
+**`unknown_screen.py`** looks for films a model does not know, so that a
+blind test can use them. It asks for no recommendations. The candidates
+are films released from January to November 2026 with at least 40
+votes on TMDB and an overview. Per quarter it takes the 25 most voted,
+and 25 from the band of 40 to 300 votes, best rated first. Each model
+gets three separate probes per film. The first gives the title and year
+and asks for the director and a one-sentence premise, as
+`knowledge_edge.py` does. The second gives the L2 description without
+the title and asks which film it is. The third does the same with the
+nameless N1 description. Each film is then one of:
+
+* KNOWN: the director is right from the title, with a premise.
+* ANNOUNCED: the director is right, and the premise says nothing is
+  known ("plot details have not been announced").
+* DESCRIBED: the director is unknown or wrong, and a description named
+  the film.
+* UNKNOWN: the director is unknown or wrong, and neither description
+  named the film.
+* FAILED: a probe failed or could not be read. `--again` asks it again.
+
+`--prepare` fetches TMDB and rewrites the overviews and asks no model
+but the rewriter. `--report runs/unknown-....jsonl [out.tsv]` prints the
+counts by release month and the films unknown to every model and to
+`gemini-3.1-flash-lite` only, and writes those to `out.tsv`.
 
 **`model_bench.py`** -- the older sort, kept because it ranks every model a
 Google key can reach and reports why the rest failed (gone, not in tier,
@@ -314,7 +346,8 @@ carry `match`, or nothing is written.
 
 `tests/` holds offline tests for the matching, the scoring, the pool and
 its lock, the run files, both lists, the blind descriptions and their
-scrubbing, the nameless levels, and the knowledge edge. They reach no network and need no key:
+scrubbing, the nameless levels, the told level, the knowledge edge and
+the unknown-film screen. They reach no network and need no key:
 
 ```bash
 python3 -m unittest discover -s tests
@@ -353,6 +386,170 @@ chosen here and named in `xtremio-xervice/functions/similar.js`, and these
 numbers are what that choice rests on.
 
 ## What was measured
+
+### 2026-12-15, films the models do not know
+
+The blind rounds below could not measure a film the model has never
+heard of: the models named the seven targets even from a nameless plot.
+`unknown_screen.py` looks for films they cannot name, so that keys can
+be written for those later. It asks no model for recommendations.
+
+The candidates are 200 films released from January to November 2026.
+Per quarter it took the 25 most voted on TMDB, and 25 with 40 to 300
+votes, best rated first. Each model got three probes per film: the
+title and year alone (name the director and the premise), the L2
+description without the title (which film is this?), and the nameless N1
+description (the same). The raw answers and the table are in
+`results/2026-12-15-unknown/`.
+
+| class | `gpt-6-luna` | `gemini-3.1-flash-lite` |
+|---|---|---|
+| KNOWN: director right from the title | 105 | 32 |
+| ANNOUNCED: director right, premise "not revealed" | 4 | 1 |
+| DESCRIBED: no director, but a description named it | 43 | 59 |
+| UNKNOWN: no director, and no description named it | 48 | 108 |
+
+By release month, the same four classes in the same order:
+
+| month | `gpt-6-luna` | `gemini-3.1-flash-lite` |
+|---|---|---|
+| 2026-01 | 16 / 0 / 3 / 2 | 6 / 0 / 6 / 9 |
+| 2026-02 | 17 / 0 / 0 / 1 | 3 / 1 / 5 / 9 |
+| 2026-03 | 6 / 0 / 4 / 1 | 4 / 0 / 3 / 4 |
+| 2026-04 | 10 / 1 / 2 / 3 | 1 / 0 / 3 / 12 |
+| 2026-05 | 11 / 0 / 2 / 4 | 3 / 0 / 5 / 9 |
+| 2026-06 | 8 / 1 / 6 / 2 | 3 / 0 / 5 / 9 |
+| 2026-07 | 7 / 0 / 5 / 11 | 3 / 0 / 8 / 12 |
+| 2026-08 | 7 / 0 / 2 / 5 | 2 / 0 / 5 / 7 |
+| 2026-09 | 7 / 0 / 5 / 1 | 2 / 0 / 6 / 5 |
+| 2026-10 | 10 / 1 / 9 / 11 | 3 / 0 / 8 / 20 |
+| 2026-11 | 6 / 1 / 5 / 7 | 2 / 0 / 5 / 12 |
+
+43 films are UNKNOWN to both models, and 65 to Flash-lite only. 5 are
+UNKNOWN to Luna only. The most voted unknown to both are *The Last
+House* (1,648 votes), *Facing El Chapo* and *The Devil's Mouth*.
+Flash-lite does not know *Obsession* (6,998 votes) or *Disclosure Day*
+(4,198), which Luna names from the title.
+
+What this supports:
+
+* **There are films to test with.** 35 films are UNKNOWN to both
+  models with no guess near their title. 47 more are UNKNOWN to
+  Flash-lite only, with no near guess from it.
+* **Luna's knowledge thins from July 2026.** From January to June it
+  knows 68 of 100 from the title and fails on 13. From July to November
+  it knows 37 of 100 and fails on 35. Flash-lite knows few at any date:
+  13 of 50 in the first quarter, 5 to 7 in each later one.
+* **The small films are where the unknowns are.** Of the 100 most voted,
+  Luna fails on 10 and Flash-lite on 38. Of the 100 small ones, Luna
+  fails on 38 and Flash-lite on 70.
+* **"Unknown" is mostly said, not guessed.** Luna named a wrong
+  director 4 times in 200, and Flash-lite 7 times. Two of Luna's four
+  are a spelling (*Andrey* for *Andrei* Zvyagintsev) and a shortened
+  name. The other two may be other films of the same name.
+
+What it does not support:
+
+* **UNKNOWN is a failed screen, not proof of ignorance.** It means the
+  model failed three questions once. A second run could name a film
+  this one did not.
+* **The matcher wants the title, within a year.** A description that
+  made Flash-lite answer *Minions 3* for *Minions & Monsters*, or *The
+  Super Mario Bros. Movie 2* for *The Super Mario Galaxy Movie*, counts
+  as not named. So does Luna's *The Adventures of Cliff Booth* for *The
+  Further Mis-Adventures of Cliff Booth*. The table flags every guess
+  that shares a distinctive word with the title (`near_guess`). That
+  test is loose on purpose. It flags 8 of the 43 films unknown to both,
+  and 20 of the 65 unknown to Flash-lite only. Leave the flagged films
+  out.
+* **KNOWN is not "has seen the film".** The director of a sequel or an
+  adaptation was often announced long before release. Four Luna
+  premises said the plot "has not been revealed", and those are
+  ANNOUNCED. A premise that invents a plot passes as KNOWN: only an
+  admission is read, not the premise's truth.
+* **The premise is read by a pattern.** `admits_nothing` looks for
+  "unknown", "not been announced", "under wraps" and the like. All five
+  ANNOUNCED premises were read by eye and say what the class says. No
+  KNOWN premise was read in full.
+* **The candidates are TMDB's.** The small band, sorted by rating,
+  brings in concert films and K-pop events. Their titles name the act,
+  so a model can recognise them without knowing the film. Two titles
+  are shared with other films: Luna answered Christopher Nolan for *The
+  Odyssey*, which on TMDB is Marcel Walz's film of 2026.
+* **The rewriter left two names.** "Elvis" in *EPiC: Elvis Presley in
+  Concert* and "King" in *The Odyssey*'s overview. It kept 62 to 100
+  percent of each overview's words, 93 percent at the median.
+
+**What follows.** Keys for the films unknown to both models, without a
+near guess, are the honest test of the blind case. Rating them needs a
+rater who knows the films. A model that does not know them cannot rate
+them, so the keys need a person or a later model, and the films need
+to have been seen.
+
+### 2026-12-15, the title with the facts
+
+The app tells the model the title and the year, and nothing else. The
+blind rounds below showed that the L2 facts alone do as well as the
+title. This round asks whether sending both would hurt or help.
+
+`LEVELS=T2` in `blind_bench.py` asks the app's question, word for word,
+and then gives "What is known about it:" and the L2 description, with
+the title left in. Five runs on all seven targets for `gpt-6-luna` and
+`gemini-3.1-flash-lite`. "Told" is the app's question alone: the five
+runs of the repeated bench below, scored again on today's keys, not
+asked again. They score as they did. The raw answers are in
+`results/2026-12-15-title-plus-facts/`.
+
+Lift over chance. The bracket is the lowest and highest per-run mean,
+then their standard deviation.
+
+| model | question | obscure four | all seven | in key | $ an answer | input tokens |
+|---|---|---|---|---|---|---|
+| `gpt-6-luna` | told | +0.31 (0.29-0.32, 0.015) | +0.29 (0.27-0.30, 0.013) | 0.92 | 0.00063 | 113 |
+| `gpt-6-luna` | T2 | +0.31 (0.29-0.33, 0.014) | +0.29 (0.28-0.31, 0.010) | 0.91 | 0.00050 | 326 |
+| `gemini-3.1-flash-lite` | told | +0.14 (0.10-0.18, 0.037) | +0.17 (0.15-0.19, 0.015) | 0.96 | 0.00088 | 106 |
+| `gemini-3.1-flash-lite` | T2 | +0.22 (0.20-0.23, 0.014) | +0.22 (0.20-0.23, 0.012) | 0.93 | 0.00093 | 323 |
+
+Input tokens are the median per call. Every call answered, and no
+answer named its own film.
+
+What this supports:
+
+* **The facts cost Luna nothing and give it nothing.** Its T2 runs
+  overlap its told runs on both measures, and the means differ by 0.01
+  or less.
+* **The facts help Flash-lite, by more than its spread.** It gains
+  0.08 on the obscure four and 0.05 on all seven. No T2 run is as low
+  as the best told run on either measure: 0.20 against 0.18 on the
+  obscure four, 0.20 against 0.19 on all seven. Its runs also agree
+  more: the obscure spread falls from 0.037 to 0.014.
+* **The gain is where the title misleads it.** By target, *The American
+  Astronaut* goes from +0.05 to +0.16 and *The Call of Cthulhu* from
+  +0.07 to +0.21. *Heat* and *Glass* do not move. T2 is also above
+  Flash-lite's blind L2 (+0.18), so the title and the facts together beat
+  either alone.
+* **It costs about the same.** The facts triple the input, about 210
+  tokens more. Flash-lite's answer costs 6 percent more. Luna's cost
+  went down, because its answers were shorter: its cost is mostly
+  output.
+
+So adding the facts is no regret for either model, and a gain for the
+model the app asks today. It does not close the gap: Flash-lite with
+the facts is still 0.09 behind Luna told on the obscure four.
+
+Read with care:
+
+* **The told runs are from earlier the same day.** A model behind a
+  stable name can move between runs. The same told runs scored the same
+  on today's keys, so the keys did not move them.
+* **Some of each answer is unrated.** 0.91 and 0.93 of the T2 answers
+  are in the keys, against 0.92 and 0.96 told. The 23 and 20 unrated
+  titles are in the pool and count for nothing until rated. The keys
+  were rated by Claude Fable 5.2.
+* **The app would have to fetch the facts.** The function would need
+  TMDB's details, credits and keywords for each title it asks about.
+  That is a call and a key the function does not have today. Its time
+  is not measured here.
 
 ### 2026-12-15, the blind title without names
 
@@ -841,14 +1038,20 @@ otherwise pass as a real result:
   models screened.
 * The **series question** has never been measured. Every target is a film,
   and rating a key for a series target is the work that would fix it.
-* 240 suggestions are left in the unrated pool (`pool_unrated.json`,
+* 252 suggestions are left in the unrated pool (`pool_unrated.json`,
   which is not committed) after the 2026-12-15 runs. 88 come from the
-  repeated bench, 95 only from the blind runs and 55 from the nameless
-  runs, which wander further than a told answer. Two are older.
+  repeated bench, 95 only from the blind runs, 55 from the nameless
+  runs, which wander further than a told answer, and 12 from the T2
+  runs. Two are older.
 * **The blind case is measured only on films the models know.** Taking
   every name out did not change that: the models still named the films.
-  See the 2026-12-15 nameless section for the experiment that would
-  settle it.
+  `results/2026-12-15-unknown/unknown_films.tsv` lists 43 films neither
+  model could name and 65 only Flash-lite could not. Nobody has written
+  keys for them yet.
+* **The facts with the title are unshipped.** They lift Flash-lite by
+  0.08 on the obscure four and cost Luna nothing (the 2026-12-15 section
+  on the title with the facts). The function would need TMDB to send
+  them.
 * The series table above is **one run per column**. A claim that one question or
   one model beats another needs the repeats and the paired sign test that
   `model_bench.py` does, not this.

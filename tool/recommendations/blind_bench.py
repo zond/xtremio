@@ -34,8 +34,15 @@ model has never heard of. Four nameless levels take the names away:
       Without an article or those sections, N3 is N1 and the notes say so.
   N4  N2 and N3 together.
 
+One told level asks whether the facts help a model that is also told
+the title:
+
+  T2  the app's own question about the film, by name, word for word,
+      then "What is known about it:" and L2 with the title left in.
+      There is no recognition call at T2: the model is told.
+
 The film's own title, and its obvious variants, are replaced by "this
-film" in every text the model sees (`scrub`). A target with no reviews
+film" in every text the model sees at L1 to N4 (`scrub`). A target with no reviews
 or no keywords on TMDB is named in the output, and its L3 is its L2.
 
 Two further things are recorded with every answer:
@@ -54,6 +61,7 @@ pool, as the bench does:
 
   python3 blind_bench.py [provider:model ...]            RUNS=3 LEVELS=1,2,3
   LEVELS=N1,N2,N3,N4 python3 blind_bench.py [provider:model ...]
+  LEVELS=T2 RUNS=5 python3 blind_bench.py [provider:model ...]
   python3 blind_bench.py --describe [out.json]            prints the descriptions
   python3 blind_bench.py --rescore runs/blind-....jsonl   asks nothing
   LEVELS=... python3 blind_bench.py --again runs/blind-....jsonl
@@ -69,10 +77,12 @@ CACHE = os.path.join(HERE, "cache")
 DEFAULT_MODELS = rb.DEFAULT_MODELS
 RUNS = int(os.environ.get("RUNS", "3"))
 NAMELESS = ("N1", "N2", "N3", "N4")
+# Told levels: the title is given, and the facts with it.
+TOLD = ("T2",)
 
 
 def parse_levels(text):
-    """`1,2,N1` as [1, 2, "N1"]. Anything else stops the script."""
+    """`1,2,N1,T2` as [1, 2, "N1", "T2"]. Anything else stops the script."""
     out = []
     for item in (x.strip().upper() for x in text.split(",")):
         if not item:
@@ -81,10 +91,10 @@ def parse_levels(text):
             out.append(int(item))
         elif item.lstrip("L").isdigit() and int(item.lstrip("L")) in (1, 2, 3):
             out.append(int(item.lstrip("L")))
-        elif item in NAMELESS:
+        elif item in NAMELESS or item in TOLD:
             out.append(item)
         else:
-            sys.exit(f"LEVELS: {item!r} is not 1, 2, 3, N1, N2, N3 or N4")
+            sys.exit(f"LEVELS: {item!r} is not 1, 2, 3, N1, N2, N3, N4 or T2")
     return out
 
 
@@ -126,6 +136,25 @@ def prompt_for(description):
     own question about "this film" (which already says not to include
     the film itself)."""
     return f"{PREAMBLE}\n\n{description}\n\n{rb.prompt_for(SUBJECT)}"
+
+
+def told_prompt(target, description):
+    """The T2 question: the app's own question about [target], by name,
+    exactly as the bench asks it, and then the facts, title and all."""
+    return f"{rb.prompt_for(target)}\n\nWhat is known about it:\n{description}"
+
+
+def description(subj, level):
+    """The text [subj] is described with at [level]. T2's is L2 with the
+    title left in, kept apart from `levels`, which never name the film."""
+    return subj["told"] if level in TOLD else subj["levels"][level]
+
+
+def question(subj, level):
+    """What the model is asked about [subj] at [level]."""
+    if level in TOLD:
+        return told_prompt(subj["target"], description(subj, level))
+    return prompt_for(subj["levels"][level])
 
 
 def recognition_prompt(description):
@@ -342,6 +371,7 @@ def subject(target, directory=None, nameless=False, rewrite=None):
         levels[level] = scrub(text, names)
     subj = {"target": target, "tmdb_id": movie_id, "title": title, "year": year,
             "names": names, "levels": levels, "notes": notes,
+            "told": describe(d, 2)[0],
             "director": [c["name"] for c in d.get("credits", {}).get("crew", [])
                          if c.get("job") == "Director"]}
     if nameless:
@@ -578,9 +608,9 @@ def notices(parts, limit=NOTICE_CHARS):
     return [(parts[i][0], cut[i]) for i in range(len(parts)) if cut[i]]
 
 
-def nameless_levels(subj, d, directory, rewrite):
-    """Add N1 to N4 to [subj], and what they were made from under
-    `nameless`: the overview and notices before and after rewriting."""
+def nameless_one(subj, d, directory, rewrite):
+    """N1 for [subj], and the record of how it was made: the overview
+    before and after rewriting, and the keywords dropped."""
     names, known = subj["names"], credit_names(d)
     keywords = [k["name"] for k in (d.get("keywords") or {}).get("keywords", [])]
     overview = scrub(d.get("overview") or "", names)
@@ -606,14 +636,22 @@ def nameless_levels(subj, d, directory, rewrite):
         ("Country", ", ".join(c["name"] for c in d.get("production_countries", []))),
         ("Keywords", ", ".join(kept))]
     n1 = "\n".join([f"Overview: {after or '(none)'}"] + [f"{k}: {v}" for k, v in fields if v])
-    lines = lineage(d, directory)
-    n2 = n1 + "\n" + "\n".join(lines)
     record = {"overview": {"before": overview, "after": after,
                            "kept": round(similarity(overview, after), 2),
                            "names_left": left_names(after, d),
                            "capitals_kept": capitals_kept(overview, after)},
-              "keywords_dropped": dropped, "lineage": lines,
-              "rewriter": first.get("model"), "notices": None}
+              "keywords_dropped": dropped, "rewriter": first.get("model")}
+    return n1, record
+
+
+def nameless_levels(subj, d, directory, rewrite):
+    """Add N1 to N4 to [subj], and what they were made from under
+    `nameless`: the overview and notices before and after rewriting."""
+    names, known = subj["names"], credit_names(d)
+    n1, record = nameless_one(subj, d, directory, rewrite)
+    lines = lineage(d, directory)
+    n2 = n1 + "\n" + "\n".join(lines)
+    record.update(lineage=lines, notices=None)
     article = wikipedia_title(subj["tmdb_id"], directory)
     parts = notice_parts(wikipedia_text(article, directory)) if article else []
     if not article:
@@ -687,11 +725,11 @@ def drop_itself(record, subj):
 
 def ask(spec, subj, level, run):
     """One blind answer and its recognition check, as one record."""
-    record = rb.ask(spec, subj["target"], prompt_for(subj["levels"][level]),
-                    script="blind_bench.py")
+    record = rb.ask(spec, subj["target"], question(subj, level), script="blind_bench.py")
     record.update(level=level, run=run, notes=subj["notes"])
     drop_itself(record, subj)
-    record["recognition"] = recognise(spec, subj, level)
+    # Told the title, there is nothing to recognise.
+    record["recognition"] = None if level in TOLD else recognise(spec, subj, level)
     return record
 
 
@@ -781,6 +819,29 @@ def split(records, keys):
     return out
 
 
+def spread(records, keys, reality):
+    """The per-run means of [records]: {"obscure": [...], "all": [...]},
+    one lift per run that scored, in run order. A run missing a target
+    still gives its mean, as `lifts` does; the table names missing
+    targets."""
+    out = {"obscure": [], "all": []}
+    for run in sorted({r.get("run") for r in records}, key=lambda v: (v is None, v)):
+        mine = [r for r in records if r.get("run") == run]
+        ob, al, _, _ = lifts(rb.score("", mine, keys, reality), keys)
+        if ob is not None:
+            out["obscure"].append(ob)
+        if al is not None:
+            out["all"].append(al)
+    return out
+
+
+def range_text(values):
+    """`0.29-0.32, sd 0.015` for per-run means, or "" for fewer than two."""
+    if len(values) < 2:
+        return ""
+    return f"{min(values):.2f}-{max(values):.2f}, sd {statistics.stdev(values):.3f}"
+
+
 def table(by_model, keys, reality):
     """The printed rows, one per model and level, and the pool."""
     lines, pool = [], []
@@ -794,16 +855,22 @@ def table(by_model, keys, reality):
             pool += result["pool"]
             ob, al, nob, nal = lifts(result, keys)
             seen = sum(bool((r.get("recognition") or {}).get("recognised")) for r in mine)
+            # Told the title, nothing was asked to recognise it.
+            seen_text = " --  " if level in TOLD else f"{seen}/{len(mine)}"
             selfs = sum(len(r.get("itself") or []) for r in mine)
             costs = [(r.get("cost") or 0) + ((r.get("recognition") or {}).get("cost") or 0)
                      for r in mine]
             lines.append(f"{model:40} {label(level):3} {f(ob)}  {f(al)}  {nal}/{len(keys)}     "
-                         f"{seen}/{len(mine)}       {selfs:3}    "
+                         f"{seen_text}       {selfs:3}    "
                          f"{result['in_key'] if result['in_key'] is not None else 0:.2f}   "
                          f"{statistics.fmean(costs):.4f}")
             if result["missing"]:
                 lines.append(f"{'':45}{rb.summary(result)}")
-            for group, s in split(mine, keys).items():
+            runs = spread(mine, keys, reality)
+            if len(runs["obscure"]) > 1:
+                lines.append(f"{'':45}per run         obscure {range_text(runs['obscure'])}  "
+                             f"all {range_text(runs['all'])}")
+            for group, s in ([] if level in TOLD else split(mine, keys).items()):
                 lines.append(f"{'':45}{group:15} obscure {f(s['obscure'][0])} "
                              f"({s['obscure'][1]} answers, {s['obscure_films']} films)  "
                              f"all {f(s['all'][0])} ({s['all'][1]} answers, {s['films']} films)")
@@ -836,7 +903,7 @@ def main(argv):
         for s in subjects:
             for level in LEVELS:
                 print(f"\n=== {s['target']} {label(level)} (TMDB {s['tmdb_id']})\n"
-                      f"{s['levels'][level]}")
+                      f"{description(s, level)}")
             done = s.get("nameless")
             if done:
                 for part in ("overview", "notices"):
@@ -850,7 +917,7 @@ def main(argv):
               f"{recognition_prompt('<description>')}")
         if len(argv) > 1:
             shown = {s["target"]: {"tmdb_id": s["tmdb_id"], "notes": s["notes"],
-                                   "levels": {label(l): s["levels"][l] for l in LEVELS},
+                                   "levels": {label(l): description(s, l) for l in LEVELS},
                                    **({"nameless": s["nameless"]} if s.get("nameless") else {})}
                      for s in subjects}
             with open(argv[1], "w", encoding="utf-8") as f:
