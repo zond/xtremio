@@ -1268,23 +1268,17 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
 
   /// Its `metaPath` names this title (another title, or the unloaded field,
   /// does not).
-  ///
-  /// **Except the title on its way back.** Coming back to this screen from
-  /// another title loads this one again ([reloadField]), and the engine's
-  /// first answer names this title with its meta not in yet. Drawn, that
-  /// answer is the spinner. It took the page down, and the page built again
-  /// after it started at the top with every section shut. So once the title
-  /// has been drawn, a state without its meta keeps the page as it was. An
-  /// error is still drawn.
   @override
-  bool isOwnState(MetaDetailsState state) {
-    if (state.metaPath?.id != widget.id) return false;
-    final waitingForMeta = state.meta == null && state.metaError == null;
-    return !(waitingForMeta && ownState?.meta != null);
-  }
+  bool isOwnState(MetaDetailsState state) => state.metaPath?.id == widget.id;
 
-  /// A title loading again shows what it had until its meta is in. (With
-  /// no meta there is nothing but a spinner to show either way.)
+  /// **The title on its way back waits behind the one drawn.** Coming back
+  /// to this screen from another title loads this one again
+  /// ([reloadField]), and the engine's first answer names this title with
+  /// its meta not in yet. Drawn, that answer is the spinner. It took the
+  /// page down, and the page built again after it started at the top with
+  /// every section shut. So once the title has been drawn, a state without
+  /// its meta keeps the page as it was. An error is still drawn. (Over a
+  /// page with no meta yet, it changes nothing: both are the spinner.)
   @override
   bool waitsBehind(MetaDetailsState shown, MetaDetailsState next) =>
       next.meta == null && next.metaError == null;
