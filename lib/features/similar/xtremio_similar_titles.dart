@@ -1,9 +1,9 @@
 /// [SimilarTitlesProvider] over the xtremio-xervice server's `/similar`.
 ///
 /// One `GET {base}/similar/{type}/{id}`, answered with
-/// `{"titles":[{"title","year","kind","why"}, …], "version": 1}`. The server
-/// (`xtremio-xervice/functions/similar.js`) holds the Gemini key, builds the
-/// question from the name and year Cinemeta has for the id, and keeps the first
+/// `{"titles":[{"title","year","kind","why"}, …], "version": 2}`. The server
+/// (`xtremio-xervice/functions/similar.js`) holds the model keys, builds the
+/// question from what the catalogues hold for the id, and keeps the first
 /// answer for a title for everybody. So nothing is sent from here but a type
 /// and an id, and there is nothing secret in this file or in the request.
 ///

@@ -617,16 +617,28 @@ exports.api = onRequest(
 );
 
 /**
- * "More like this", as its own function with its own secret (see
- * `similar.js`): a Gemini outage or a missing key cannot touch pairing, and
- * deploying pairing does not wait on a key this one needs.
+ * "More like this", as its own function with its own secrets (see
+ * `similar.js`): a model's outage or a missing key cannot touch pairing,
+ * and deploying pairing does not wait on a key this one needs.
+ *
+ * `OPENAI_API_KEY` asks the model and `GEMINI_API_KEY` the fallback. The
+ * title's facts come from Wikipedia and Wikidata, which take no key
+ * (`wiki.js`). No TMDB key is bound here: TMDB's terms keep its content
+ * away from a model (`tmdb.js`), and a function that cannot read the key
+ * cannot send it anything.
  */
 const {mountSimilar} = require('./similar');
 const GEMINI_API_KEY = defineSecret('GEMINI_API_KEY');
+const OPENAI_API_KEY = defineSecret('OPENAI_API_KEY');
+const SIMILAR_KEYS = {
+  openai: OPENAI_API_KEY,
+  gemini: GEMINI_API_KEY,
+};
+const SIMILAR_SECRETS = [OPENAI_API_KEY, GEMINI_API_KEY];
 const similarApp = express();
-mountSimilar(similarApp, GEMINI_API_KEY);
+mountSimilar(similarApp, SIMILAR_KEYS);
 exports.similar = onRequest(
-    {secrets: [GEMINI_API_KEY], region: 'europe-west1', timeoutSeconds: 60},
+    {secrets: SIMILAR_SECRETS, region: 'europe-west1', timeoutSeconds: 60},
     similarApp,
 );
 
@@ -635,8 +647,10 @@ exports.similar = onRequest(
  * `similar.js`, [revalidatePass]): a read that finds another model's answer
  * queues the title and returns, and this is where the model is asked. A
  * scheduled function and not work after a response, which 2nd gen runs on
- * a throttled CPU. Fourteen titles a pass, each a Cinemeta read and a
- * model call one after another, well inside the five minutes.
+ * a throttled CPU. Fourteen titles a pass, one after another, each
+ * inside `TITLE_SECONDS` (32) for Cinemeta, the facts and the model
+ * together. The pass starts no title it could not finish inside
+ * `PASS_SECONDS` (480) of its start, a minute short of the nine below.
  */
 const {onSchedule} = require('firebase-functions/v2/scheduler');
 const similarDeps = require('./similar');
@@ -644,12 +658,12 @@ exports.similarRevalidate = onSchedule(
     {
       schedule: `every ${similarDeps.REVALIDATE_MINUTES} minutes`,
       region: 'europe-west1',
-      secrets: [GEMINI_API_KEY],
-      timeoutSeconds: 300,
+      secrets: SIMILAR_SECRETS,
+      timeoutSeconds: 540,
     },
     async () => {
       await similarDeps.revalidatePass(similarDeps.liveDeps(),
-          GEMINI_API_KEY.value());
+          similarDeps.valuesOf(SIMILAR_KEYS));
     },
 );
 

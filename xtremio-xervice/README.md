@@ -105,39 +105,176 @@ nothing.
 ## More like this
 
 `GET /similar/{type}/{id}` (a Cinemeta id, `movie` or `series`) answers
-`{"titles": [{title, year, kind, why}, …], "version": 1, "model": "…"}`:
-what a model suggests watching after that title. It is its own function (`functions/similar.js`) with its
-own secret, `GEMINI_API_KEY`, so a Gemini outage cannot touch pairing. The
-question is built here from Cinemeta's name and year for the id, so nobody
-can put their own text through the key. The first answer for a title is
-stored in Firestore under the title and `QUESTION_VERSION` and served to
-everyone after: one model call per title, ever, until the question
+`{"titles": [{title, year, kind, why}, …], "version": 2, "model": "…"}`:
+what a model suggests watching after that title. It is its own function
+(`functions/similar.js`) with its own secrets, so a model's outage cannot
+touch pairing. The question is built here from what the catalogues hold
+for the id, so nobody can put their own text through the keys. The first
+answer for a title is stored in Firestore under the title and served to
+everyone after: one model call per title, until the model or the question
 changes. There is no "ask again". `tool/recommendations/README.md` says
 how the model and the wording were chosen.
 
-**Changing the model** is: change `MODEL` in `functions/similar.js`, deploy,
-done. Every stored answer names the model that gave it. A read that finds
-another model's answer serves it at once and queues the title
+**The question** is the title's name and year from Cinemeta, then what is
+known about the title: a summary, year, genres, runtime, language,
+country, director, writers, six actors, main subject and what it is based
+on. A series also says who created it and how many seasons it has. The
+model is told to answer from what it knows of the title and to use the
+facts only when it does not know it. Without them a title newer than the
+model is answered about another film, the one its name suggests.
+
+**The facts come from Wikipedia and Wikidata** (`functions/wiki.js`,
+`FACTS_FROM` in `similar.js`): the Wikidata item that carries the title's
+IMDb id, a few of its statements, and the lead of its English Wikipedia
+article, up to about 900 characters. They are kept in Firestore
+(`wiki/{type}_{id}`): 90 days for a title from before last year, 7 days
+for a newer one, 3 days for "Wikidata has no such item". A title they
+have nothing for is asked about by name alone.
+
+Why those two:
+
+- The bench measured them against TMDB's facts and found no loss
+  (`tool/recommendations/README.md`, 2026-12-15).
+- TMDB's API terms forbid TMDB content "in connection with … a machine
+  learning (ML) or artificial intelligence (AI) based Application". So
+  nothing from TMDB goes into the question, and the function holds no
+  TMDB key.
+- Cinemeta's description of a title is often TMDB's overview word for
+  word, so it does not go into the question either. Only the name and the
+  year do.
+- Wikipedia's text is under CC BY-SA 4.0 and Wikidata's statements are
+  CC0. The lead is sent to the model and is not shown to anybody. Whether
+  that use calls for a credit to Wikipedia in the app is not settled
+  here. An About line naming Wikipedia and Wikidata as sources would cost
+  little.
+
+**Wikimedia's request limits** are counted a minute, across all its sites
+together, and a title takes four requests. A caller with a generic
+User-Agent gets 10 requests a minute for its address. One whose
+User-Agent follows Wikimedia's policy (a name, a version and a contact: a
+website or an email address) gets 200. `USER_AGENT` in `wiki.js` is a
+placeholder that names nothing. **Set it to a policy-compliant value
+before deploying**: at 10 a minute, shared with whatever else leaves
+Google's addresses, most titles would be answered by name alone.
+`firebase deploy` runs `functions/predeploy.js` first, which refuses while
+the value is not of that form. A fetch that fails holds that title back
+15 minutes. A 429 that cannot be waited out holds every title back for as
+long as it says (`wiki/_limit`), since the limit is on the caller.
+
+**Which ids are titles.** Cinemeta answers an episode's id, and a series'
+id asked for as a film, with an entry that looks like a title. So its
+entry must say the kind asked for, and either carry the id as its own
+`imdb_id` or have a Wikidata item that is a film or a series as asked. An
+item that is an episode, a season or the other kind is refused (404)
+whatever Cinemeta says. The lead is used only from the title's own
+article: not when the link was a redirect, a disambiguation page or a
+list.
+
+**What a model wrote is checked.** At most ten entries. A title or a
+reason with a web or email address, markup or a control character in it,
+or longer than 150 and 200 characters, is not kept: the entry is dropped
+for its title, and the reason alone for the reason. A kind is `film`,
+`series` or none. Both models are capped at 4000 output tokens, reasoning
+included; an answer has taken 1667 at most.
+
+Another source of facts, such as a web search for the titles Wikipedia
+does not cover, would be one more entry in `SOURCES` in `similar.js` and a
+name after `wiki` in `FACTS_FROM`.
+
+**Two models.** GPT-6 Luna is asked at OpenAI (`OPENAI_API_KEY`), for a
+JSON schema. When that fails (an error, a refusal, an answer of the wrong
+shape, or its share of the time gone), a first ask goes to Gemini
+(`GEMINI_API_KEY`) with the same question. That answer is stored as
+Gemini's, so it is re-asked by itself, below.
+
+**A first ask has 18 seconds in all**, from the request arriving to the
+answer written, because the app waits twenty. Cinemeta has up to 4 of
+them and the facts up to 4. The last 4.5 are Gemini's and the write's. The
+model has what is between: 13.5 seconds less what Cinemeta and the facts
+took, about 12 as a rule against a median answer of 7.5. Slow facts
+shorten the model's wait, never the viewer's.
+
+**A day's spend is counted.** At most 3000 first asks a day
+(`FIRST_ASK_CAP`, counted in `similarAsks/{day}` when the model is about
+to be asked) and 2000 re-asks, about $3 at $0.0006 an answer. Past the
+first-ask cap a title nobody has asked about yet answers 503 with
+`Retry-After` until the next UTC day; stored answers are served as ever.
+An id that is no title is refused before it is counted.
+
+**Changing the model or the question** is: change `MODEL`, or the wording
+and `QUESTION_VERSION`, in `functions/similar.js`, deploy, done. Every
+stored answer names the model that gave it and the question version it
+answered. A read that finds another model's answer, or one to an earlier
+question, serves it at once and queues the title
 (`similarRevalidate/{doc id}`), and that is all the request does. A
 scheduled function, `similarRevalidate` (every ten minutes, europe-west1,
-the same `GEMINI_API_KEY`), takes up to fourteen queued titles a pass,
-oldest first, claims each as a first ask does, asks the new model and
-replaces the stored answer when it lands. A failed re-ask leaves the old
-answer, and the title stays queued for three passes. The re-ask is not work
-after the response: on 2nd-gen functions that runs with the CPU throttled
-once the response is flushed, and can be stopped at any moment. At most
-2000 re-asks a day are spent (`REASK_CAP`, counted in
+the same two secrets), takes up to fourteen queued titles a pass,
+oldest first, claims each as a first ask does, asks the model (never the
+fallback) and replaces the stored answer when it lands. A failed re-ask
+leaves the old answer, and the title stays queued for three passes. The
+re-ask is not work after the response: on 2nd-gen functions that runs with
+the CPU throttled once the response is flushed, and can be stopped at any
+moment. At most 2000 re-asks a day are spent (`REASK_CAP`, counted in
 `similarReasks/{day}`). 144 passes of 14 is 2016, so the counter is what
 holds it. A switch therefore trickles through the titles people actually
-open rather than spiking the bill. Past the cap the queue waits for the
-next day. `QUESTION_VERSION` is bumped only
-for a changed question or answer schema, and that re-asks every title at
-once.
+open rather than spiking the bill: at about $0.0006 an answer that is at
+most $1.20 a day, and 100,000 stored titles would take fifty days and $60
+if every one were opened. Past the cap the queue waits for the next day.
+A re-ask is counted when the model is about to be asked, so a title that
+never gets that far costs nothing against the cap. Each title has 32
+seconds in a pass, and a pass starts none it could not finish inside 480,
+a minute short of the function's nine.
+
+An answer given with no description of the title is looked up again, by
+the same queue, on one of two schedules. Wikidata had nothing: after
+fourteen days, three times, and then the answer stands. Wikimedia could
+not be reached, which says nothing about the title: after a day, then
+two, four, eight, and every fourteen days from there, for as long as the
+title has no description. Either way the pass looks for the facts first
+and asks the model only when it has some to give: the same question by
+name would buy the same guess.
+
+An answer built from the facts of a title from this year or the last is
+asked once more after ninety days, when the article has grown and the
+model may know the film. That is one more answer per new title opened: a
+few thousand a year at most, a few dollars.
+
+The stored documents keep the `v1_` prefix they have always had (`STORE`).
+Only an answer of another shape would need a new one, and that is the one
+change that drops what is stored.
 
 The edge keeps a current answer a day and serves it for a week beyond that
 while it fetches a fresh copy (`stale-while-revalidate`), so a replaced
-answer reaches the edge within a day. An answer from another model is kept
-ten minutes, so the replacement is picked up soon after it lands.
+answer reaches the edge within a day. An answer about to be replaced is
+kept ten minutes, so the replacement is picked up soon after it lands.
+
+## TMDB
+
+`functions/tmdb.js` is the one place that talks to TMDB. `titleFor` turns
+a Cinemeta id into TMDB's (`/find/{id}?external_source=imdb_id`), fetches
+the title once with its credits, keywords and external ids appended (a
+series with `aggregate_credits`, the roll-up over its episodes), and keeps
+a trimmed record in Firestore (`tmdb/{type}_{id}`). `creditsOf` shapes its
+cast and crew (person id, name, character or job, photo path) for the
+cast-and-crew routes planned in `xtremio/docs/WISHLIST.md`. No function
+uses it yet, and no deployed function holds the key.
+
+TMDB's API terms set the rules:
+
+- Nothing is kept longer than six months. A title is kept 90 days, one
+  from the last year 7 days, and "TMDB does not know it" 3 days.
+- An app that shows TMDB's data must show TMDB's logo, less prominent
+  than its own, and the notice "This application uses TMDB and the TMDB
+  APIs but is not endorsed, certified, or otherwise approved by TMDB."
+  That is due when the app shows cast and crew.
+- TMDB content may not be used with a machine-learning or AI application.
+  `similar.js` does not load `tmdb.js`, and a test holds it to that.
+- The free licence is for non-commercial use.
+
+The secret, `TMDB_API_KEY`, is a v4 read access token, sent as a header.
+A v3 key also works, but TMDB takes it only in the query string, so prefer
+the token. Set it when the cast-and-crew routes are built, and bind it to
+those functions only.
 
 ## Ratings
 
@@ -260,7 +397,10 @@ Then the secrets and the two values the pages need:
 firebase use xtremio-xervice
 firebase functions:secrets:set OAUTH_CLIENT_ID        # the web client id
 firebase functions:secrets:set OAUTH_CLIENT_SECRET    # its secret
-firebase functions:secrets:set GEMINI_API_KEY         # for /similar
+firebase functions:secrets:set OPENAI_API_KEY         # for /similar: the model
+firebase functions:secrets:set GEMINI_API_KEY         # for /similar: the fallback
+# TMDB_API_KEY (the v4 read access token) waits for the cast-and-crew
+# routes: nothing deployed reads it yet.
 firebase functions:secrets:set MDBLIST_API_KEY        # for /ratings
 # Signs the /identity tokens. Paste 32 random bytes, base64, at the prompt
 # (`openssl rand -base64 32`). Changing it refuses every token out until

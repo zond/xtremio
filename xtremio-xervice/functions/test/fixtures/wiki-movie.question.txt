@@ -1,0 +1,16 @@
+Name 10 films or television series to watch next for someone who loved The Salt Road (2018). Prefer films that *feel* like it -- the same register, pace and texture -- over films that merely share its premise. Answer JSON only: {"titles":[{"title":"","year":0,"kind":"film|series","why":"under 12 words"}]}. Real, released titles only; do not include the film itself.
+
+If you know this film, answer from what you know of it and ignore the notes below. If you do not, use them.
+
+What is known about it:
+Summary: The Salt Road (Polish: Solna droga) is a 2018 Polish–Czech drama film directed by Agnieszka Wójcik. It follows Dr. Marta Lis, a retired mine surveyor, and her brother J. Lis as they drive a salt truck across the Carpathians to scatter their father's ashes. The film is slow and nearly wordless for its first hour! Critics compared its long takes to those of Béla Tarr, while noting a dry humour the comparison misses. It premiered at the Karlovy Vary International Film Festival, where it won the Crystal Globe. Was it a road movie at all? Several reviewers argued it was a chamber piece that happens to move. The score, written by St. Vitus Ensemble, uses only bowed metal and a single voice. Shooting took place over two winters in working mines near Wieliczka and in the Jeseníky mountains, with a crew of eleven and no artificial light underground.
+Year: 2018
+Genres: drama film, road movie
+Runtime: 96 minutes
+Original language: Polish
+Country: Poland, Czech Republic
+Director: Agnieszka Wójcik
+Writers: Agnieszka Wójcik, Tomáš Dvořák
+Cast: Marta Kowalska, Jan Novák, Ewa Zielińska, Piotr Lis, Hana Malá
+Main subject: salt mining
+Based on: The Salt Road

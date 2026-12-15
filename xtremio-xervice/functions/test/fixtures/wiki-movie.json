@@ -1,0 +1,635 @@
+{
+ "imdb": "tt9900001",
+ "qid": "Q99000001",
+ "search": {
+  "batchcomplete": "",
+  "query": {
+   "searchinfo": {
+    "totalhits": 1
+   },
+   "search": [
+    {
+     "ns": 0,
+     "title": "Q99000001",
+     "pageid": 1
+    }
+   ]
+  }
+ },
+ "entity": {
+  "entities": {
+   "Q99000001": {
+    "type": "item",
+    "id": "Q99000001",
+    "claims": {
+     "P345": [
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "string",
+         "value": "tt9900001"
+        }
+       }
+      }
+     ],
+     "P136": [
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "wikibase-entityid",
+         "value": {
+          "entity-type": "item",
+          "id": "Q9001"
+         }
+        }
+       }
+      },
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "wikibase-entityid",
+         "value": {
+          "entity-type": "item",
+          "id": "Q9002"
+         }
+        }
+       }
+      },
+      {
+       "rank": "deprecated",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "wikibase-entityid",
+         "value": {
+          "entity-type": "item",
+          "id": "Q9003"
+         }
+        }
+       }
+      }
+     ],
+     "P364": [
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "wikibase-entityid",
+         "value": {
+          "entity-type": "item",
+          "id": "Q9010"
+         }
+        }
+       }
+      }
+     ],
+     "P495": [
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "wikibase-entityid",
+         "value": {
+          "entity-type": "item",
+          "id": "Q9020"
+         }
+        }
+       }
+      },
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "wikibase-entityid",
+         "value": {
+          "entity-type": "item",
+          "id": "Q9021"
+         }
+        }
+       }
+      }
+     ],
+     "P57": [
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "wikibase-entityid",
+         "value": {
+          "entity-type": "item",
+          "id": "Q9030"
+         }
+        }
+       }
+      }
+     ],
+     "P58": [
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "wikibase-entityid",
+         "value": {
+          "entity-type": "item",
+          "id": "Q9030"
+         }
+        }
+       }
+      },
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "wikibase-entityid",
+         "value": {
+          "entity-type": "item",
+          "id": "Q9031"
+         }
+        }
+       }
+      },
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "novalue"
+       }
+      }
+     ],
+     "P161": [
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "wikibase-entityid",
+         "value": {
+          "entity-type": "item",
+          "id": "Q9040"
+         }
+        }
+       }
+      },
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "wikibase-entityid",
+         "value": {
+          "entity-type": "item",
+          "id": "Q9041"
+         }
+        }
+       }
+      },
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "wikibase-entityid",
+         "value": {
+          "entity-type": "item",
+          "id": "Q9040"
+         }
+        }
+       }
+      },
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "wikibase-entityid",
+         "value": {
+          "entity-type": "item",
+          "id": "Q9042"
+         }
+        }
+       }
+      },
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "wikibase-entityid",
+         "value": {
+          "entity-type": "item",
+          "id": "Q9043"
+         }
+        }
+       }
+      },
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "wikibase-entityid",
+         "value": {
+          "entity-type": "item",
+          "id": "Q9044"
+         }
+        }
+       }
+      },
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "wikibase-entityid",
+         "value": {
+          "entity-type": "item",
+          "id": "Q9045"
+         }
+        }
+       }
+      },
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "wikibase-entityid",
+         "value": {
+          "entity-type": "item",
+          "id": "Q9046"
+         }
+        }
+       }
+      },
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "wikibase-entityid",
+         "value": {
+          "entity-type": "item",
+          "id": "Q9047"
+         }
+        }
+       }
+      }
+     ],
+     "P921": [
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "wikibase-entityid",
+         "value": {
+          "entity-type": "item",
+          "id": "Q9050"
+         }
+        }
+       }
+      }
+     ],
+     "P144": [
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "wikibase-entityid",
+         "value": {
+          "entity-type": "item",
+          "id": "Q9060"
+         }
+        }
+       }
+      }
+     ],
+     "P170": [
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "wikibase-entityid",
+         "value": {
+          "entity-type": "item",
+          "id": "Q9031"
+         }
+        }
+       }
+      }
+     ],
+     "P577": [
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "time",
+         "value": {
+          "time": "+2019-09-06T00:00:00Z",
+          "precision": 11
+         }
+        }
+       }
+      },
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "time",
+         "value": {
+          "time": "+2018-11-02T00:00:00Z",
+          "precision": 11
+         }
+        }
+       }
+      },
+      {
+       "rank": "deprecated",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "time",
+         "value": {
+          "time": "+2001-01-01T00:00:00Z",
+          "precision": 11
+         }
+        }
+       }
+      }
+     ],
+     "P2047": [
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "quantity",
+         "value": {
+          "amount": "+3",
+          "unit": "http://www.wikidata.org/entity/Q199"
+         }
+        }
+       }
+      },
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "quantity",
+         "value": {
+          "amount": "+5790",
+          "unit": "http://www.wikidata.org/entity/Q11574"
+         }
+        }
+       }
+      },
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "quantity",
+         "value": {
+          "amount": "+99",
+          "unit": "http://www.wikidata.org/entity/Q7727"
+         }
+        }
+       }
+      }
+     ],
+     "P2437": [
+      {
+       "rank": "normal",
+       "mainsnak": {
+        "snaktype": "value",
+        "datavalue": {
+         "type": "quantity",
+         "value": {
+          "amount": "+4",
+          "unit": "1"
+         }
+        }
+       }
+      }
+     ]
+    },
+    "sitelinks": {
+     "enwiki": {
+      "site": "enwiki",
+      "title": "The Salt Road (2018 film)"
+     }
+    }
+   }
+  },
+  "success": 1
+ },
+ "labels": {
+  "entities": {
+   "Q9001": {
+    "type": "item",
+    "id": "Q9001",
+    "labels": {
+     "en": {
+      "language": "en",
+      "value": "drama film"
+     }
+    }
+   },
+   "Q9002": {
+    "type": "item",
+    "id": "Q9002",
+    "labels": {
+     "en": {
+      "language": "en",
+      "value": "road movie"
+     }
+    }
+   },
+   "Q9003": {
+    "type": "item",
+    "id": "Q9003",
+    "labels": {
+     "en": {
+      "language": "en",
+      "value": "musical film"
+     }
+    }
+   },
+   "Q9010": {
+    "type": "item",
+    "id": "Q9010",
+    "labels": {
+     "en": {
+      "language": "en",
+      "value": "Polish"
+     }
+    }
+   },
+   "Q9020": {
+    "type": "item",
+    "id": "Q9020",
+    "labels": {
+     "en": {
+      "language": "en",
+      "value": "Poland"
+     }
+    }
+   },
+   "Q9021": {
+    "type": "item",
+    "id": "Q9021",
+    "labels": {
+     "en": {
+      "language": "en",
+      "value": "Czech Republic"
+     }
+    }
+   },
+   "Q9030": {
+    "type": "item",
+    "id": "Q9030",
+    "labels": {
+     "en": {
+      "language": "en",
+      "value": "Agnieszka Wójcik"
+     }
+    }
+   },
+   "Q9031": {
+    "type": "item",
+    "id": "Q9031",
+    "labels": {
+     "en": {
+      "language": "en",
+      "value": "Tomáš Dvořák"
+     }
+    }
+   },
+   "Q9040": {
+    "type": "item",
+    "id": "Q9040",
+    "labels": {
+     "en": {
+      "language": "en",
+      "value": "Marta Kowalska"
+     }
+    }
+   },
+   "Q9041": {
+    "type": "item",
+    "id": "Q9041",
+    "labels": {
+     "en": {
+      "language": "en",
+      "value": "Jan Novák"
+     }
+    }
+   },
+   "Q9043": {
+    "type": "item",
+    "id": "Q9043",
+    "labels": {
+     "en": {
+      "language": "en",
+      "value": "Ewa Zielińska"
+     }
+    }
+   },
+   "Q9044": {
+    "type": "item",
+    "id": "Q9044",
+    "labels": {
+     "en": {
+      "language": "en",
+      "value": "Piotr Lis"
+     }
+    }
+   },
+   "Q9045": {
+    "type": "item",
+    "id": "Q9045",
+    "labels": {
+     "en": {
+      "language": "en",
+      "value": "Hana Malá"
+     }
+    }
+   },
+   "Q9046": {
+    "type": "item",
+    "id": "Q9046",
+    "labels": {
+     "en": {
+      "language": "en",
+      "value": "Seventh Actor"
+     }
+    }
+   },
+   "Q9047": {
+    "type": "item",
+    "id": "Q9047",
+    "labels": {
+     "en": {
+      "language": "en",
+      "value": "Eighth Actor"
+     }
+    }
+   },
+   "Q9050": {
+    "type": "item",
+    "id": "Q9050",
+    "labels": {
+     "en": {
+      "language": "en",
+      "value": "salt mining"
+     }
+    }
+   },
+   "Q9060": {
+    "type": "item",
+    "id": "Q9060",
+    "labels": {
+     "en": {
+      "language": "en",
+      "value": "The Salt Road"
+     }
+    }
+   },
+   "Q9042": {
+    "type": "item",
+    "id": "Q9042",
+    "labels": {}
+   }
+  },
+  "success": 1
+ },
+ "lead": {
+  "batchcomplete": true,
+  "query": {
+   "pages": [
+    {
+     "pageid": 2,
+     "ns": 0,
+     "title": "The Salt Road (2018 film)",
+     "extract": "The Salt Road (Polish: Solna droga) is a 2018 Polish–Czech drama film directed by Agnieszka Wójcik.\nIt follows Dr. Marta Lis, a retired mine surveyor, and her brother J. Lis as they drive a salt truck across the Carpathians to scatter their father's ashes.  The film is slow and nearly wordless for its first hour! Critics compared its long takes to those of Béla Tarr, while noting a dry humour the comparison misses. It premiered at the Karlovy Vary International Film Festival, where it won the Crystal Globe. Was it a road movie at all? Several reviewers argued it was a chamber piece that happens to move. The score, written by St. Vitus Ensemble, uses only bowed metal and a single voice. Shooting took place over two winters in working mines near Wieliczka and in the Jeseníky mountains, with a crew of eleven and no artificial light underground. It was released in Poland on 2 November 2018 and in the Czech Republic in September 2019. A restored version was shown in 2024 with eleven minutes of footage the director had cut under pressure from the distributor, and that version is now the one in circulation. The film was Poland's submission for an international award but was not nominated."
+    }
+   ]
+  }
+ }
+}

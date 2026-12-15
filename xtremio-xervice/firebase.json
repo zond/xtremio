@@ -119,6 +119,9 @@
   },
   "functions": {
     "source": "functions",
+    "predeploy": [
+      "node \"$RESOURCE_DIR/predeploy.js\""
+    ],
     "runtime": "nodejs22",
     "ignore": [
       "node_modules",
