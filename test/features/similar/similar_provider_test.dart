@@ -102,12 +102,10 @@ void main() {
         'version': 1,
       });
 
-      final suggestions = await provider().suggest(
-        type: 'movie',
-        id: 'tt0063350',
-      );
+      final reply = await provider().suggest(type: 'movie', id: 'tt0063350');
 
-      expect(suggestions, const [
+      expect(reply.version, 1);
+      expect(reply.titles, const [
         SuggestedTitle(
           title: 'Carnival of Souls',
           year: 1962,
@@ -127,7 +125,23 @@ void main() {
     test('an empty list is an answer, not a failure', () async {
       answer(HttpStatus.ok, {'titles': const [], 'version': 1});
 
-      expect(await provider().suggest(type: 'movie', id: 'tt1'), isEmpty);
+      final reply = await provider().suggest(type: 'movie', id: 'tt1');
+      expect(reply.titles, isEmpty);
+      expect(reply.version, 1);
+    });
+
+    test('the version is the one the server names, and 0 when it names '
+        'none', () async {
+      answer(HttpStatus.ok, {'titles': const [], 'version': 2});
+      expect((await provider().suggest(type: 'movie', id: 'tt1')).version, 2);
+
+      // Still an answer: what is missing is only which question it is to.
+      for (final version in [null, '2', 2.5]) {
+        answer(HttpStatus.ok, {'titles': const [], 'version': ?version});
+        final reply = await provider().suggest(type: 'movie', id: 'tt1');
+        expect(reply.titles, isEmpty);
+        expect(reply.version, 0, reason: '$version');
+      }
     });
 
     test('404 is a title the server does not know', () async {

@@ -19,31 +19,51 @@
 /// goes through the same guard on the way to the screen (`resolveSuggestions`),
 /// so an invented title is stored, resolves to nothing, and costs one search.
 ///
-/// The one thing allowed to expire an answer is the *question*. Every row
-/// carries the version of the wording it came from ([similarQuestionVersion]).
-/// A row from another version is read back as nothing remembered, because "the
-/// first answer is the answer" is a rule about a question and not about a
-/// title. Without it, a change to the wording would reach only fresh installs.
+/// The one thing allowed to replace an answer is a newer *question*. Every row
+/// carries the version of the wording the server says it came from
+/// ([SimilarAnswer.askedAs]). A row from an older question than the newest this
+/// build knows of ([similarQuestionVersion]) is still shown, and the server is
+/// asked again for it once a day until it has the newer answer
+/// ([SimilarAnswer.dueAt]). Without that, a change to the wording would reach
+/// only fresh installs.
 library;
 
 import 'package:flutter/foundation.dart';
 
-/// Which version of the question produced a stored answer.
+/// The newest version of the question this build knows the server to ask.
 ///
-/// The first answer is the answer for the life of the install. That makes the
-/// row point-at-able, and it is also a trap: a change to the wording is a
-/// change nobody who has already opened a title ever sees. Version 1 is the
-/// first question that asks about television as well as film. The film-only
-/// question that shipped before it wrote no stamp at all, and an unstamped row
-/// reads back as 0 (*not this version*), which is exactly what it is.
+/// A kept answer is the answer for the life of the install once it is an
+/// answer to this question or a later one. That makes the row point-at-able,
+/// and it is also a trap: a change to the wording is a change nobody who has
+/// already opened a title ever sees. So an answer to an *older* question is
+/// only provisional ([SimilarAnswer.settled]).
 ///
-/// The server asks the question now (`xtremio-xervice/functions/similar.js`).
-/// It keys its own cache by its `QUESTION_VERSION` and names that version in
-/// every answer. **Bump this when that bumps.** Otherwise a device that already
-/// holds an answer keeps the old one for the life of the install while every
-/// new install gets the new one. `test/core/similar_memory_test.dart` reads the
-/// server's constant and fails while the two disagree.
-const int similarQuestionVersion = 1;
+/// The stamp on a row is not this number. It is the version the server named
+/// in the answer it gave, because the server
+/// (`xtremio-xervice/functions/similar.js`) serves what it has: after its
+/// `QUESTION_VERSION` goes up it keeps handing out the old answer to a title
+/// until its own pass has asked the new question, and a server that has not
+/// been deployed yet knows nothing of the new question at all. Stamping this
+/// number on whatever came back would call that old answer new and keep it
+/// for good.
+///
+/// Version 1 is the first question that asks about television as well as
+/// film. Version 2 sends what Wikipedia and Wikidata hold about the title
+/// beside its name. The film-only question that shipped before either wrote
+/// no stamp at all, and an unstamped row reads back as 0.
+///
+/// **Bump this when the server's `QUESTION_VERSION` bumps.** Otherwise a
+/// device that already holds an answer never looks for the new one.
+/// `test/core/similar_memory_test.dart` reads the server's constant and fails
+/// while the two disagree.
+const int similarQuestionVersion = 2;
+
+/// How long a provisional answer is left alone before the server is asked
+/// again whether it has a newer one.
+///
+/// A day: the server's pass works through at most a couple of thousand titles
+/// a day, so asking on every visit would mostly be told the same thing.
+const Duration similarRecheck = Duration(days: 1);
 
 /// Which catalogue a suggestion is to be looked for in.
 ///
@@ -177,41 +197,39 @@ final class SimilarMemory {
   /// being asked again.
   static const int limit = 128;
 
-  /// What was answered about [id] of [type], or null when nothing this
-  /// build can use was.
+  /// The row kept for [id] of [type], or null when nothing was ever
+  /// answered about it.
   ///
-  /// An empty list is a *value*: the model answered and nothing it named
-  /// survived parsing. Asking again would cost a call to be told the same
-  /// thing, so null and empty are kept apart here the way they are
+  /// A row with an empty list is a *value*: the model answered and nothing it
+  /// named survived parsing. Asking again would cost a call to be told the
+  /// same thing, so null and empty are kept apart here the way they are
   /// everywhere else in this file.
   ///
-  /// An answer to an *older* question is null rather than a value; that is the
-  /// point of [similarQuestionVersion]. A viewer who opened a series while the
-  /// question was film-only has ten films written down under it. Without this
-  /// they would keep that row for the life of the install, and only new
-  /// installs would ever see the change.
-  List<SuggestedTitle>? forItem({required String type, required String id}) {
+  /// Whether the row is the last word is the row's to say
+  /// ([SimilarAnswer.settled], [SimilarAnswer.dueAt]). A viewer who opened a
+  /// series while the question was film-only has ten films written down under
+  /// it; that row is found here, and is due to be asked about again.
+  SimilarAnswer? answerFor({required String type, required String id}) {
     for (final entry in entries) {
-      if (entry.type == type && entry.id == id) {
-        return entry.askedAs == similarQuestionVersion
-            ? entry.suggestions
-            : null;
-      }
+      if (entry.type == type && entry.id == id) return entry;
     }
     return null;
   }
 
-  /// This memory with [suggestions] written in under [type] and [id],
-  /// stamped with the question that produced them, moved to the front,
-  /// and the oldest row dropped once [limit] is past.
+  /// This memory with [suggestions] written in under [type] and [id], moved
+  /// to the front, and the oldest row dropped once [limit] is past.
   ///
-  /// The row this replaces goes whatever it was stamped with, so a
-  /// re-ask forced by [similarQuestionVersion] costs one call and then
-  /// stops costing anything.
+  /// [askedAs] is the question the server says they answer, and [checkedAt]
+  /// when it said so, in milliseconds since the epoch.
+  ///
+  /// The row this replaces goes whatever it was stamped with, so a title has
+  /// one row however often it is asked about.
   SimilarMemory remembering({
     required String type,
     required String id,
     required List<SuggestedTitle> suggestions,
+    required int askedAs,
+    required int checkedAt,
   }) {
     final kept = [
       for (final entry in entries)
@@ -223,7 +241,8 @@ final class SimilarMemory {
           type: type,
           id: id,
           suggestions: suggestions,
-          askedAs: similarQuestionVersion,
+          askedAs: askedAs,
+          checkedAt: checkedAt,
         ),
         ...kept,
       ].take(limit).toList(growable: false),
@@ -262,6 +281,7 @@ final class SimilarAnswer {
     required this.id,
     required this.suggestions,
     required this.askedAs,
+    this.checkedAt = 0,
   });
 
   /// The meta item's own `type` (`movie`, `series`), which is half the key
@@ -276,27 +296,46 @@ final class SimilarAnswer {
   /// [SimilarMemory.forItem].
   final List<SuggestedTitle> suggestions;
 
-  /// Which question was asked to get these ([similarQuestionVersion]).
+  /// Which question the server said these answer.
   ///
   /// Zero for a row written before there was a stamp, which is the
-  /// film-only question and is not any version this build asks.
+  /// film-only question, and for an answer that named no version.
   final int askedAs;
+
+  /// When the server last gave this answer, in milliseconds since the epoch.
+  /// Zero for a row written before this was kept, which is long ago.
+  final int checkedAt;
+
+  /// Whether this is the answer for the life of the install: an answer to
+  /// the newest question this build knows of, or to a later one.
+  bool get settled => askedAs >= similarQuestionVersion;
+
+  /// Whether the server should be asked about this title again at [now]
+  /// (milliseconds since the epoch): the answer is to an older question and
+  /// it has been [similarRecheck] since the server last gave it.
+  ///
+  /// A [checkedAt] in the future, which a clock set back leaves behind, is
+  /// due: waiting for the clock to catch up could be waiting for years.
+  bool dueAt(int now) {
+    if (settled) return false;
+    final since = now - checkedAt;
+    return since < 0 || since >= similarRecheck.inMilliseconds;
+  }
 
   Map<String, Object> toJson() => {
     'type': type,
     'id': id,
     'asked': askedAs,
+    'checked': checkedAt,
     'films': [for (final suggestion in suggestions) suggestion.toJson()],
   };
 
   /// One stored row, or null when it names no title or no id, since nothing
   /// could be looked up by such a row.
   ///
-  /// A row with no `asked`, or one whose `asked` is not a number, is version 0:
-  /// an answer this build did not ask for. That row is not dropped. Dropping it
-  /// and re-asking look the same from here, and keeping it means
-  /// [SimilarMemory.remembering] has something to replace rather than a
-  /// duplicate to make.
+  /// A row with no `asked`, or one whose `asked` is not a number, is version 0,
+  /// and one with no `checked` was last checked at 0. Such a row is not
+  /// dropped: it is still something to show while the server is asked again.
   static SimilarAnswer? fromJson(Object? json) {
     if (json is! Map) return null;
     final type = json['type'];
@@ -311,11 +350,13 @@ final class SimilarAnswer {
       }
     }
     final asked = json['asked'];
+    final checked = json['checked'];
     return SimilarAnswer(
       type: type,
       id: id,
       suggestions: List.unmodifiable(suggestions),
       askedAs: asked is int ? asked : 0,
+      checkedAt: checked is int ? checked : 0,
     );
   }
 
@@ -325,9 +366,10 @@ final class SimilarAnswer {
       other.type == type &&
       other.id == id &&
       other.askedAs == askedAs &&
+      other.checkedAt == checkedAt &&
       listEquals(other.suggestions, suggestions);
 
   @override
   int get hashCode =>
-      Object.hash(type, id, askedAs, Object.hashAll(suggestions));
+      Object.hash(type, id, askedAs, checkedAt, Object.hashAll(suggestions));
 }

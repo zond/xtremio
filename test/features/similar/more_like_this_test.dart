@@ -21,6 +21,12 @@ void main() {
   /// What a provider answers, or throws.
   late Object Function(String type, String id) answering;
 
+  /// The version the fake server stamps its answers with.
+  late int serving;
+
+  /// The time, which a test moves.
+  late DateTime clock;
+
   Future<void> start([Map<String, dynamic>? stored]) async {
     storage = FakePrefsClient(stored);
     prefs = AppPrefs(client: storage);
@@ -30,11 +36,14 @@ void main() {
 
   MoreLikeThis feature({CatalogueSearch? search}) => MoreLikeThis(
     prefs: prefs,
-    provider: _FakeProvider(asked, answering),
+    provider: _FakeProvider(asked, answering, () => serving),
     search: search ?? _catalogue,
+    now: () => clock,
   );
 
   setUp(() async {
+    serving = similarQuestionVersion;
+    clock = DateTime.utc(2026, 12, 15, 12);
     answering = (_, _) => const [
       SuggestedTitle(title: 'Avalon', year: 2001, why: 'grey'),
     ];
@@ -81,8 +90,8 @@ void main() {
   });
 
   test('an answer to an older question is asked again', () async {
-    // An answer stamped with an older question version is asked again;
-    // without the stamp a stale row for the wrong question never refreshes.
+    // A row with no stamp is the film-only question's. Without the stamp a
+    // stale row for the wrong question never refreshes.
     await start({
       AppPrefs.similarSuggestionsKey: [
         {
@@ -107,6 +116,66 @@ void main() {
       prefs.similarSuggestions.entries.single.askedAs,
       similarQuestionVersion,
     );
+  });
+
+  test('a server still answering the older question is shown, asked again '
+      'a day later, and believed when it has the newer answer', () async {
+    // What a server that has not asked the new question yet gives: its old
+    // answer, under its old version. Stamping that with this build's number
+    // would keep the old answer for the life of the install.
+    serving = similarQuestionVersion - 1;
+    answering = (_, _) => const [
+      SuggestedTitle(title: 'Avalon', year: 2001, why: 'grey'),
+    ];
+
+    final first = await feature().forItem(type: 'movie', id: 'tt1');
+    expect(first.single.item.id, 'tt0219653');
+    final kept = prefs.similarSuggestions.entries.single;
+    expect(kept.askedAs, similarQuestionVersion - 1);
+    expect(kept.checkedAt, clock.millisecondsSinceEpoch);
+
+    // The same day: the row is shown and nobody is asked.
+    clock = clock.add(const Duration(hours: 23));
+    final sameDay = await feature().forItem(type: 'movie', id: 'tt1');
+    expect(sameDay.single.item.id, 'tt0219653');
+    expect(asked, hasLength(1));
+
+    // A day on, with the server unreachable: asked, and the old row stands.
+    captureDiagnostics();
+    clock = clock.add(const Duration(hours: 1));
+    answering = (_, _) => const SimilarTitlesFailure(
+      SimilarTrouble.unreachable,
+      'SocketException',
+    );
+    final offline = await feature().forItem(type: 'movie', id: 'tt1');
+    expect(offline.single.item.id, 'tt0219653');
+    expect(asked, hasLength(2));
+    expect(
+      prefs.similarSuggestions.entries.single,
+      kept,
+      reason: 'a failure is not a check',
+    );
+    expect(
+      await feature().suggestionsFor(type: 'movie', id: 'tt1'),
+      kept.suggestions,
+      reason: 'the For you row gets the held answer too',
+    );
+    expect(asked, hasLength(3));
+
+    // The server has asked the new question since: its answer replaces the
+    // row, and is the last word.
+    serving = similarQuestionVersion;
+    answering = (_, _) => const [
+      SuggestedTitle(title: 'Stalker', year: 1979, why: 'the zone'),
+    ];
+    final newer = await feature().forItem(type: 'movie', id: 'tt1');
+    expect(newer.single.item.id, 'tt0079944');
+    expect(asked, hasLength(4));
+    expect(prefs.similarSuggestions.entries.single.settled, isTrue);
+
+    clock = clock.add(const Duration(days: 400));
+    await feature().forItem(type: 'movie', id: 'tt1');
+    expect(asked, hasLength(4), reason: 'the first answer is the answer');
   });
 
   test('an answer with nothing in it is still an answer', () async {
@@ -179,7 +248,7 @@ Future<List<Map<String, dynamic>>> _catalogue(String type, String query) async {
 }
 
 final class _FakeProvider implements SimilarTitlesProvider {
-  _FakeProvider(this.asked, this.answering);
+  _FakeProvider(this.asked, this.answering, this.serving);
 
   /// What was asked about: `movie/tt1`.
   final List<String> asked;
@@ -187,14 +256,19 @@ final class _FakeProvider implements SimilarTitlesProvider {
   /// A list to answer with, or an object to throw.
   final Object Function(String type, String id) answering;
 
+  /// The version to stamp an answer with.
+  final int Function() serving;
+
   @override
-  Future<List<SuggestedTitle>> suggest({
+  Future<SimilarReply> suggest({
     required String type,
     required String id,
   }) async {
     asked.add('$type/$id');
     final answer = answering(type, id);
-    if (answer is List<SuggestedTitle>) return answer;
+    if (answer is List<SuggestedTitle>) {
+      return SimilarReply(answer, version: serving());
+    }
     throw answer;
   }
 }

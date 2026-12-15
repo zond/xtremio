@@ -37,10 +37,21 @@ abstract interface class SimilarTitlesProvider {
   /// things to everything upstream: empty is a server that answered and had
   /// nothing to say, and a failure is one that could not be asked. An
   /// empty answer is cached; a failure is not.
-  Future<List<SuggestedTitle>> suggest({
-    required String type,
-    required String id,
-  });
+  Future<SimilarReply> suggest({required String type, required String id});
+}
+
+/// What the server answered: the titles, and which question they answer.
+final class SimilarReply {
+  const SimilarReply(this.titles, {required this.version});
+
+  /// What the model named, in the order it named them. Possibly empty.
+  final List<SuggestedTitle> titles;
+
+  /// The version of the question the server says these answer, or 0 when it
+  /// named none. Not necessarily the newest it asks: it serves the answer it
+  /// has until its own pass has asked the newer question
+  /// ([similarQuestionVersion]).
+  final int version;
 }
 
 /// The kinds of not-answering, told apart so a log line can say which.

@@ -15,8 +15,9 @@
 ///    the answer, for the life of the install (`SimilarMemory`) -- the
 ///    same model asked twice agrees with itself about half the time, and a
 ///    row that reshuffles on every visit is one nobody can point at. Only
-///    an answer to the question this build knows counts as one
-///    (`similarQuestionVersion`); an older one is asked again.
+///    an answer to the newest question this build knows of is that final
+///    (`similarQuestionVersion`). An answer to an older one is shown, and
+///    the server is asked once a day whether it has the newer.
 /// 2. **The server, once per title per install.** It asks the model once
 ///    per title for everybody and keeps that answer, so this is the second
 ///    of two caches and usually a read. Only `movie` and `series` are
@@ -45,7 +46,10 @@ final class MoreLikeThis {
     required this.prefs,
     SimilarTitlesProvider? provider,
     this.search = cinemetaSearch,
+    this.now = _wallClock,
   }) : provider = provider ?? XtremioSimilarTitles();
+
+  static DateTime _wallClock() => DateTime.now();
 
   /// Where the remembered answers live.
   final AppPrefs prefs;
@@ -57,6 +61,10 @@ final class MoreLikeThis {
   /// How a suggestion is checked against a catalogue. Injected for the same
   /// reason and in the same shape as `PlaybackScope.dhtStatus`.
   final CatalogueSearch search;
+
+  /// The time, for when a provisional answer was last checked. A parameter
+  /// so a test can move it.
+  final DateTime Function() now;
 
   /// The types the server answers for: Stremio's own `movie` and `series`.
   static const Set<String> _askable = {'movie', 'series'};
@@ -79,17 +87,24 @@ final class MoreLikeThis {
   }
 
   /// What the model said about this title: off the preferences file when
-  /// this device has asked before, off the server when it has not, and null
-  /// when the ask failed. An answer with nothing in it is an empty list.
-  /// Unresolved: the For you row ranks these before it asks the catalogue
-  /// about the best of them.
+  /// this device holds the answer, off the server when it does not, and null
+  /// when the ask failed and nothing is held. An answer with nothing in it is
+  /// an empty list. Unresolved: the For you row ranks these before it asks
+  /// the catalogue about the best of them.
+  ///
+  /// A held answer to an older question is not the last word
+  /// ([SimilarAnswer.dueAt]): the server is asked again, and what it gives
+  /// replaces the row, stamped with the question it says it answers. If it
+  /// cannot be asked, the held answer is still the row.
   Future<List<SuggestedTitle>?> suggestionsFor({
     required String type,
     required String id,
   }) async {
-    final remembered = prefs.similarSuggestions.forItem(type: type, id: id);
-    if (remembered != null) return remembered;
-    final List<SuggestedTitle> answered;
+    final held = prefs.similarSuggestions.answerFor(type: type, id: id);
+    if (held != null && !held.dueAt(now().millisecondsSinceEpoch)) {
+      return held.suggestions;
+    }
+    final SimilarReply answered;
     try {
       answered = await provider.suggest(type: type, id: id);
     } on SimilarTitlesFailure catch (failure) {
@@ -100,7 +115,7 @@ final class MoreLikeThis {
         'no suggestions for $type $id: '
             '${failure.trouble.describe}${failure.detail == null ? '' : ' (${failure.detail})'}',
       );
-      return null;
+      return held?.suggestions;
     } on Object catch (error) {
       // A provider that threw something else is still just a row that
       // does not appear.
@@ -108,7 +123,7 @@ final class MoreLikeThis {
         'similar',
         'no suggestions for $type $id: ${error.runtimeType}',
       );
-      return null;
+      return held?.suggestions;
     }
     // Written down even when it is empty: an answer with nothing in it is
     // an answer, and the server would only say it again.
@@ -116,9 +131,11 @@ final class MoreLikeThis {
       prefs.similarSuggestions.remembering(
         type: type,
         id: id,
-        suggestions: answered,
+        suggestions: answered.titles,
+        askedAs: answered.version,
+        checkedAt: now().millisecondsSinceEpoch,
       ),
     );
-    return answered;
+    return answered.titles;
   }
 }

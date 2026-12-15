@@ -14,8 +14,9 @@ import '../support/fake_prefs_client.dart';
 void main() {
   test('the version stamped on a kept answer is the one the server asks '
       'by', () {
-    // The two are bumped by hand, in two languages; a bump of one alone
-    // keeps every device on the answers the old question gave.
+    // The two are bumped by hand, in two languages. The app's is the newest
+    // question it knows the server to ask: left behind, a device holding an
+    // answer to the old question never looks for the new one.
     final source = File('xtremio-xervice/functions/similar.js')
         .readAsStringSync();
     final declared = RegExp(
@@ -78,6 +79,8 @@ void main() {
 
         await prefs.setSimilarSuggestions(
           SimilarMemory.empty.remembering(
+            askedAs: similarQuestionVersion,
+            checkedAt: 0,
             type: 'movie',
             id: 'tt1',
             suggestions: const [
@@ -89,7 +92,9 @@ void main() {
         final restarted = AppPrefs(client: storage);
         await restarted.load();
         expect(
-          restarted.similarSuggestions.forItem(type: 'movie', id: 'tt1'),
+          restarted.similarSuggestions
+              .answerFor(type: 'movie', id: 'tt1')
+              ?.suggestions,
           const [SuggestedTitle(title: 'Avalon', year: 2001, why: 'grey')],
         );
 
@@ -105,6 +110,8 @@ void main() {
   group('SimilarMemory', () {
     test('nothing answered and nothing found are different answers', () {
       final memory = SimilarMemory.empty.remembering(
+        askedAs: similarQuestionVersion,
+        checkedAt: 0,
         type: 'movie',
         id: 'tt1',
         suggestions: const [],
@@ -112,17 +119,31 @@ void main() {
 
       // Null is "never asked" and an empty list is "asked, nothing came
       // back" -- asking again would cost a call to be told the same thing.
-      expect(memory.forItem(type: 'movie', id: 'tt1'), isEmpty);
-      expect(memory.forItem(type: 'movie', id: 'tt2'), isNull);
+      expect(memory.answerFor(type: 'movie', id: 'tt1')?.suggestions, isEmpty);
+      expect(memory.answerFor(type: 'movie', id: 'tt2')?.suggestions, isNull);
       // The type is half the key: ids are only unique inside one.
-      expect(memory.forItem(type: 'series', id: 'tt1'), isNull);
+      expect(memory.answerFor(type: 'series', id: 'tt1')?.suggestions, isNull);
     });
 
     test('a title answered again replaces its row and moves to the front', () {
       var memory = SimilarMemory.empty
-          .remembering(type: 'movie', id: 'tt1', suggestions: const [])
-          .remembering(type: 'movie', id: 'tt2', suggestions: const []);
+          .remembering(
+            askedAs: similarQuestionVersion,
+            checkedAt: 0,
+            type: 'movie',
+            id: 'tt1',
+            suggestions: const [],
+          )
+          .remembering(
+            askedAs: similarQuestionVersion,
+            checkedAt: 0,
+            type: 'movie',
+            id: 'tt2',
+            suggestions: const [],
+          );
       memory = memory.remembering(
+        askedAs: similarQuestionVersion,
+        checkedAt: 0,
         type: 'movie',
         id: 'tt1',
         suggestions: const [
@@ -131,13 +152,18 @@ void main() {
       );
 
       expect(memory.entries.map((e) => e.id), ['tt1', 'tt2']);
-      expect(memory.forItem(type: 'movie', id: 'tt1'), hasLength(1));
+      expect(
+        memory.answerFor(type: 'movie', id: 'tt1')?.suggestions,
+        hasLength(1),
+      );
     });
 
     test('the oldest title falls off the end', () {
       var memory = SimilarMemory.empty;
       for (var i = 0; i <= SimilarMemory.limit; i++) {
         memory = memory.remembering(
+          askedAs: similarQuestionVersion,
+          checkedAt: 0,
           type: 'movie',
           id: 'tt$i',
           suggestions: const [],
@@ -145,15 +171,19 @@ void main() {
       }
 
       expect(memory.entries, hasLength(SimilarMemory.limit));
-      expect(memory.forItem(type: 'movie', id: 'tt0'), isNull);
+      expect(memory.answerFor(type: 'movie', id: 'tt0')?.suggestions, isNull);
       expect(
-        memory.forItem(type: 'movie', id: 'tt${SimilarMemory.limit}'),
+        memory
+            .answerFor(type: 'movie', id: 'tt${SimilarMemory.limit}')
+            ?.suggestions,
         isEmpty,
       );
     });
 
-    test('an answer to another question is nothing remembered', () {
+    test('an answer to an older question is kept, and is not the last '
+        'word', () {
       const asked = [SuggestedTitle(title: 'Avalon', year: 2001, why: 'grey')];
+      const day = 24 * 60 * 60 * 1000;
 
       // No stamp at all: what every row written by the film-only question
       // looks like. A viewer standing on a series would otherwise keep
@@ -167,35 +197,55 @@ void main() {
           ],
         },
       ]);
-      expect(unstamped.entries.single.askedAs, 0);
-      expect(unstamped.forItem(type: 'series', id: 'tt1'), isNull);
+      final old = unstamped.answerFor(type: 'series', id: 'tt1')!;
+      expect(old.askedAs, 0);
+      expect(old.checkedAt, 0);
+      expect(old.suggestions, asked, reason: 'still something to show');
+      expect(old.settled, isFalse);
+      expect(old.dueAt(1000 * day), isTrue);
 
-      // A stamp from some other version of the wording is the same
-      // answer, and so is one from a version this build has never heard
-      // of: what is reused is an answer to *this* question.
+      // The question before this build's newest: provisional, and asked
+      // about again a day after the server last gave it, not before.
+      const before = SimilarAnswer(
+        type: 'series',
+        id: 'tt1',
+        suggestions: asked,
+        askedAs: similarQuestionVersion - 1,
+        checkedAt: 1000 * day,
+      );
+      expect(before.settled, isFalse);
+      expect(before.dueAt(1000 * day), isFalse);
+      expect(before.dueAt(1001 * day - 1), isFalse);
+      expect(before.dueAt(1001 * day), isTrue);
+      // A clock set back leaves a check in the future, which is due.
+      expect(before.dueAt(999 * day), isTrue);
+
+      // This build's newest question, and one this build has never heard
+      // of, are the last word however long ago they were given.
       for (final version in [
-        similarQuestionVersion - 1,
+        similarQuestionVersion,
         similarQuestionVersion + 1,
       ]) {
-        final other = SimilarMemory([
-          SimilarAnswer(
-            type: 'series',
-            id: 'tt1',
-            suggestions: asked,
-            askedAs: version,
-          ),
-        ]);
-        expect(other.forItem(type: 'series', id: 'tt1'), isNull);
+        final settled = SimilarAnswer(
+          type: 'series',
+          id: 'tt1',
+          suggestions: asked,
+          askedAs: version,
+        );
+        expect(settled.settled, isTrue);
+        expect(settled.dueAt(5000 * day), isFalse);
       }
 
-      // This version's answer is read back, and survives the file.
+      // The stamp and the time are what was handed in, and survive the file.
       final mine = SimilarMemory.empty.remembering(
         type: 'series',
         id: 'tt1',
         suggestions: asked,
+        askedAs: 1,
+        checkedAt: 77,
       );
-      expect(mine.entries.single.askedAs, similarQuestionVersion);
-      expect(mine.forItem(type: 'series', id: 'tt1'), asked);
+      expect(mine.entries.single.askedAs, 1);
+      expect(mine.entries.single.checkedAt, 77);
       expect(SimilarMemory.fromJson(mine.toJson()), mine);
     });
 
@@ -203,9 +253,11 @@ void main() {
       final stale = SimilarMemory.fromJson([
         {'type': 'series', 'id': 'tt1', 'films': []},
       ]);
-      expect(stale.forItem(type: 'series', id: 'tt1'), isNull);
+      expect(stale.answerFor(type: 'series', id: 'tt1')!.settled, isFalse);
 
       final fresh = stale.remembering(
+        askedAs: similarQuestionVersion,
+        checkedAt: 0,
         type: 'series',
         id: 'tt1',
         suggestions: const [],
@@ -214,7 +266,8 @@ void main() {
       // One row, this version's, so the re-ask costs one call and then
       // stops costing anything.
       expect(fresh.entries, hasLength(1));
-      expect(fresh.forItem(type: 'series', id: 'tt1'), isEmpty);
+      expect(fresh.entries.single.settled, isTrue);
+      expect(fresh.answerFor(type: 'series', id: 'tt1')?.suggestions, isEmpty);
 
       // And the two are different memories, which is what gets the new
       // stamp to disk: `setSimilarSuggestions` writes nothing when the
@@ -240,7 +293,7 @@ void main() {
       ]);
 
       expect(memory.entries, hasLength(1));
-      final films = memory.forItem(type: 'movie', id: 'tt2')!;
+      final films = memory.answerFor(type: 'movie', id: 'tt2')!.suggestions;
       expect(films.map((f) => f.title), ['Avalon']);
       expect(films.single.kind, SuggestedKind.film);
       expect(SimilarMemory.fromJson('nonsense'), SimilarMemory.empty);

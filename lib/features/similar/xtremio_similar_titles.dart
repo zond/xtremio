@@ -1,7 +1,8 @@
 /// [SimilarTitlesProvider] over the xtremio-xervice server's `/similar`.
 ///
 /// One `GET {base}/similar/{type}/{id}`, answered with
-/// `{"titles":[{"title","year","kind","why"}, …], "version": 2}`. The server
+/// `{"titles":[{"title","year","kind","why"}, …], "version": 2}`, where the
+/// version is that of the question the titles answer. The server
 /// (`xtremio-xervice/functions/similar.js`) holds the model keys, builds the
 /// question from what the catalogues hold for the id, and keeps the first
 /// answer for a title for everybody. So nothing is sent from here but a type
@@ -36,7 +37,7 @@ final class XtremioSimilarTitles implements SimilarTitlesProvider {
   final Duration budget;
 
   @override
-  Future<List<SuggestedTitle>> suggest({
+  Future<SimilarReply> suggest({
     required String type,
     required String id,
   }) async {
@@ -61,11 +62,7 @@ final class XtremioSimilarTitles implements SimilarTitlesProvider {
     }
   }
 
-  Future<List<SuggestedTitle>> _ask(
-    HttpClient client,
-    String type,
-    String id,
-  ) async {
+  Future<SimilarReply> _ask(HttpClient client, String type, String id) async {
     // Segments rather than a formatted string, so an id is always one
     // escaped path segment whatever is in it.
     final url = base.replace(
@@ -86,7 +83,7 @@ final class XtremioSimilarTitles implements SimilarTitlesProvider {
         '${response.statusCode}',
       );
     }
-    return _titlesIn(text);
+    return _replyIn(text);
   }
 
   /// What a status code means, in the words a log can be read back in: the
@@ -97,12 +94,13 @@ final class XtremioSimilarTitles implements SimilarTitlesProvider {
     _ => SimilarTrouble.unavailable,
   };
 
-  /// The titles in a documented answer.
+  /// The titles in a documented answer, and the question it says they
+  /// answer.
   ///
   /// Anything that is not that shape is [SimilarTrouble.malformed] rather
   /// than an empty answer: an answer that was not understood must not be
   /// cached as "this title is like nothing".
-  static List<SuggestedTitle> _titlesIn(String body) {
+  static SimilarReply _replyIn(String body) {
     final Object? decoded;
     try {
       decoded = jsonDecode(body);
@@ -118,6 +116,13 @@ final class XtremioSimilarTitles implements SimilarTitlesProvider {
     // is a row dropped here, since a suggestion without a year cannot be told
     // from an unrelated film of the same name (see [SuggestedTitle.year]). A
     // null kind is a row resolved against both catalogues.
-    return [for (final title in titles) ?SuggestedTitle.fromJson(title)];
+    //
+    // A version that is missing or not a whole number is 0, *no version
+    // named*: the titles are still an answer, and one the app will ask about
+    // again.
+    final version = decoded is Map ? decoded['version'] : null;
+    return SimilarReply([
+      for (final title in titles) ?SuggestedTitle.fromJson(title),
+    ], version: version is int ? version : 0);
   }
 }
