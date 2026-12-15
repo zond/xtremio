@@ -711,6 +711,62 @@ void main() {
       );
     });
 
+    testWidgets('the two rows of chips hold at their ends', (tester) async {
+      await mountSectioned(tester);
+      for (
+        var i = 0;
+        i < 6 && focusedLabel(tester) != kStreamsSectionedLabel;
+        i++
+      ) {
+        await press(tester, LogicalKeyboardKey.arrowUp);
+      }
+      expect(focusedLabel(tester), kStreamsSectionedLabel);
+
+      // The layout pair. Past its last chip there is nothing level with
+      // it, and the press took the nearest thing above.
+      await press(tester, LogicalKeyboardKey.arrowLeft);
+      expect(focusedLabel(tester), kStreamsSectionedLabel);
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusedLabel(tester), kStreamsGroupedLabel);
+      for (var i = 0; i < 2; i++) {
+        await press(tester, LogicalKeyboardKey.arrowRight);
+        expect(focusedLabel(tester), kStreamsGroupedLabel);
+      }
+
+      // The order chips under it.
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      final orders = [for (final order in StreamOrder.values) order.label];
+      expect(orders, contains(focusedLabel(tester)));
+      for (var i = 0; i < orders.length + 2; i++) {
+        await press(tester, LogicalKeyboardKey.arrowRight);
+      }
+      expect(focusedLabel(tester), orders.last);
+      for (var i = 0; i < orders.length + 2; i++) {
+        await press(tester, LogicalKeyboardKey.arrowLeft);
+      }
+      expect(focusedLabel(tester), orders.first);
+    });
+
+    testWidgets('the chosen group is not outlined in the colour of the focus '
+        'ring', (tester) async {
+      await mountSectioned(tester);
+      // Select opens the group and goes down into it: the pill is chosen
+      // and the remote is not on it.
+      await press(tester, LogicalKeyboardKey.select);
+      expect(focusIn<TvSourceCard>(), isTrue);
+      final pill = find.byWidgetPredicate(
+        (w) => w is TvSourceGroupPill && w.chosen,
+      );
+      expect(pill, findsOneWidget);
+      final box = tester.widget<Container>(
+        find.descendant(of: pill, matching: find.byType(Container)).first,
+      );
+      final border = (box.decoration! as BoxDecoration).border! as Border;
+      final scheme = Theme.of(tester.element(pill)).colorScheme;
+      expect(border.top.color, scheme.outline);
+      expect(border.top.color, isNot(scheme.primary));
+    });
+
     testWidgets('a held select on a source in an open group still '
         'downloads it', (tester) async {
       final downloads = FakeDownloadsClient();
@@ -803,6 +859,43 @@ void main() {
         meta.videosOfSeason(2).first.title,
         reason: 'select on a pill goes down into its episodes',
       );
+    });
+
+    testWidgets('the season pills and the episode row hold at their ends', (
+      tester,
+    ) async {
+      await mountSeries(tester);
+      final meta = MetaDetailsState.fromJson(seriesWithTorrent()).meta!;
+      final episodes = [
+        for (final video in meta.videosOfSeason(1)) TvEpisodeCard.title(video),
+      ];
+
+      expect(focusedEpisodeTitle(), episodes.first);
+      await press(tester, LogicalKeyboardKey.arrowLeft);
+      expect(focusedEpisodeTitle(), episodes.first);
+      for (var i = 0; i < episodes.length + 2; i++) {
+        await press(tester, LogicalKeyboardKey.arrowRight);
+      }
+      expect(focusedEpisodeTitle(), episodes.last);
+
+      await stepUpToPills(tester);
+      final seasons = <String>{};
+      for (var i = 0; i < 12; i++) {
+        await press(tester, LogicalKeyboardKey.arrowLeft);
+      }
+      expect(focusIn<ChoiceChip>(), isTrue);
+      final first = focusedLabel(tester);
+      for (var i = 0; i < 12; i++) {
+        seasons.add(focusedLabel(tester)!);
+        await press(tester, LogicalKeyboardKey.arrowRight);
+        expect(focusIn<ChoiceChip>(), isTrue, reason: 'right press $i');
+      }
+      expect(seasons.length, greaterThan(1));
+      final last = focusedLabel(tester);
+      expect(last, isNot(first));
+      // And the row was at its end, not still walking.
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusedLabel(tester), last);
     });
 
     testWidgets('the walk down from the title reaches the pills, and the '

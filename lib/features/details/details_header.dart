@@ -7,6 +7,7 @@ import '../../shell/external_link.dart';
 import '../../widgets/download_badge.dart';
 import '../../widgets/focusable_tile.dart';
 import '../../widgets/tv_ladder.dart';
+import '../../widgets/tv_row_ends.dart';
 import '../../widgets/poster_tile.dart';
 import '../../widgets/text_overflow.dart';
 import '../../widgets/remote_press.dart';
@@ -567,61 +568,64 @@ class _SeasonSelectorState extends State<SeasonSelector> {
                         ? even
                         : SeasonSelector._maxPillWidth)
                   : 0.0;
-              return SingleChildScrollView(
-                controller: _controller,
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  spacing: SeasonSelector._gap,
-                  children: [
-                    for (final season in widget.seasons)
-                      ConstrainedBox(
-                        key: _pills.putIfAbsent(season, GlobalKey.new),
-                        constraints: BoxConstraints(minWidth: share),
-                        // The same indicator every focusable thing on a
-                        // television wears, rather than a ring of the
-                        // pill's own: a chip's built-in focus highlight is
-                        // a tint, which is exactly the cue a bright room
-                        // takes away.
-                        // The season on screen is where a press down
-                        // into this row lands: any other pill would
-                        // switch the season just by being landed on.
-                        child: TvLadderHome(
-                          isHome: season == widget.selected,
-                          child: FocusHighlighted(
-                            borderRadius: FocusMarked.stadium,
-                            focusNode: _nodeFor(season),
-                            // The remote landing on a pill is the viewer
-                            // asking to see that season: the episodes below
-                            // follow the highlight, and select is left to
-                            // mean the press that goes down into them.
-                            onFocused: () => widget.onChanged(season),
-                            // The chip itself is as wide as its slot. A chip
-                            // centres its body in whatever room it is given
-                            // and never stretches it, so a slot wider than
-                            // the label drew a small pill in the middle of a
-                            // wide focus ring. At its intrinsic width,
-                            // tightened to the slot, the body fills it, and
-                            // the label is centred in the body.
-                            builder: (context, node) => IntrinsicWidth(
-                              child: ChoiceChip(
-                                focusNode: node,
-                                label: Center(
-                                  heightFactor: 1,
-                                  child: Text(SeasonSelector.label(season)),
+              // The row's ends hold on a television ([TvRowEnds]).
+              return TvRowEnds(
+                child: SingleChildScrollView(
+                  controller: _controller,
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    spacing: SeasonSelector._gap,
+                    children: [
+                      for (final season in widget.seasons)
+                        ConstrainedBox(
+                          key: _pills.putIfAbsent(season, GlobalKey.new),
+                          constraints: BoxConstraints(minWidth: share),
+                          // The same indicator every focusable thing on a
+                          // television wears, rather than a ring of the
+                          // pill's own: a chip's built-in focus highlight is
+                          // a tint, which is exactly the cue a bright room
+                          // takes away.
+                          // The season on screen is where a press down
+                          // into this row lands: any other pill would
+                          // switch the season just by being landed on.
+                          child: TvLadderHome(
+                            isHome: season == widget.selected,
+                            child: FocusHighlighted(
+                              borderRadius: FocusMarked.stadium,
+                              focusNode: _nodeFor(season),
+                              // The remote landing on a pill is the viewer
+                              // asking to see that season: the episodes below
+                              // follow the highlight, and select is left to
+                              // mean the press that goes down into them.
+                              onFocused: () => widget.onChanged(season),
+                              // The chip itself is as wide as its slot. A chip
+                              // centres its body in whatever room it is given
+                              // and never stretches it, so a slot wider than
+                              // the label drew a small pill in the middle of a
+                              // wide focus ring. At its intrinsic width,
+                              // tightened to the slot, the body fills it, and
+                              // the label is centred in the body.
+                              builder: (context, node) => IntrinsicWidth(
+                                child: ChoiceChip(
+                                  focusNode: node,
+                                  label: Center(
+                                    heightFactor: 1,
+                                    child: Text(SeasonSelector.label(season)),
+                                  ),
+                                  showCheckmark: false,
+                                  selected: season == widget.selected,
+                                  // Selected or not, every pill takes a press and
+                                  // is a focus stop: a chip with no callback is
+                                  // neither, which would leave a remote unable to
+                                  // rest on the season already on screen.
+                                  onSelected: (_) => widget.onChanged(season),
                                 ),
-                                showCheckmark: false,
-                                selected: season == widget.selected,
-                                // Selected or not, every pill takes a press and
-                                // is a focus stop: a chip with no callback is
-                                // neither, which would leave a remote unable to
-                                // rest on the season already on screen.
-                                onSelected: (_) => widget.onChanged(season),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               );
             },

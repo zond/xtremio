@@ -512,7 +512,8 @@ unless it says otherwise.
   `test/widgets/remote_press_test.dart`).
 - **A sideways press at the end of a row stays in the row.** Directional
   focus takes the nearest node that way, which is in another row. Rows whose
-  stops are all built wrap in `TvRowEnds` (`TvCardStrip`, Discover's band);
+  stops are all built wrap in `TvRowEnds` (`TvCardStrip`, Discover's band,
+  the details screen's season pills and its two rows of stream chips);
   the lazy poster strips of Discover and Search answer their own ends
   (`_HorizontalStrip`); the rail holds up, down and left
   (`RootShell._onRailKey`). A row's ends are its leftmost and rightmost
@@ -521,20 +522,24 @@ unless it says otherwise.
   leads somewhere on purpose: left at the first stop of a tab's row is the
   rail, on the item of the tab that is showing (`TvRail`), and right from
   the rail is the stop the remote left (`tv_row_ends_test.dart`,
-  `discover_nav_test.dart`, `poster_rows_nav_test.dart`).
+  `discover_nav_test.dart`, `poster_rows_nav_test.dart`,
+  `details_focus_test.dart`).
 - **Whatever leaves a tab's content arrives on that tab's rail item.** A
   grid's first column and a list of settings leave left to directional
   focus, which takes the item level with the tile. `RootShell._onFocusMoved`
   sends a move from the showing tab's content onto another tab's item on
   to the showing one, before a frame is drawn (`shell_focus_test.dart`,
   `library_focus_test.dart`, `discover_layout_test.dart`).
-- **Choosing a rail item enters its tab, whichever tab it is**: on the tile
-  the tab remembers (`FocusMemory`), else on its first stop, the one nearest
-  its top left corner (`RootShell._enterWhenShown`, `_firstStop`). A tab
-  fills in after it is shown, so for two seconds a stop that appears nearer
-  the corner takes a remote that has not moved. Back showing a tab is a
-  step outward and stays on the rail. A tab with a remembered tile that is
-  gone leaves the remote on the rail (`shell_focus_test.dart`).
+- **Choosing a rail item enters its tab, whichever tab it is, whenever the
+  tab has a stop** (`RootShell._enterWhenShown`, `_tabStop`). A tab that
+  was already showing takes the remote on the stop it left. A tab just
+  shown restores the tile it remembers (`FocusMemory`), and is given three
+  frames to build it. Failing that it is the tile the tab starts on
+  (`FocusMemoryStore.defaultStop`: Discover's first poster), else the stop
+  nearest the tab's top left corner (`_firstStop`). A tab fills in after it
+  is shown, so for two seconds a stop that appears nearer the corner takes
+  a remote that was put down by place and has not moved. Back showing a
+  tab is a step outward and stays on the rail (`shell_focus_test.dart`).
 - **Up and down between rows of posters go by row, not by geometry**
   (`TvLadder`; a lazy row takes the remote itself through
   `TvLadderRow.onArrive`). Each row scrolls on its own, so the poster
@@ -575,6 +580,10 @@ unless it says otherwise.
   walks every screen through its `drawn`, `opened` and `unopened` tables,
   and fails on a `*_screen.dart` in neither. An `unopened` entry is driven
   by `proveNothingOpens`, not trusted.
+- **What marks a thing as chosen is not the colour of the focus ring.** A
+  chosen group of streams was outlined in the scheme's primary, a pale two
+  pixels on the dark scheme, and read as focused wherever the remote was
+  (`TvSourceGroupPill`, `details_focus_test.dart`).
 - **An image holds its box before it arrives**: pending, failed and loaded
   are one size (`TvBackdrop`, `EpisodeThumbnail`, `TvMetaHeader`).
 - **A sliver that comes and goes is keyed**, or focus is lost when it

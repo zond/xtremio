@@ -115,6 +115,39 @@ class _FocusableTileState extends State<FocusableTile> {
   /// [FocusableTile.onFocused].
   late bool _autofocusPending = _autofocus;
 
+  /// The node this tile focuses with when it is handed none. It is the
+  /// tile's own so that the tile can name it ([FocusMemoryStore.defaultStop]).
+  FocusNode? _ownNode;
+
+  FocusNode get _node =>
+      widget.focusNode ?? (_ownNode ??= FocusNode(debugLabel: 'tile'));
+
+  /// The memory this tile is the default stop of, while it is.
+  FocusMemoryStore? _defaultOf;
+
+  /// Makes [FocusMemoryStore.defaultStop] say this tile while it is built
+  /// with [FocusableTile.defaultFocus]; [dispose] takes it back.
+  void _nameDefault(FocusMemoryStore? memory) {
+    if (!widget.defaultFocus || memory == null) return;
+    memory.defaultStop = _node;
+    _defaultOf = memory;
+  }
+
+  void _forgetDefault() {
+    final memory = _defaultOf;
+    if (memory == null) return;
+    _defaultOf = null;
+    final ours = _ownNode ?? widget.focusNode;
+    if (identical(memory.defaultStop, ours)) memory.defaultStop = null;
+  }
+
+  @override
+  void dispose() {
+    _forgetDefault();
+    _ownNode?.dispose();
+    super.dispose();
+  }
+
   void _onFocusChange(bool focused) {
     if (!mounted) return;
     setState(() => _focused = focused);
@@ -172,6 +205,7 @@ class _FocusableTileState extends State<FocusableTile> {
         child: widget.child,
       );
     }
+    _nameDefault(FocusMemory.maybeOf(context));
     return RemotePress(
       onTap: widget.onTap,
       onLongPress: widget.onLongPress ?? widget.onSecondaryTap,
@@ -179,7 +213,7 @@ class _FocusableTileState extends State<FocusableTile> {
         onTap: widget.onTap,
         onLongPress: widget.onLongPress,
         onSecondaryTap: widget.onSecondaryTap,
-        focusNode: widget.focusNode,
+        focusNode: _node,
         autofocus: _autofocus,
         onFocusChange: _onFocusChange,
         borderRadius: widget.borderRadius,
@@ -243,6 +277,13 @@ class FocusMemoryStore {
   /// and the remote is meant to stay on the rail. It clears it the next time
   /// a tab is chosen.
   bool held = false;
+
+  /// The node of the tile built with [FocusableTile.defaultFocus] under
+  /// this memory, while there is one: where the remote starts when nothing
+  /// is remembered. The tile takes it by itself only as it is first built.
+  /// The shell asks for it when it has to put the remote in a tab whose
+  /// remembered tile is gone ([RootShell]).
+  FocusNode? defaultStop;
 }
 
 /// Hands a [FocusMemoryStore] to the [FocusableTile]s below it; the shell

@@ -404,8 +404,13 @@ class TvSourceGroupPill extends StatelessWidget {
           // group is showing is the whole point of the row.
           color: chosen ? scheme.primaryContainer : scheme.surfaceContainerHigh,
           borderRadius: _radius,
+          // Not the scheme's primary. On the dark scheme that is a pale
+          // lavender two pixels wide, which is what the focus ring's inner
+          // stroke looks like from a sofa: a chosen pill read as focused
+          // whether the remote was on it or not, and the one pill of a
+          // title with one group swallowed the ring altogether.
           border: Border.all(
-            color: chosen ? scheme.primary : Colors.transparent,
+            color: chosen ? scheme.outline : Colors.transparent,
             width: 2,
           ),
         ),

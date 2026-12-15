@@ -4,6 +4,7 @@ import '../../core/core.dart';
 import '../../shell/device_profile.dart';
 import '../../widgets/filter_controls.dart';
 import '../../widgets/tv_ladder.dart';
+import '../../widgets/tv_row_ends.dart';
 import '../../widgets/remote_press.dart';
 import '../downloads/download_labels.dart';
 import 'stream_facts.dart';
@@ -314,20 +315,25 @@ class StreamsHeader extends StatelessWidget {
               layoutLevel,
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: FilterChips<bool>(
-                  options: [
-                    FilterOption(
-                      label: kStreamsSectionedLabel,
-                      selected: sectioned,
-                      request: true,
-                    ),
-                    FilterOption(
-                      label: kStreamsGroupedLabel,
-                      selected: !sectioned,
-                      request: false,
-                    ),
-                  ],
-                  onSelect: onSectionedChanged!,
+                // The row's ends hold on a television ([TvRowEnds]). Past
+                // the last chip nothing is level with it, and the press
+                // took the heading above.
+                child: TvRowEnds(
+                  child: FilterChips<bool>(
+                    options: [
+                      FilterOption(
+                        label: kStreamsSectionedLabel,
+                        selected: sectioned,
+                        request: true,
+                      ),
+                      FilterOption(
+                        label: kStreamsGroupedLabel,
+                        selected: !sectioned,
+                        request: false,
+                      ),
+                    ],
+                    onSelect: onSectionedChanged!,
+                  ),
                 ),
               ),
             ),
@@ -336,16 +342,18 @@ class StreamsHeader extends StatelessWidget {
               orderLevel,
               Padding(
                 padding: const EdgeInsets.only(top: 4, bottom: 4),
-                child: FilterChips<StreamOrder>(
-                  options: [
-                    for (final choice in StreamOrder.values)
-                      FilterOption(
-                        label: choice.label,
-                        selected: choice == order,
-                        request: choice,
-                      ),
-                  ],
-                  onSelect: onOrderChanged,
+                child: TvRowEnds(
+                  child: FilterChips<StreamOrder>(
+                    options: [
+                      for (final choice in StreamOrder.values)
+                        FilterOption(
+                          label: choice.label,
+                          selected: choice == order,
+                          request: choice,
+                        ),
+                    ],
+                    onSelect: onOrderChanged,
+                  ),
                 ),
               ),
             ),

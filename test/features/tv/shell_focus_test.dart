@@ -272,6 +272,102 @@ void main() {
     expect(focusedTileName(tester), popular[0]);
   });
 
+  testWidgets('select on the destination of the tab that is showing enters '
+      'it on the tile left', (tester) async {
+    useScreen(tester, const Size(1280, 720));
+    await tester.pumpWidget(harness(fakeCore()));
+    await tester.pumpAndSettle();
+    final popular = popularNames();
+
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusedTileName(tester), popular[0]);
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    expect(focusedRailLabel(tester), 'Discover');
+
+    // At once: the tab is on screen, so there is no tile to wait for.
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    expect(focusIn<NavigationRail>(), isFalse);
+    expect(focusedTileName(tester), popular[0]);
+    await tester.pumpAndSettle();
+    expect(focusedTileName(tester), popular[0]);
+  });
+
+  testWidgets('select on a tab whose remembered tile is gone enters it on '
+      'the tile it starts on', (tester) async {
+    useScreen(tester, const Size(1280, 720));
+    final core = fakeCore();
+    await tester.pumpWidget(harness(core));
+    await tester.pumpAndSettle();
+    final popular = popularNames();
+    // Discover remembers the one item it is continuing.
+    expect(focusedTileName(tester), 'Night of the Living Dead');
+
+    await focusRailTop(tester);
+    for (var i = 0; i < 2; i++) {
+      await press(tester, LogicalKeyboardKey.arrowDown);
+    }
+    await press(tester, LogicalKeyboardKey.select);
+    expect(find.byType(LibraryScreen), findsOneWidget);
+    // That item leaves while another tab is showing.
+    core.setState(CoreField.continueWatchingPreview, {'items': <Object>[]});
+    await tester.pumpAndSettle();
+
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    for (var i = 0; i < 2; i++) {
+      await press(tester, LogicalKeyboardKey.arrowUp);
+    }
+    expect(focusedRailLabel(tester), 'Discover');
+    await press(tester, LogicalKeyboardKey.select);
+
+    expect(find.byType(DiscoverScreen), findsOneWidget);
+    expect(find.text('Continue watching'), findsNothing);
+    // Not left on the rail, and not on the type above the rows, which is
+    // nearer the corner: the first poster, where Discover starts.
+    expect(focusIn<NavigationRail>(), isFalse);
+    expect(focusedTileName(tester), popular[0]);
+  });
+
+  testWidgets('a remembered tile built a frame after its tab is shown still '
+      'takes the remote', (tester) async {
+    useScreen(tester, const Size(1280, 720));
+    final core = fakeCore();
+    await tester.pumpWidget(harness(core));
+    await tester.pumpAndSettle();
+    final popular = popularNames();
+
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(focusedTileName(tester), popular[1]);
+    await tester.tap(find.text('Library'));
+    await tester.pumpAndSettle();
+    // The rows have not answered when Discover is next shown.
+    core.setState(CoreField.board, {
+      ...loadBoardFixture(),
+      'catalogs': <Object>[],
+      'catalogLabels': <Object>[],
+    });
+    await tester.pumpAndSettle();
+
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    for (var i = 0; i < 2; i++) {
+      await press(tester, LogicalKeyboardKey.arrowUp);
+    }
+    expect(focusedRailLabel(tester), 'Discover');
+    // One frame with the tab shown and no such tile in it, then the rows.
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    expect(find.byType(DiscoverScreen), findsOneWidget);
+    expect(find.text(popular[1]), findsNothing);
+    expect(focusIn<NavigationRail>(), isTrue);
+    core.setState(CoreField.board, loadBoardFixture());
+    await tester.pumpAndSettle();
+
+    // The tile left, not the first poster the remote would have been put
+    // on had it not been waited for.
+    expect(focusedTileName(tester), popular[1]);
+  });
+
   testWidgets('a row arriving while the rail is focused leaves focus on the '
       'rail', (tester) async {
     useScreen(tester, const Size(1280, 720));

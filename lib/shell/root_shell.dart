@@ -268,15 +268,21 @@ class _RootShellState extends State<RootShell> {
   /// Puts the remote in the tab just chosen, once it is on screen
   /// ([_enterTab]).
   ///
-  /// **Choosing a destination enters its tab, whichever tab it is.** It
-  /// used to depend on the tab: one with a tile to restore took the remote
-  /// (Discover always has one), and one without left it on the rail, so
-  /// the same press did two things down one menu.
+  /// **Choosing a destination enters its tab, whichever tab it is, whenever
+  /// the tab has a stop at all.** It used to depend on the tab: one with a
+  /// tile to restore took the remote (Discover always has one), and one
+  /// without left it on the rail, so the same press did two things down one
+  /// menu.
   ///
-  /// A tab that remembers a tile is left to restore it ([FocusMemory]). The
-  /// tile may be built frames after the tab is, when its list arrives, and
-  /// a stop taken meanwhile would keep it from taking the remote at all. If
-  /// that tile is gone, the remote stays on the rail and right enters.
+  /// A tab that remembers a tile restores it by itself ([FocusMemory]): the
+  /// tile takes the remote as it is built, which may be a frame or two
+  /// after the tab is, when its list arrives. So a tab just shown with a
+  /// tile remembered is given [_restoringFrames] to do that before this
+  /// takes a stop for it. The tile may be gone for good (it was in a
+  /// catalog the tab no longer has open), and then the remote goes to the
+  /// first stop like anywhere else. A tab that was already showing has
+  /// nothing to restore: its scope still holds the stop the remote left,
+  /// and that is taken at once.
   ///
   /// A first tile that takes the remote by itself is asked for during the
   /// build and given focus in a microtask after the frame. So this looks
@@ -290,21 +296,36 @@ class _RootShellState extends State<RootShell> {
   /// the top left takes it. It is asked on frames the tab draws anyway, and
   /// not at all once the remote has gone anywhere.
   void _enterWhenShown() {
-    if (_tabMemories[_index].lastFocused != null) return;
     final tab = _index;
     Duration? entered;
     FocusNode? stop;
+    var frames = 0;
     void look(Duration now) {
       Future.microtask(() {
         if (!mounted || tab != _index) return;
         final focused = FocusManager.instance.primaryFocus;
         if (focused == null) return;
         final scope = _tabScopes[tab];
+        frames++;
         if (stop == null) {
           if (!_railNode.traversalDescendants.contains(focused)) return;
-          if (!_enterTab()) return;
-          stop = scope.focusedChild;
-          entered = now;
+          final restoring =
+              scope.focusedChild == null &&
+              _tabMemories[tab].lastFocused != null &&
+              frames <= _restoringFrames;
+          if (restoring) {
+            // Looked at again on the next frame; choosing a destination
+            // animates the rail, so there is one.
+          } else if (_tabStop() case final found?) {
+            found.stop.requestFocus();
+            // A stop the tab named does not give way to one nearer the
+            // corner.
+            if (!found.byPlace) return;
+            stop = found.stop;
+            entered = now;
+          } else {
+            return;
+          }
         } else {
           // The remote has moved since, or the tab has settled.
           if (!identical(focused, stop)) return;
@@ -325,6 +346,11 @@ class _RootShellState extends State<RootShell> {
   /// How long a tab just entered may still be filling in; see
   /// [_enterWhenShown].
   static const Duration _settling = Duration(seconds: 2);
+
+  /// How many frames a tab just shown has to put the remote on the tile it
+  /// remembers before the remote is put on a stop for it; see
+  /// [_enterWhenShown].
+  static const int _restoringFrames = 3;
 
   /// The focus node of the rail's destination [i]: the destinations are the
   /// rail's focusable widgets, in order.
@@ -370,28 +396,44 @@ class _RootShellState extends State<RootShell> {
   }
 
   /// Puts the remote in the tab that is showing: on the stop it was last on
-  /// there, else on the tab's first. False when the tab has no stop at all,
-  /// and the press is left to directional focus.
+  /// there, else on the tab's first ([_tabStop]). False when the tab has no
+  /// stop at all, and the press is left to directional focus.
+  bool _enterTab() {
+    final found = _tabStop();
+    if (found == null) return false;
+    found.stop.requestFocus();
+    return true;
+  }
+
+  /// Where the remote goes in the tab that is showing, and whether that
+  /// was picked by its place alone. Null when the tab has no stop.
   ///
   /// The tab's scope keeps the stops the remote has been on, latest first,
   /// and forgets one as it leaves the tree. So "last on" is a stop that
   /// still exists, and a tab the remote has never been in has none.
   ///
-  /// **The first stop is the one nearest the tab's top left corner**, where
-  /// reading starts. The first in the tree is whatever the screen happened
-  /// to build first: in a Library with no types to show, that was a button
-  /// at the far right end of its top band, with the filters under the
-  /// band's empty left half passed over.
-  bool _enterTab() {
+  /// After that it is the tile the tab itself starts on
+  /// ([FocusMemoryStore.defaultStop]): Discover's first poster, not the
+  /// type above it.
+  ///
+  /// **Failing both, the first stop is the one nearest the tab's top left
+  /// corner**, where reading starts. The first in the tree is whatever the
+  /// screen happened to build first: in a Library with no types to show,
+  /// that was a button at the far right end of its top band, with the
+  /// filters under the band's empty left half passed over.
+  ({FocusNode stop, bool byPlace})? _tabStop() {
     final scope = _tabScopes[_index];
-    if (scope.context == null) return false;
+    if (scope.context == null) return null;
     final left = scope.focusedChild;
-    final stop = left != null && left.canRequestFocus
-        ? left
-        : _firstStop(scope);
-    if (stop == null) return false;
-    stop.requestFocus();
-    return true;
+    if (left != null && left.canRequestFocus) {
+      return (stop: left, byPlace: false);
+    }
+    final start = _tabMemories[_index].defaultStop;
+    if (start != null && start.canRequestFocus) {
+      return (stop: start, byPlace: false);
+    }
+    final first = _firstStop(scope);
+    return first == null ? null : (stop: first, byPlace: true);
   }
 
   /// The stop of [scope] nearest its top left corner; see [_enterTab].
