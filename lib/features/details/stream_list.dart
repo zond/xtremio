@@ -72,15 +72,19 @@ class NoStreamsNotice extends StatelessWidget {
   static const String unplayableTitle =
       'None of these streams can be played here';
 
-  /// Why, when an installed addon could have answered with something that
-  /// plays.
+  /// What a television's card under that title says, when an installed
+  /// addon could have answered with something that plays. A phone draws the
+  /// title alone then ([NoStreamsNotice.explanation] is null): the streams
+  /// are listed right under it, and this line only said the title again.
   static const String unplayableExplanation =
       'Your addons listed streams. None of them is a kind xtremio can play.';
 
-  /// Why, on a profile with no stream addon for this kind of title.
+  /// Why, on a profile with no stream addon for this kind of title. The
+  /// title has already said that nothing listed plays, so this says only
+  /// why and what to do.
   static const String unplayableNoAddonExplanation =
-      'None of the streams listed can be played here. xtremio comes without '
-      'a torrent addon. Add one, and its streams show up here.';
+      'xtremio comes without a torrent addon. Add one, and its streams show '
+      'up here.';
 
   /// Why the list is empty when [hasStreamAddon] is false: a fresh install
   /// has no torrent addon and this is what that looks like.
@@ -117,15 +121,20 @@ class NoStreamsNotice extends StatelessWidget {
 
   String get title => titleOf(isEpisode, listedUnplayable: listedUnplayable);
 
-  String get explanation => explanationOf(
-    isEpisode: isEpisode,
-    hasStreamAddon: hasStreamAddon,
-    listedUnplayable: listedUnplayable,
-  );
+  /// The line under the title, or null for none: streams listed with an
+  /// addon that could have answered need nothing said beyond the title.
+  String? get explanation => listedUnplayable && hasStreamAddon
+      ? null
+      : explanationOf(
+          isEpisode: isEpisode,
+          hasStreamAddon: hasStreamAddon,
+          listedUnplayable: listedUnplayable,
+        );
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final explanation = this.explanation;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Column(
@@ -141,8 +150,10 @@ class NoStreamsNotice extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title, style: theme.textTheme.titleSmall),
-                    const SizedBox(height: 4),
-                    Text(explanation, style: theme.textTheme.bodySmall),
+                    if (explanation != null) ...[
+                      const SizedBox(height: 4),
+                      Text(explanation, style: theme.textTheme.bodySmall),
+                    ],
                   ],
                 ),
               ),

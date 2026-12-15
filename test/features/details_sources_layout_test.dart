@@ -1249,7 +1249,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(NoStreamsNotice.unplayableTitle), findsOneWidget);
-      expect(find.text(NoStreamsNotice.unplayableExplanation), findsOneWidget);
+      // Said once. The line under it said the same thing again.
+      expect(find.textContaining('can be played here'), findsOneWidget);
+      expect(find.text(NoStreamsNotice.unplayableExplanation), findsNothing);
       expect(find.text('No streams for this title'), findsNothing);
       expect(
         find.text('None of your addons had a stream for this film.'),
@@ -1271,6 +1273,7 @@ void main() {
         find.text(NoStreamsNotice.unplayableNoAddonExplanation),
         findsOneWidget,
       );
+      expect(find.textContaining('can be played here'), findsOneWidget);
       expect(find.text('Add an addon'), findsOneWidget);
     });
   });
