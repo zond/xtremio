@@ -121,6 +121,10 @@ def prompt_for(target):
 
     ASK_FOR_ALSO_SERIES=0 asks the film-only question instead, so the
     cost of admitting series can be measured rather than assumed.
+
+    [target] is how the film is named in the question. `blind_bench.py`
+    passes "this film" after a description, so both benches ask the same
+    words about it.
     """
     feel = (" Prefer films that *feel* like it -- the same register, pace and "
             "texture -- over films that merely share its premise."
@@ -168,7 +172,7 @@ def titles_of(answer):
     return out
 
 
-def ask(spec, target):
+def ask(spec, target, prompt=None, script="recommend_bench.py"):
     """One answer from [spec] about [target], as a record for the run log.
 
     Every provider is asked the same question with the same system
@@ -176,8 +180,11 @@ def ask(spec, target):
     gets similar.js's `responseSchema`. A call that fails, and an answer
     that is not a list of titles, come back as a record with `error`
     set and no `suggestions`, never as an exception.
+
+    [prompt] replaces the app's question, for a bench that asks it
+    another way (`blind_bench.py`). The record still names [target].
     """
-    record = {"script": "recommend_bench.py", "model": spec, "target": target,
+    record = {"script": script, "model": spec, "target": target,
               "suggestions": None, "seconds": None, "input_tokens": None,
               "output_tokens": None, "cost": None, "error": None,
               "asked": {"wanted": WANTED, "feel": ASK_FOR_FEEL,
@@ -185,7 +192,7 @@ def ask(spec, target):
                         "temperature": bench_env.temperature()}}
     start = time.monotonic()
     try:
-        reply = providers.ask(spec, prompt_for(target), SYSTEM, google_schema())
+        reply = providers.ask(spec, prompt or prompt_for(target), SYSTEM, google_schema())
         record.update({k: reply.get(k) for k in ("input_tokens", "output_tokens", "cost")})
         record["suggestions"] = titles_of(reply["json"])
     except Malformed as e:

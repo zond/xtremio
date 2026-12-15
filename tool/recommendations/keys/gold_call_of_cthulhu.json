@@ -1171,6 +1171,18 @@
    "source": "https://www.imdb.com/title/tt0244870/",
    "pooled": true,
    "added": "2026-12"
+  },
+  {
+   "title": "Un Chien Andalou",
+   "year": 1929,
+   "kind": "film",
+   "match": 3,
+   "what": "Buñuel and Dalí's sixteen-minute silent short: a razor across an eye, ants in a palm, a man dragging pianos and dead donkeys, in a chain of dream images with no story",
+   "why": "Shares the era and the silence, and a short running time. That is all. It is surrealist provocation that refuses to mean anything, and the target is a careful pastiche of a 1920s silent horror picture that tells one story plainly and with dread. A viewer who loved the target's antiquarian manner and its cosmic fear finds neither here. Related on paper.",
+   "basis": "form",
+   "source": "https://www.imdb.com/title/tt0020530/",
+   "added": "2026-12",
+   "pooled": true
   }
  ]
 }

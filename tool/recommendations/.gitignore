@@ -1,2 +1,4 @@
 # Per-call records of bench runs (see run_log.py). Answers, timings and costs, no keys.
 runs/
+# TMDB answers the blind bench and the knowledge-edge script cache, so a rerun asks TMDB nothing.
+cache/

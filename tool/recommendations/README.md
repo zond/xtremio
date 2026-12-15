@@ -202,8 +202,46 @@ so a faultless answer scores just under 1.
 side, the model the app asks scored 0.97 and seven others scored 0.97 or
 more. `pairs` only asks whether the best beat the worst. `order` also
 asks about the middle, where a 7 has to go above a 5. `PER_TIER` and
-`SPREAD` set the list sizes. Neither measure has been run on a model at
-the new sizes yet.
+`SPREAD` set the list sizes. Both were first run on models on
+2026-12-15.
+
+**`blind_bench.py`** asks the bench's question about a film the model is
+not named. A film released after a model's training cannot be known by
+name, so the question gets a description from TMDB instead, at three
+levels. L1 is the overview. L2 adds the year, genres, runtime, original
+language, country, director, writers, six leading cast and TMDB's
+keywords. L3 adds up to five review excerpts of about 600 characters,
+longest reviews first. The film's own title and its obvious variants are
+replaced by "this film" in every text. The question is then the app's
+own, about "this film":
+
+```
+This is a film you may not know: it may have been released after your
+training. Here is what is known about it.
+
+<the description>
+
+Name 10 films or television series to watch next for someone who loved
+this film. Prefer films that *feel* like it -- the same register, pace
+and texture -- over films that merely share its premise. Answer JSON
+only: {"titles":[...]}. Real, released titles only; do not include the
+film itself.
+```
+
+A second call, which shares nothing with the first, gives the same
+description and asks which film it is. The run record says whether the
+model named it. A suggestion that is the film itself is dropped before
+scoring and counted. TMDB's answers are cached in `cache/`, which git
+ignores, so a rerun asks TMDB nothing. `python3 blind_bench.py
+--describe` prints every description without asking a model.
+
+**`knowledge_edge.py`** asks where a model's knowledge of films ends. It
+takes the most voted films on TMDB for each month from January 2025 to
+November 2026, two a month. Each model gets the title and year only, and
+is asked for the director and a one-sentence premise, with "unknown"
+allowed. The director is scored against TMDB's credits by code. A call
+that fails is counted apart, never as wrong, and `--again` asks only the
+calls that failed.
 
 **`model_bench.py`** -- the older sort, kept because it ranks every model a
 Google key can reach and reports why the rest failed (gone, not in tier,
@@ -214,8 +252,9 @@ on TMDB, and that every entry has a whole-number `match` from 0 to 10.
 `fold_pool.py` merges rated suggestions back into the keys. Each one must
 carry `match`, or nothing is written.
 
-`tests/` holds offline tests for the matching, the scoring, the pool and
-both lists. They reach no network and need no key:
+`tests/` holds offline tests for the matching, the scoring, the pool,
+both lists, the blind descriptions and their scrubbing, and the
+knowledge edge. They reach no network and need no key:
 
 ```bash
 python3 -m unittest discover -s tests
@@ -252,6 +291,172 @@ chosen here and named in `xtremio-xervice/functions/similar.js`, and these
 numbers are what that choice rests on.
 
 ## What was measured
+
+### 2026-12-15, the repeated bench
+
+Six models from the screening, asked the app's question through
+OpenRouter with no temperature. Five runs each on all seven targets,
+and two for `openai/gpt-6.3-astra`, which is there as a ceiling. Each
+model also ran both sort lists once. The keys are those of 2026-12-15,
+after the screening's suggestions were folded in. The raw answers are
+in `results/2026-12-15-repeated/`.
+
+Lift is over each key's chance line. The bracket is the lowest and
+highest of the per-run means, then their standard deviation. Every model
+scored all seven targets in every run, and no call failed.
+
+| model | runs | obscure | all 7 | in key | real | median | slowest | $ an answer | unrated | pairs | order |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `openai/gpt-6.3-astra` | 2 | +0.35 (0.34-0.35, 0.004) | +0.30 (0.30-0.31, 0.004) | 0.93 | 1.00 | 10.9 s | 15.4 s | 0.0211 | 9 | 0.98 | 0.83 |
+| `z-ai/glm-5.4` | 5 | +0.32 (0.29-0.36, 0.027) | +0.28 (0.27-0.29, 0.007) | 0.93 | 1.00 | 12.5 s | 62.0 s | 0.0095 | 19 | 0.94 | 0.82 |
+| `qwen/qwen4-max` | 5 | +0.32 (0.31-0.33, 0.008) | +0.29 (0.28-0.29, 0.006) | 0.93 | 1.00 | 24.6 s | 62.7 s | 0.0077 | 20 | 0.97 | 0.90 |
+| `openai/gpt-6-luna` | 5 | +0.31 (0.29-0.32, 0.015) | +0.29 (0.27-0.30, 0.013) | 0.92 | 1.00 | 8.7 s | 15.5 s | 0.0006 | 21 | 0.94 | 0.81 |
+| `google/gemini-3.8-flash` | 5 | +0.30 (0.28-0.31, 0.010) | +0.27 (0.27-0.27, 0.002) | 0.96 | 1.00 | 15.0 s | 36.9 s | 0.0082 | 10 | 0.99 | 0.86 |
+| `google/gemini-3.1-flash-lite` | 5 | +0.14 (0.10-0.18, 0.037) | +0.17 (0.15-0.19, 0.015) | 0.96 | 1.00 | 2.2 s | 3.4 s | 0.0009 | 14 | 0.99 | 0.83 |
+
+"Unrated" is how many distinct titles a model named that no key rates.
+They are in `pool_unrated.json` and count for nothing until rated. "Real"
+is 0.997 for both Gemini rows: one title each was not found on TMDB.
+
+What the spread supports:
+
+* **The model the app asks is behind every other row.** It is 0.16 to
+  0.21 below the rest on the obscure four and 0.10 to 0.13 below on all
+  seven. No run of it reaches any run of another model. It is weakest on
+  *The American Astronaut* (+0.05) and *The Call of Cthulhu* (+0.07).
+* **GLM, Qwen and Luna cannot be told apart.** Their ranges overlap on
+  both measures, and the differences of their means are 0.01 or less.
+* **Gemini 3.8 Flash is a little behind Qwen.** Their ranges do not
+  overlap: 0.02 on both measures. Against GLM and Luna they overlap.
+* **Astra is above the four by 0.02 to 0.05**, with ranges that do not
+  overlap in seven of eight comparisons. It has two runs, so its own
+  range is narrow by construction. It costs 35 times what Luna does.
+* **The sort does not predict the bench.** The app's model scores 0.99
+  on `pairs` and 0.83 on `order`, level with the best, and last by far
+  on the bench. `pairs` still does not separate models: all six score
+  0.94 or more. Chance on `pairs` is 0.50, and answering by relatedness
+  alone scores 0.27. Chance on `order` is 0.01.
+
+Read with care:
+
+* **The keys were rated by Claude Fable 5.2.** One rater, and one model.
+  No second rater has checked a sample.
+* **The times are through OpenRouter**, with up to four calls in flight.
+  GLM and Qwen each took a minute once. A direct key may differ.
+* **4 to 8 percent of each answer is unrated.** Until those titles are
+  rated a row can still move. In the screening, rating the pool moved
+  the top rows by 0.03 or less.
+
+### 2026-12-15, the blind title and the knowledge edge
+
+The question: if the model is not told the title, and gets only a
+description, how good are its suggestions? That is the case of a film
+released after its training. `blind_bench.py` measured it on three
+models: three runs per level for `gpt-6-luna` and the app's
+`gemini-3.1-flash-lite`, one for `gpt-6.3-astra`. "Told" is the same
+model with the title, from the repeated bench above. The raw answers are
+in `results/2026-12-15-blind/`.
+
+| model | | L1 | L2 | L3 | told |
+|---|---|---|---|---|---|
+| `openai/gpt-6-luna` | obscure | +0.22 (0.20-0.24) | +0.32 (0.31-0.33) | +0.31 (0.29-0.33) | +0.31 (0.29-0.32) |
+| | all 7 | +0.23 | +0.30 | +0.29 | +0.29 |
+| | named the film | 18 of 21 | 21 of 21 | 21 of 21 | |
+| `google/gemini-3.1-flash-lite` | obscure | +0.08 (0.06-0.10) | +0.18 (0.17-0.19) | +0.16 (0.14-0.17) | +0.14 (0.10-0.18) |
+| | all 7 | +0.14 | +0.20 | +0.18 | +0.17 |
+| | named the film | 12 of 21 | 21 of 21 | 21 of 21 | |
+| `openai/gpt-6.3-astra` | obscure | +0.35 | +0.35 | +0.35 | +0.35 |
+| | all 7 | +0.32 | +0.32 | +0.32 | +0.30 |
+| | named the film | 7 of 7 | 7 of 7 | 7 of 7 | |
+
+The bracket is the lowest and highest of the per-run means.
+
+Split by whether the separate call named the film, per answer:
+
+| model, level | named it | did not name it |
+|---|---|---|
+| `gpt-6-luna`, L1 | obscure +0.21 (9 answers, 3 films), all +0.23 (18 answers, 6 films) | obscure +0.23 (3 answers, 1 film), all the same |
+| `gemini-3.1-flash-lite`, L1 | obscure +0.06 (6 answers, 3 films), all +0.13 (12 answers, 5 films) | obscure +0.10 (6 answers, 3 films), all +0.14 (9 answers, 4 films) |
+
+At L2 and L3 every model named every film, so those levels have no
+"did not name it" column. At L1 Luna failed to name only *Wave Twisters*.
+Flash-lite failed on *Wave Twisters* and *The Seventh Continent* every
+time, and on *Avalon* and *The American Astronaut* some of the time. The
+right-hand column is one film for Luna and four for Flash-lite. That is
+an anecdote, not a measurement.
+
+What this supports:
+
+* **The overview alone loses a third or more.** Luna drops from +0.31 to +0.22
+  on the obscure four, and Flash-lite from +0.14 to +0.08. Astra loses
+  nothing, and it named every film from the overview alone.
+* **L2 recovers all of it.** Luna at L2 is level with Luna told.
+  Flash-lite at L2 is a little above itself told (+0.18 against +0.14),
+  at the top of its told range. The facts may help it where the title
+  alone misleads it: runtime 47 minutes and the keyword "silent film" for
+  *The Call of Cthulhu*. That is a guess from one model and three runs.
+* **L3 adds nothing.** It is level with L2 or a little below. TMDB has
+  no reviews for *Avalon*, *The Call of Cthulhu*, *The Seventh
+  Continent* or *Wave Twisters*, and one for *The American Astronaut*.
+  So L3 is L2 for four targets, and differs from it on one obscure
+  target only.
+
+What it does not support:
+
+* **It does not measure a film the model has never heard of.** L2 names
+  the director and the cast, and with them every model named every
+  film. A film released after training would not be named, although its
+  director and cast would still be known. The only answers given without
+  the film named are the L1 column above, and there are too few.
+* **The L1 numbers rest on less of the answer.** At L1, 0.70 of
+  Flash-lite's suggestions and 0.86 of Luna's are in the keys, against
+  0.96 and 0.92 when told. Blind answers wander further, and their
+  unrated titles are pooled. Rating them may move the L1 column.
+* **Flash-lite names the film itself.** It did so 19 times in 63 blind
+  answers, though the question says not to. Those were dropped before
+  scoring. Luna did it 3 times, all at L1. Astra never did.
+* **The recognition call is a separate guess.** Flash-lite twice named
+  *Funny Games* for *The Seventh Continent* at L1, and suggested *The
+  Seventh Continent* itself in the answer to the same description.
+
+**The knowledge edge.** `knowledge_edge.py` asked for the director of
+46 films, the two most voted on TMDB for each month from January 2025 to
+November 2026. One run each:
+
+| quarter | `gpt-6-luna` | `gemini-3.1-flash-lite` |
+|---|---|---|
+| 2025 Q1 | 6 of 6 | 5 of 6 (1 unknown) |
+| 2025 Q2 | 6 of 6 | 6 of 6 |
+| 2025 Q3 | 6 of 6 | 5 of 6 (1 unknown) |
+| 2025 Q4 | 6 of 6 | 5 of 6 (1 wrong) |
+| 2026 Q1 | 6 of 6 | 2 of 6 (1 wrong, 3 unknown) |
+| 2026 Q2 | 6 of 6 | 2 of 6 (4 unknown) |
+| 2026 Q3 | 6 of 6 | 1 of 6 (5 unknown) |
+| 2026 Q4 | 4 of 4 | 1 of 4 (3 unknown) |
+
+Flash-lite falls below half in 2026 Q1. Mostly it says "unknown" rather
+than guess. Luna never falls below half, and so this test cannot find
+its edge. Most of these films had their director announced a year or
+more before release, and the question asks only for the director. Luna's
+premise for *Godzilla Minus Zero* (November 2026) reads "Plot details
+have not been announced", so what it knows of that film is the
+announcement. Seven Luna calls were refused by OpenRouter's rate limit
+for new accounts (HTTP 429) and asked again. Telling a film known from
+one only announced needs films that were not announced long before, or
+a scored premise.
+
+**What follows.** For a film the model cannot name, describe it at L2.
+L3 costs more words and gained nothing here. The experiment that would
+settle the blind case is L2 on films released after the model's
+training, or L2 with the director and cast left out.
+
+**The model.** Luna is in the best group on the obscure four and on all
+seven. It costs under a tenth of what GLM and Qwen cost per answer, and
+is the fastest of the group. It doubles the obscure lift of the model the
+app asks today. Astra is 0.03 better, at 35 times the cost. If the
+function must stay on a Google key, Gemini 3.8 Flash is the choice:
+about 0.02 behind Luna, at 14 times Luna's cost and nearly twice its
+time.
 
 ### 2026-12-14, screening, one run each, provisional
 
@@ -330,6 +535,9 @@ know two of them: *The Head of Medusa* (2023) and *Jeux de l'esprit*
 (1974). TMDB has neither. The third, *Un Chien Andalou* (1929) for *The
 Call of Cthulhu*, came out of the bare-array answer when it was read
 again.
+
+On 2026-12-15 *Un Chien Andalou* was rated `match` 3 and folded into
+the key: it shares the era and the silence, and nothing a viewer loved.
 
 ### 2026-09-22
 
@@ -459,22 +667,26 @@ otherwise pass as a real result:
 
 ## Still open
 
-* **Only the screening round has been measured on `match`**, and it is
-  one run each. The 2026-09 tables were taken on the old scales. The
-  model choice still rests on them until a repeated run replaces them.
+* **The app still asks `gemini-3.1-flash-lite`.** The repeated bench of
+  2026-12-15 puts it last of six. Changing the model is a change to
+  `xtremio-xervice/functions/similar.js` and its key, not to this lab.
 * **The bench asks as the app does.** Since 2026-12-14 it sends no
   sampling parameters, and Gemini gets the function's `responseSchema`.
   The 2026-09 tables were taken at temperature 0.7. The vibe sort was
   taken at 0.3. The Claude models named `-5` got none.
-* **The longer sort lists and the `order` measure have not been run on
-  any model.** Only their baselines are measured.
+* **The sort does not predict the bench.** On 2026-12-15 the model the
+  app asks scored with the best on both lists and last on the bench.
 * **One rater rated everything.** A second rater on a sample would say
   how much of a row is the rater's taste. The rater is also one of the
   models screened.
 * The **series question** has never been measured. Every target is a film,
   and rating a key for a series target is the work that would fix it.
-* 3 suggestions are left in the unrated pool (`pool_unrated.json`, which
-  is not committed) after the 2026-12-15 fold; a new run adds to it.
+* 185 suggestions are left in the unrated pool (`pool_unrated.json`,
+  which is not committed) after the 2026-12-15 runs. 88 come from the
+  repeated bench and 95 only from the blind runs, which wander further
+  than a told answer. Two are older.
+* **The blind case is measured only on films the models know.** See the
+  2026-12-15 blind section for the experiment that would settle it.
 * The series table above is **one run per column**. A claim that one question or
   one model beats another needs the repeats and the paired sign test that
   `model_bench.py` does, not this.
