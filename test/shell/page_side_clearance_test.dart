@@ -136,6 +136,27 @@ void main() {
     expect(tester.getRect(find.byType(_Page)).right, 900 - bar);
   });
 
+  testWidgets('the strip beside the page is the screen\'s background, not '
+      'a black band', (tester) async {
+    turned(tester, barOnTheLeft: false);
+    await tester.pumpWidget(pageApp());
+
+    final ground = XtremioApp.themeFor(isTv: false).scaffoldBackgroundColor;
+    final strip = find.ancestor(
+      of: find.byType(_Page),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is ColoredBox && widget.color == ground,
+      ),
+    );
+    expect(strip, findsOneWidget);
+    expect(tester.getRect(strip).width, 900);
+  });
+
+  test('the phone\'s theme is equal to itself, so a rebuild animates '
+      'nothing', () {
+    expect(XtremioApp.themeFor(isTv: false), XtremioApp.themeFor(isTv: false));
+  });
+
   testWidgets('the player still reaches the sides', (tester) async {
     turned(tester, barOnTheLeft: false);
     await tester.pumpWidget(pageApp(name: PlayerScreen.routeName));

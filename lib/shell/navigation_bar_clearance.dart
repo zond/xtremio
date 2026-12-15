@@ -52,8 +52,17 @@ abstract final class NavigationBarClearance {
 /// it). Its bars are hidden while it plays, so they take no room. A cutout
 /// still would, and the picture would stop short of it.
 ///
+/// The strip it leaves is painted with the screen's background, as the one
+/// under the bottom bar is. Unpainted, it was the window's black and read as
+/// a letterbox.
+///
 /// A television never gets one: its overscan band comes down the same way
 /// and each screen keeps clear of it itself (`TvSafeArea`).
+///
+/// Equal by value. The theme is built afresh on every rebuild of the app,
+/// and a theme unequal to the last one starts a theme animation and
+/// rebuilds everything that reads it.
+@immutable
 class PageSideClearance extends PageTransitionsBuilder {
   const PageSideClearance(this.inner, {this.edgeToEdge = const {}});
 
@@ -79,6 +88,15 @@ class PageSideClearance extends PageTransitionsBuilder {
   );
 
   @override
+  bool operator ==(Object other) =>
+      other is PageSideClearance &&
+      other.inner == inner &&
+      setEquals(other.edgeToEdge, edgeToEdge);
+
+  @override
+  int get hashCode => Object.hash(inner, Object.hashAllUnordered(edgeToEdge));
+
+  @override
   DelegatedTransitionBuilder? get delegatedTransition =>
       inner.delegatedTransition;
 
@@ -102,6 +120,9 @@ class PageSideClearance extends PageTransitionsBuilder {
     secondaryAnimation,
     edgeToEdge.contains(route.settings.name)
         ? child
-        : SafeArea(top: false, bottom: false, child: child),
+        : ColoredBox(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            child: SafeArea(top: false, bottom: false, child: child),
+          ),
   );
 }
