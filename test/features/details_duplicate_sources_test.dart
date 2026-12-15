@@ -563,6 +563,35 @@ void main() {
       expect(identical(index.merged(unknown), unknown), isTrue);
     });
 
+    test('a stream that plays with no key of its own is still counted', () {
+      // An archive the server unpacks names no URL or info hash, so it has
+      // no key. It plays all the same, and "0 from 1 addon" over its card
+      // said otherwise.
+      final archive = StreamInfo({
+        'name': 'Packed 1080p',
+        'rarUrls': [
+          {'url': 'https://files.example/one.rar', 'bytes': 1000},
+        ],
+      });
+      final another = StreamInfo({
+        'name': 'Also packed',
+        'zipUrls': [
+          {'url': 'https://files.example/two.zip', 'bytes': 1000},
+        ],
+      });
+      final unknown = StreamInfo({'name': 'Nothing identifies this'});
+      final index = StreamSourceIndex.of([
+        (addon: 'Alpha', stream: archive),
+        (addon: 'Alpha', stream: another),
+        (addon: 'Beta', stream: unknown),
+      ]);
+
+      expect(archive.sourceKey, isNull);
+      expect(archive.isPlayable, isTrue);
+      expect(index.playable, 2);
+      expect(index.length, 3);
+    });
+
     test('an info hash is one torrent however it is spelled', () {
       final upper = StreamInfo({'infoHash': sharedHash.toUpperCase()});
       final lower = StreamInfo({'infoHash': sharedHash});

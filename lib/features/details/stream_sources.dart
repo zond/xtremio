@@ -22,7 +22,7 @@ import '../../core/core.dart';
 /// (two configurations of one Torrentio) is one name and collapses without a
 /// word: that is the addon repeating itself, not two answers.
 final class StreamSourceIndex {
-  const StreamSourceIndex._(this._sources);
+  const StreamSourceIndex._(this._sources, this._unkeyed);
 
   /// Reads every listing in list order. [alsoFrom] names them in that order,
   /// and the trackers are merged in it.
@@ -30,26 +30,36 @@ final class StreamSourceIndex {
     Iterable<({String addon, StreamInfo stream})> listings,
   ) {
     final sources = <String, _SharedSource>{};
+    final unkeyed = <StreamInfo>[];
     for (final listing in listings) {
       final key = listing.stream.sourceKey;
-      if (key == null) continue;
+      if (key == null) {
+        unkeyed.add(listing.stream);
+        continue;
+      }
       (sources[key] ??= _SharedSource()).add(listing.addon, listing.stream);
     }
-    return StreamSourceIndex._(sources);
+    return StreamSourceIndex._(sources, unkeyed);
   }
 
   final Map<String, _SharedSource> _sources;
 
+  /// The listings with no [StreamInfo.sourceKey]. Nothing says two of them
+  /// are the same, so each is a source of its own. An archive the server
+  /// unpacks (`rarUrls` and the like) is one, and it plays.
+  final List<StreamInfo> _unkeyed;
+
   /// How many distinct sources were listed, however many addons listed
   /// them and however many times: what a collapsed sources rung counts.
-  int get length => _sources.length;
+  int get length => _sources.length + _unkeyed.length;
 
   /// How many of them can be played here: a source counts when any addon's
   /// listing of it is one a press does something with
   /// ([StreamInfo.isPlayable]). A link that only opens in another app, or a
   /// kind this app does not know, is listed and is not one of these.
   int get playable =>
-      _sources.values.where((source) => source.isPlayable).length;
+      _sources.values.where((source) => source.isPlayable).length +
+      _unkeyed.where((stream) => stream.isPlayable).length;
 
   /// [stream] carrying every tracker any listing of the same source named,
   /// first seen first and each one once. [stream] itself when that is
