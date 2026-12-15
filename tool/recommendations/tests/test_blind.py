@@ -230,6 +230,323 @@ class Asking(unittest.TestCase):
         self.assertEqual(pool, [])
 
 
+# --- the nameless levels -------------------------------------------------------
+
+ARTICLE = """Wave Twisters is a 2001 film by Syd Garon.
+
+== Plot ==
+The PLOTSECRET happens here.
+
+== Production ==
+Syd Garon made it in Oakland for Thud Rumble. It took three years. Mr. Garon drew every frame.
+
+=== Casting ===
+CASTSECRET was cast.
+
+=== Music ===
+The SCORE is by DJ Q-Bert.
+
+== Reception ==
+Critics called Wave Twisters a dazzling goof. """ + "Praise again. " * 200 + """
+
+== References ==
+REFERENCE"""
+
+
+def nameless_detail():
+    d = detail(keywords=("hip-hop", "turntablism", "garonesque", "qbert universe", "wave twisters"))
+    d["release_date"] = "2001-03-01"
+    d["credits"]["cast"][0]["character"] = "Julio Azul / The Dentist"
+    for c, pid in zip(d["credits"]["crew"], (11, 12, 13)):
+        c["id"] = pid
+    d["credits"]["crew"][2]["job"] = "Novel"              # a source author, not a principal
+    d["credits"]["crew"].append({"name": "Other Writer", "job": "Screenplay",
+                                 "department": "Writing", "id": 14})
+    d["overview"] = "Julio Azul and Syd Garon's crew fight in Oakland."
+    return d
+
+
+GARON = {"crew": [
+    {"id": 7, "title": "Wave Twisters", "job": "Director", "release_date": "2001-03-01", "vote_count": 99},
+    {"id": 21, "title": "Later", "job": "Director", "release_date": "2005-01-01", "vote_count": 500},
+    {"id": 25, "title": "Fourth", "job": "Director", "release_date": "1992-01-01", "vote_count": 50},
+    {"id": 22, "title": "Most Voted", "job": "Director", "release_date": "1998-01-01", "vote_count": 300},
+    {"id": 23, "title": "Second", "job": "Director", "release_date": "1990-01-01", "vote_count": 200},
+    {"id": 24, "title": "Third", "job": "Director", "release_date": "1991-01-01", "vote_count": 100},
+    {"id": 26, "title": "Fifth", "job": "Director", "release_date": "1993-01-01", "vote_count": 10},
+    {"id": 27, "title": "Edited Only", "job": "Editor", "release_date": "1989-01-01", "vote_count": 999},
+    {"id": 22, "title": "Most Voted", "job": "Director", "release_date": "1998-01-01", "vote_count": 300},
+    {"id": 28, "title": "Undated", "job": "Director", "release_date": "", "vote_count": 999}]}
+
+
+def stub_world(article=ARTICLE, qid="Q1"):
+    """TMDB, Wikidata and Wikipedia for the made-up film, and what was asked."""
+    asked = []
+
+    def tmdb(path, params=None):
+        asked.append(path)
+        return {"search/movie": {"results": [{"id": 7, "release_date": "2001-03-01"}]},
+                "movie/7": nameless_detail(),
+                "movie/7/external_ids": {"wikidata_id": qid},
+                "person/11/movie_credits": GARON,
+                "person/12/movie_credits": GARON,
+                "person/14/movie_credits": {"crew": [
+                    {"id": 31, "title": "Lyrics", "job": "Songs", "department": "Writing",
+                     "release_date": "1995-01-01", "vote_count": 9}]}}[path]
+
+    def web(url, params):
+        asked.append(params["action"])
+        if "wikidata" in url:
+            return {"entities": {qid: {"sitelinks": {"enwiki": {"title": "Wave Twisters"}}
+                                       if article is not None else {}}}}
+        return {"query": {"pages": [{"extract": article}]}}
+    return tmdb, web, asked
+
+
+def fake_rewriter(calls):
+    """A rewriter that does what the real one is told: names out, nothing else."""
+    def rewrite(prompt):
+        calls.append(prompt)
+        text = prompt.split("<<<\n", 1)[1].split("\n>>>", 1)[0]
+        for name, role in (("Julio Azul", "the dentist"), ("Syd Garon's", "a director's"),
+                           ("Mr. Garon", "the director"), ("Syd Garon", "a director"),
+                           ("Oakland", "a city"), ("Thud Rumble", "a company"),
+                           ("DJ Q-Bert", "a DJ")):
+            text = text.replace(name, role)
+        drop = ["qbert universe"] if "keywords" in prompt else []
+        return {"text": text, "drop_keywords": drop, "cost": 0.0001, "model": "fake"}
+    return rewrite
+
+
+class Nameless(unittest.TestCase):
+    def build(self, article=ARTICLE, calls=None):
+        tmdb, web, asked = stub_world(article)
+        calls = [] if calls is None else calls
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(bb, "tmdb_get", tmdb), \
+                mock.patch.object(bb, "web_get", web):
+            subj = bb.subject("Wave Twisters (2001)", d, nameless=True,
+                              rewrite=fake_rewriter(calls))
+            again = bb.subject("Wave Twisters (2001)", d, nameless=True,
+                               rewrite=fake_rewriter(calls))
+        return subj, again, calls, asked
+
+    def test_n1_has_no_names_and_keeps_the_facts(self):
+        subj, _, calls, _ = self.build()
+        n1 = subj["levels"]["N1"]
+        self.assertTrue(n1.startswith("Overview: the dentist and a director's crew fight in a city."),
+                        n1)
+        for gone in ("Director:", "Writers:", "Cast:", "Syd", "Garon", "Julio", "Oakland",
+                     "Actor 1", "Twister", "twister"):
+            self.assertNotIn(gone, n1)
+        for line in ("Year: 2001", "Genres: Music, Animation", "Runtime: 46 minutes",
+                     "Original language: English", "Country: United States",
+                     "Keywords: hip-hop, turntablism"):
+            self.assertIn(line, n1)
+        # Dropped: the one the rewriter named, the one with the title in
+        # it, and the one made from a credited person's surname.
+        self.assertEqual(subj["nameless"]["keywords_dropped"],
+                         ["garonesque", "qbert universe", "wave twisters"])
+        first = calls[0]
+        self.assertIn("Change nothing else", first)
+        self.assertIn("Syd Garon", first)              # credited names are given as examples
+        self.assertIn("Julio Azul", first)             # and so are characters
+        self.assertIn("garonesque", first)             # the keywords are asked about
+        self.assertNotIn("Wave Twisters", first.split("<<<")[1].split(">>>")[0])
+
+    def test_n2_adds_earlier_films_and_never_a_name(self):
+        subj, _, _, _ = self.build()
+        n1, n2 = subj["levels"]["N1"], subj["levels"]["N2"]
+        self.assertTrue(n2.startswith(n1 + "\n"))
+        added = n2[len(n1) + 1:].splitlines()
+        # Two co-directors with the same films are one line. Most voted
+        # first, four at most, released before the target, directing only,
+        # never the target itself, each once. The source author (Novel)
+        # is not a principal. A screenwriter with no earlier screenplay
+        # has a first feature.
+        self.assertEqual(added, [
+            "From the co-directors of: Most Voted (1998), Second (1990), Third (1991), "
+            "Fourth (1992).",
+            "The writer: A first feature."])
+        self.assertNotIn("Garon", n2)
+        self.assertNotIn("Other Writer", n2)
+
+    def test_a_single_director_and_a_debut(self):
+        d = {"id": 7, "release_date": "2001-03-01", "credits": {"crew": [
+            {"id": 11, "job": "Director", "department": "Directing", "name": "A"},
+            {"id": 11, "job": "Screenplay", "department": "Writing", "name": "A"}]}}
+        with mock.patch.object(bb, "person_credits", lambda pid, directory=None: GARON):
+            self.assertEqual(bb.lineage(d), ["From the director of: Most Voted (1998), "
+                                             "Second (1990), Third (1991), Fourth (1992)."])
+        with mock.patch.object(bb, "person_credits", lambda pid, directory=None: {"crew": []}):
+            self.assertEqual(bb.lineage(d), ["The director: A first feature."])
+
+    def test_n3_adds_the_notices_and_never_the_plot(self):
+        subj, _, calls, _ = self.build()
+        n1, n3 = subj["levels"]["N1"], subj["levels"]["N3"]
+        self.assertTrue(n3.startswith(n1 + "\nWhat has been written about it:\n"))
+        notices = n3[len(n1):]
+        for gone in ("PLOTSECRET", "CASTSECRET", "REFERENCE", "Garon", "Oakland", "Thud", "Q-Bert", "Twisters",
+                     "a 2001 film by"):
+            self.assertNotIn(gone, notices)
+        self.assertIn("- Production: a director made it in a city for a company. It took three "
+                      "years. the director drew every frame. The SCORE is by a DJ.", notices)
+        self.assertIn("- Reception: Critics called this film a dazzling goof.", notices)
+        self.assertLessEqual(len(notices), bb.NOTICE_CHARS + 120)
+        self.assertGreater(len(notices), bb.NOTICE_CHARS - 300)
+        self.assertEqual(subj["nameless"]["notices"]["sections"], ["Production", "Reception"])
+        self.assertEqual(len(calls), 2)                # one per text; the second build is cached
+        self.assertNotIn("drop_keywords", calls[1])
+
+    def test_n4_is_n2_and_n3_together(self):
+        subj, again, _, _ = self.build()
+        levels = subj["levels"]
+        block = levels["N3"][len(levels["N1"]):]
+        self.assertEqual(levels["N4"], levels["N2"] + block)
+        self.assertEqual(again["levels"], levels)
+
+    def test_without_an_article_n3_is_n1_and_says_so(self):
+        subj, _, calls, _ = self.build(article=None)
+        self.assertEqual(subj["levels"]["N3"], subj["levels"]["N1"])
+        self.assertEqual(subj["levels"]["N4"], subj["levels"]["N2"])
+        self.assertIn("no English Wikipedia article, so N3 is N1", subj["notes"])
+        self.assertEqual(len(calls), 1)
+
+    def test_without_those_sections_n3_is_n1_and_says_so(self):
+        subj, _, _, _ = self.build(article="Lead.\n\n== Plot ==\nX.\n\n== Cast ==\nY.")
+        self.assertEqual(subj["levels"]["N3"], subj["levels"]["N1"])
+        self.assertTrue(any("no style, themes, production or reception" in n
+                            for n in subj["notes"]), subj["notes"])
+
+    def test_everything_is_fetched_once(self):
+        _, _, _, asked = self.build()
+        self.assertEqual(sorted(asked), sorted(
+            ["search/movie", "movie/7", "movie/7/external_ids", "wbgetentities", "query",
+             "person/11/movie_credits", "person/12/movie_credits", "person/14/movie_credits"]))
+
+    def test_the_wikipedia_request_says_what_asks_and_nothing_else(self):
+        seen = []
+
+        class Answer(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def urlopen(req, timeout=None):
+            seen.append(req)
+            return Answer(b"{}")
+        with mock.patch.object(urllib.request, "urlopen", urlopen):
+            bb.web_get("https://en.wikipedia.org/w/api.php", {"action": "query"})
+        self.assertEqual(seen[0].get_header("User-agent"), bb.USER_AGENT)
+        self.assertNotIn("@", bb.USER_AGENT)
+        self.assertNotIn("Authorization", seen[0].headers)
+
+    def test_a_leftover_name_and_initials_are_found(self):
+        d = {"credits": {"cast": [], "crew": [{"name": "H.P. Lovecraft"}, {"name": "Syd Garon"}]}}
+        self.assertEqual(bb.left_names("the best HPL film, says Garon", d), ["Garon", "HPL"])
+        self.assertEqual(bb.left_names("the best film", d), [])
+        self.assertIn("HPL", bb.credit_names(d))
+
+    def test_the_names_given_to_the_rewriter_are_in_one_order(self):
+        # The list is part of the prompt, and the prompt's hash is the
+        # cache key: an order that changed between runs would ask again
+        # and show each run a different rewrite.
+        same_length = ["Hal Bee", "Ann Cox", "Bob Dee", "Cal Fox", "Dan Gee", "Eve Hay",
+                       "Fay Ivy", "Gus Jay"]
+        d = {"credits": {"cast": [], "crew": [{"name": n} for n in reversed(same_length)]
+                         + [{"name": "Somebody Longer"}]}}
+        self.assertEqual(bb.credit_names(d), ["Somebody Longer"] + sorted(same_length))
+
+    def test_a_cut_does_not_end_at_an_abbreviation(self):
+        text = "It starred Mr. Price as himself in a long clause. More."
+        self.assertEqual(bb.sentences_upto(text, 30), "It starred Mr. Price as ...")
+        self.assertEqual(bb.sentences_upto(text, 50), "It starred Mr. Price as himself in a long clause.")
+
+    def test_the_notices_share_the_budget(self):
+        parts = [("Short", "Tiny."), ("Long", "Sentence here. " * 200)]
+        got = dict(bb.notices(parts, 600))
+        self.assertEqual(got["Short"], "Tiny.")
+        self.assertGreater(len(got["Long"]), 450)        # the short part's share went to it
+        self.assertLessEqual(sum(len(h) + len(b) + 4 for h, b in got.items()), 600)
+
+    def test_a_doubled_article_is_tidied(self):
+        self.assertEqual(bb.tidy("won at the a festival and the an award"),
+                         "won at a festival and an award")
+
+    def test_levels_parse(self):
+        self.assertEqual(bb.parse_levels("1, L2,n1,N4"), [1, 2, "N1", "N4"])
+        with self.assertRaises(SystemExit):
+            bb.parse_levels("N5")
+        self.assertEqual([bb.label(x) for x in (1, "N2")], ["L1", "N2"])
+
+
+class ThreeWays(unittest.TestCase):
+    def test_every_score_comes_three_ways_with_its_counts(self):
+        key = {"index": titles.build_index([{"title": "Near", "year": 2000, "match": 9,
+                                             "basis": "mode"},
+                                            {"title": "Mid", "year": 2000, "match": 5,
+                                             "basis": "mode"}]), "chance": 0.5}
+        keys = {"Wave Twisters (2001)": key}
+        records = [{"target": "Wave Twisters (2001)", "level": "N1", "model": "p:m",
+                    "suggestions": [{"title": t, "year": 2000}], "error": None,
+                    "recognition": {"recognised": seen}}
+                   for t, seen in (("Near", True), ("Mid", False), ("Mid", False))]
+        got = bb.split(records, keys)
+        self.assertEqual(list(got), ["all answers", "recognised", "not recognised"])
+        self.assertAlmostEqual(got["all answers"]["obscure"][0], (0.4 + 0 + 0) / 3)
+        self.assertEqual(got["all answers"]["obscure"][1], 3)
+        self.assertEqual(got["recognised"]["obscure"], (0.4, 1))
+        self.assertEqual(got["not recognised"]["obscure"], (0.0, 2))
+        lines, _ = bb.table({"p:m": records}, keys, rb.Reality(None))
+        text = "\n".join(lines)
+        self.assertIn("p:m" + " " * 37 + " N1 ", text)
+        self.assertIn("all answers     obscure +0.13 (3 answers, 1 films)", text)
+        self.assertIn("not recognised  obscure +0.00 (2 answers, 1 films)", text)
+
+    def test_a_failed_recognition_call_is_in_neither_split(self):
+        key = {"index": titles.build_index([{"title": "Near", "year": 2000, "match": 9,
+                                             "basis": "mode"}]), "chance": 0.5}
+        records = [{"target": "Wave Twisters (2001)", "suggestions": [{"title": "Near", "year": 2000}],
+                    "recognition": {"recognised": False, "error": "HTTP 429"}}]
+        got = bb.split(records, {"Wave Twisters (2001)": key})
+        self.assertEqual(got["all answers"]["all"][1], 1)
+        self.assertEqual(got["not recognised"]["all"], (None, 0))
+        self.assertEqual(got["recognised"]["all"], (None, 0))
+
+
+class Again(unittest.TestCase):
+    def test_only_failed_calls_are_asked_again(self):
+        asked = []
+
+        def reply(spec, prompt, system=None, schema=None):
+            asked.append("recognise" if "Which film is this?" in prompt else "answer")
+            if "Which film is this?" in prompt:
+                return {"json": {"title": "unknown", "year": 0}}
+            return {"json": {"titles": [{"title": "Near", "year": 2000}]}}
+        base = {"script": "blind_bench.py", "model": "p:m", "target": SUBJ["target"], "level": 1,
+                "run": 0, "suggestions": [{"title": "Kept", "year": 1990}], "error": None,
+                "recognition": {"recognised": True, "error": None}}
+        records = [base,
+                   {**base, "run": 1, "suggestions": None, "error": "HTTP 429: slow down",
+                    "recognition": {"recognised": False, "error": "HTTP 429"}},
+                   {**base, "run": 2, "recognition": {"recognised": False, "error": "HTTP 429"}},
+                   {**base, "run": 3, "suggestions": None, "error": "malformed answer: x"}]
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(providers, "ask", reply):
+            log = run_log.RunLog("blind", directory=d, now=0)
+            got = bb.again(records, [SUBJ], log)
+            saved = run_log.read(log.path)
+        self.assertEqual(asked, ["answer", "recognise", "recognise"])
+        self.assertEqual(saved, json.loads(json.dumps(got)))
+        self.assertEqual([r["run"] for r in got], [0, 1, 2, 3])
+        self.assertEqual(got[0], base)
+        self.assertEqual(got[1]["suggestions"], [{"title": "Near", "year": 2000}])
+        self.assertIsNone(got[1]["recognition"]["error"])
+        self.assertEqual(got[2]["suggestions"], [{"title": "Kept", "year": 1990}])
+        self.assertIsNone(got[2]["recognition"]["error"])
+        self.assertEqual(got[3]["error"], "malformed answer: x")
+
+
 class Knowledge(unittest.TestCase):
     def test_a_director_is_right_when_every_word_of_a_name_is_there(self):
         self.assertEqual(ke.verdict("Bong Joon-ho", ["Bong Joon Ho"]), "right")

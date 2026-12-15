@@ -37,7 +37,7 @@ answers can be scored again after the keys change:
 Keys come from `.env` (see `bench_env.py`). Without TMDB the `real`
 check covers only the titles the key holds, and says so.
 """
-import glob, json, os, statistics, sys, time, urllib.parse, urllib.request
+import contextlib, fcntl, glob, json, os, re, statistics, sys, time, urllib.parse, urllib.request
 
 import bench_env, providers, run_log, titles
 from titles import aliases, norm        # the names older notes use
@@ -172,6 +172,36 @@ def titles_of(answer):
     return out
 
 
+def target_index(target, names=()):
+    """An index that answers only to [target], `Heat (1995)`, under its
+    own title and any of [names]."""
+    found = re.match(r"^(.*?)\s*\((\d{4})\)\s*$", target)
+    title, year = (found.group(1), int(found.group(2))) if found else (target, None)
+    return titles.build_index([{"title": title, "year": year, "aka": list(names)}])
+
+
+def drop_itself(record, index):
+    """Take every suggestion [index] answers to out of [record], and keep
+    what was taken in `itself`.
+
+    The question says not to name the film itself, and models do anyway.
+    Scored, the target would be looked up in its own key, which never
+    holds it, so it would go to the pool as a title nobody had rated.
+    A record whose every suggestion was the film itself becomes an error.
+    """
+    kept, taken = [], []
+    for s in record.get("suggestions") or []:
+        hit = (str(s.get("title") or "").strip()
+               and titles.lookup(index, s.get("title"), s.get("year")) is not None)
+        (taken if hit else kept).append(s)
+    record["itself"] = list(record.get("itself") or []) + taken
+    if record.get("suggestions") is not None:
+        record["suggestions"] = kept
+        if not kept:
+            record["error"] = "only the film itself"
+    return record
+
+
 def ask(spec, target, prompt=None, script="recommend_bench.py"):
     """One answer from [spec] about [target], as a record for the run log.
 
@@ -195,6 +225,7 @@ def ask(spec, target, prompt=None, script="recommend_bench.py"):
         reply = providers.ask(spec, prompt or prompt_for(target), SYSTEM, google_schema())
         record.update({k: reply.get(k) for k in ("input_tokens", "output_tokens", "cost")})
         record["suggestions"] = titles_of(reply["json"])
+        drop_itself(record, target_index(target))
     except Malformed as e:
         record["error"] = f"malformed answer: {e}"
     except ValueError as e:
@@ -275,6 +306,10 @@ def score(model, records, keys, reality):
     real = {"yes": 0, "no": 0, "unchecked": 0}
     for target, key_data in keys.items():
         mine = [r for r in records if r["target"] == target]
+        for r in mine:
+            # A record saved before the bench dropped the film itself.
+            if "itself" not in r:
+                drop_itself(r, target_index(target))
         answers = [r for r in mine if r.get("suggestions")]
         row = {"chance": key_data["chance"], "asked": len(mine), "answered": len(answers),
                "unrated_runs": 0, "match": None,
@@ -313,6 +348,7 @@ def score(model, records, keys, reality):
         pairs = [(a, b) for i, a in enumerate(sets) for b in sets[i + 1:]]
         cons += [len(a & b) / max(1, len(a | b)) for a, b in pairs]
     result.update(
+        itself=sum(len(r.get("itself") or []) for r in records),
         lift=statistics.fmean(lift) if lift else None,
         scored=len(lift), of=len(keys),
         missing=[(t, row["state"]) for t, row in result["targets"].items()
@@ -361,6 +397,9 @@ def render(result):
     lines.append(f"  {'':30} {summary(result)}")
     lines.append(f"  scored      {result['scored']} of {result['of']} targets")
     lines.append(f"  in the key  {result['in_key']:.2f}   the rest are pooled for rating")
+    if result.get("itself"):
+        lines.append(f"  itself      {result['itself']} suggestions were the film itself, "
+                     f"dropped before scoring")
     real, total = result["real"], sum(result["real"].values())
     known = real["yes"] + real["no"]
     if known:
@@ -408,17 +447,37 @@ def merge_pool(existing, new, today=None):
     return [merged[k] for k in order]
 
 
+@contextlib.contextmanager
+def locked(path):
+    """Hold an exclusive lock on [path].lock while the block runs.
+
+    Benches run side by side, and each merges into the one pool file at
+    its end. Without the lock two of them could read the same pool, and
+    the second to write would throw away what the first added.
+    """
+    with open(path + ".lock", "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
+
+
 def write_pool(new, path=None, today=None):
-    """Merge [new] into the pool file. Answers how many entries it now has."""
+    """Merge [new] into the pool file. Answers how many entries it now has.
+
+    The read, the merge and the write happen under one lock (see [locked]).
+    """
     path = path or POOL
-    try:
-        with open(path, encoding="utf-8") as f:
-            existing = json.load(f)
-    except FileNotFoundError:
-        existing = []
-    pool = merge_pool(existing, new, today or time.strftime("%Y-%m-%d"))
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(pool, f, indent=1, ensure_ascii=False)
+    with locked(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                existing = json.load(f)
+        except FileNotFoundError:
+            existing = []
+        pool = merge_pool(existing, new, today or time.strftime("%Y-%m-%d"))
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(pool, f, indent=1, ensure_ascii=False)
     return len(pool)
 
 

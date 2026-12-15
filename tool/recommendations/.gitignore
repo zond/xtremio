@@ -2,3 +2,5 @@
 runs/
 # TMDB answers the blind bench and the knowledge-edge script cache, so a rerun asks TMDB nothing.
 cache/
+# The lock blind_bench.py and recommend_bench.py hold while they merge into the pool.
+pool_unrated.json.lock

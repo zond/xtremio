@@ -61,7 +61,7 @@ The bench sends no temperature, because the function sends none.
 
 ## The answer keys
 
-`keys/gold_*.json` holds 868 titles around seven target titles. Each title
+`keys/gold_*.json` holds 869 titles around seven target titles. Each title
 is rated on one scale, **`match`**, a whole number from 0 to 10. It says
 how good the title is to watch next for someone who loved the target.
 What the title is like to sit through weighs most: pace, palette, humour,
@@ -96,7 +96,9 @@ where models separate, and where one of them is no better than chance.
 Each entry carries `what`, which says what the title is for a reader who
 has not seen it. `why` gives the connection. `basis` names its kind:
 director, crew, influence, mode, subject, form or lineage. `source` is a
-URL for the factual claims. A series carries `"kind": "series"`.
+URL for the factual claims, or the word `judgement` where no page was
+cited and the entry rests on the rater's judgement. A series carries
+`"kind": "series"`.
 
 `aka` holds other names the title answers to, as one string or a list. An
 `aka` that ends in its own year, such as `Legion (2019)`, answers to that
@@ -108,12 +110,17 @@ nor TMDB confirmed. No entry carries it today.
 
 Two markers say where an entry came from. `"pooled": true` means a model
 suggested it: see **Pooling** below. `"added": "2026-12"` means it was
-added in December 2026. Without `pooled`, it was added by hand when the
-keys moved to `match`. With `pooled`, it is one of the 192 suggestions
-from the 2026-12-14 screening round. Either way its `source` is the
-title's IMDb page, checked against Cinemeta, or its TMDB page where
-Cinemeta did not find it. Entries with neither marker come from the
-original research.
+added in December 2026. As of 2026-12-15 the keys hold these groups:
+
+| markers | entries | where it came from | `source` |
+|---|---|---|---|
+| neither | 413 | the original research | a URL for 229, `judgement` for 184 |
+| `added` only | 108 | added by hand when the keys moved to `match` | the IMDb page |
+| `pooled` and `added` | 193 | the 192 suggestions of the 2026-12-14 screening, and *Un Chien Andalou*, rated on 2026-12-15 | the IMDb page for 187, the TMDB page for 6 |
+| `pooled` only | 155 | the pooling rounds of 2026-09 | `judgement` for 109, a URL for 46 |
+
+An IMDb page was checked against Cinemeta. A TMDB page is there because
+Cinemeta did not find the title.
 
 Two works can share a name, and the year keeps them apart. *Elephant*
 (1989) and *Elephant* (2003) are both in the key for *The Seventh
@@ -170,14 +177,23 @@ target entirely then scored better than one that half-hit it.
 unless the entry is marked `invented`. The rest are looked up on TMDB. A
 lookup that fails is counted as not checked. It used to count as existing.
 
+A suggestion that is the target itself is dropped before scoring and
+counted under `itself`. The question says not to name it, and models
+sometimes do. Before 2026-12-15 it was scored as a title the key does
+not hold and went to the pool. No told run of the repeated bench named
+its own target, so no number in the tables below moves.
+
 Every call is written to `runs/`, one JSON line each: the target, the
 model, the suggestions as the model gave them, the seconds, and the token
-counts and cost where the provider gives them. Git ignores `runs/`. The
+counts and cost where the provider gives them. The file is named for the
+script, the UTC time, the process id and six random hex digits, so two
+runs started in the same second write two files. Git ignores `runs/`. The
 keys change when the pool is rated, and saved answers can be scored again
-without asking anything:
+without asking anything. A saved answer that named the target is cleaned
+when it is scored:
 
 ```bash
-python3 recommend_bench.py --rescore runs/recommend-20261215-101500.jsonl
+python3 recommend_bench.py --rescore runs/recommend-20261215-101500-4242-a1b2c3.jsonl
 ```
 
 **`vibe_sort.py`** is the fast one, two calls per target. Each call hands
@@ -230,10 +246,53 @@ film itself.
 
 A second call, which shares nothing with the first, gives the same
 description and asks which film it is. The run record says whether the
-model named it. A suggestion that is the film itself is dropped before
-scoring and counted. TMDB's answers are cached in `cache/`, which git
-ignores, so a rerun asks TMDB nothing. `python3 blind_bench.py
---describe` prints every description without asking a model.
+model named it. Every score is given three ways: over all answers, over
+those whose recognition call did not name the film, and over those whose
+call did, each with its count of answers and films. A suggestion that is
+the film itself is dropped before scoring and counted.
+
+L2 names the director and the cast, and with them every model named
+every film. `LEVELS=N1,N2,N3,N4` asks four nameless levels instead:
+
+* **N1** is L2 without the director, the writers and the cast. A cheap
+  model (`REWRITER`, by default `openrouter:openai/gpt-6-luna`) rewrites
+  the overview. It replaces every personal name, character name, company
+  and place-specific proper noun with a neutral role ("a detective", "a
+  city"), and is told to change nothing else. It also names the keywords
+  that name the film, a franchise, a person or a source work, and those
+  are dropped. So is a keyword with the title in it or a credited
+  person's surname in it (*lovecraftian*).
+* **N2** is N1 and one line per principal: each director, and each
+  screenwriter who is not a director. The line names up to four of that
+  person's earlier films, from TMDB's person credits, released before the
+  target and most voted first: "From the director of: ...". A principal
+  with none gets "A first feature." A source author (TMDB's "Novel",
+  "Short Story") is not a principal.
+* **N3** is N1 and what the English Wikipedia article says about the
+  film's style, themes, background, production, reception and awards. The
+  plot, the cast and the title's meaning are left out. The sections are
+  cut to about 1,500 characters in all and scrubbed by the same model.
+  The article is found through TMDB's Wikidata id, and asked for through
+  the MediaWiki API with a User-Agent that names the script and nobody.
+  Without an article or those sections, N3 is N1 and the output says so.
+* **N4** is N2 and N3 together.
+
+The rewriter is asked once per target and text. Its answer is cached
+under the hash of the question, so every run shows the same words. The
+credited names in the question are sorted, or each run would ask again.
+`--describe` prints what share of the words each rewrite kept, any
+credited name or initials left in it, and the capitalised words it kept,
+for checking by eye.
+
+TMDB's and Wikipedia's answers and the rewrites are cached in `cache/`,
+which git ignores, so a rerun asks none of them again. `python3
+blind_bench.py --describe [out.json]` prints every description at
+`LEVELS` without asking a model, and writes them to `out.json` if named.
+A nameless level needs the rewriter's key even then, the first time.
+`--again runs/blind-....jsonl` asks only the calls that failed (an HTTP
+429, say) again: a failed answer whole, a failed recognition call alone.
+It writes the whole set to a new file. A failed recognition call counts
+among all answers and in neither split.
 
 **`knowledge_edge.py`** asks where a model's knowledge of films ends. It
 takes the most voted films on TMDB for each month from January 2025 to
@@ -248,13 +307,14 @@ Google key can reach and reports why the rest failed (gone, not in tier,
 too slow, other API).
 
 `verify_gold.py` checks that every title in a key exists with that year
-on TMDB, and that every entry has a whole-number `match` from 0 to 10.
+on TMDB, and that every entry has a whole-number `match` from 0 to 10. It
+takes one key or several. With none it prints how to call it.
 `fold_pool.py` merges rated suggestions back into the keys. Each one must
 carry `match`, or nothing is written.
 
-`tests/` holds offline tests for the matching, the scoring, the pool,
-both lists, the blind descriptions and their scrubbing, and the
-knowledge edge. They reach no network and need no key:
+`tests/` holds offline tests for the matching, the scoring, the pool and
+its lock, the run files, both lists, the blind descriptions and their
+scrubbing, the nameless levels, and the knowledge edge. They reach no network and need no key:
 
 ```bash
 python3 -m unittest discover -s tests
@@ -279,7 +339,9 @@ every such entry, so the research-only subset can always be recovered.
 A run merges its unrated suggestions into `pool_unrated.json`. Each entry
 is one title for one target, with every model that suggested it. Before
 2026-12-15 each run replaced the file, so only the last run's suggestions
-were ever rated.
+were ever rated. The merge holds a lock on `pool_unrated.json.lock` from
+its read to its write, so runs side by side cannot lose each other's
+suggestions.
 
 The ratings are one person's, or one model's, and that is a bias of its
 own. See the 2026-12-14 section for the case that matters now.
@@ -291,6 +353,104 @@ chosen here and named in `xtremio-xervice/functions/similar.js`, and these
 numbers are what that choice rests on.
 
 ## What was measured
+
+### 2026-12-15, the blind title without names
+
+The blind test above could not say anything about a film the model has
+never heard of, because every model named every film at L2. This round
+took the names out: N1 to N4 in `blind_bench.py` above. `gpt-6-luna` and
+`gemini-3.1-flash-lite` ran three times at each level, and
+`gpt-6.3-astra` once at N2 and N4. Told, L1 and L2 are the saved numbers
+of the rounds above, not run again. The raw answers and every
+description shown are in `results/2026-12-15-nameless/`.
+
+Lift over chance, the obscure four / all seven. The bracket is the
+lowest and highest per-run mean on the obscure four. "Named" is how
+often the separate recognition call named the film.
+
+| `gpt-6-luna` | told | L1 | L2 | N1 | N2 | N3 | N4 |
+|---|---|---|---|---|---|---|---|
+| lift | +0.31 / +0.29 | +0.22 / +0.23 | +0.32 / +0.30 | +0.28 / +0.27 | +0.32 / +0.30 | +0.29 / +0.28 | +0.32 / +0.29 |
+| obscure, run range | 0.29-0.32 | 0.20-0.24 | 0.31-0.33 | 0.27-0.30 | 0.31-0.33 | 0.27-0.30 | 0.31-0.33 |
+| named | | 18 of 21 | 21 of 21 | 20 of 21 | 21 of 21 | 21 of 21 | 21 of 21 |
+| not named only | | +0.23 / +0.23 (3 answers, 1 film) | none | +0.33 / +0.33 (1 answer, 1 film) | none | none | none |
+| in key | 0.92 | 0.86 | 0.91 | 0.84 | 0.92 | 0.94 | 0.93 |
+| unrated titles, new to the pool | | | | 26, 9 new | 13, 4 new | 12, 2 new | 11, 2 new |
+
+| `gemini-3.1-flash-lite` | told | L1 | L2 | N1 | N2 | N3 | N4 |
+|---|---|---|---|---|---|---|---|
+| lift | +0.14 / +0.17 | +0.08 / +0.14 | +0.18 / +0.20 | +0.16 / +0.18 | +0.18 / +0.17 | +0.18 / +0.20 | +0.19 / +0.17 |
+| obscure, run range | 0.10-0.18 | 0.06-0.10 | 0.17-0.19 | 0.12-0.18 | 0.16-0.20 | 0.16-0.18 | 0.15-0.22 |
+| named | | 12 of 21 | 21 of 21 | 18 of 21 | 18 of 21 | 18 of 21 | 18 of 21 |
+| named only | | +0.06 / +0.13 (6 and 12 answers) | as all | +0.12 / +0.17 (9 and 18 answers) | +0.16 / +0.15 (9 and 18) | +0.14 / +0.18 (9 and 18) | +0.15 / +0.15 (9 and 18) |
+| not named only | | +0.10 / +0.14 (6 and 9 answers, 3 and 4 films) | none | +0.25 (3 answers, 1 film) | +0.25 (3, 1) | +0.29 (3, 1) | +0.32 (3, 1) |
+| in key | 0.96 | 0.70 | 0.88 | 0.87 | 0.87 | 0.89 | 0.88 |
+| the film itself, dropped | | 5 | 9 | 9 | 9 | 8 | 6 |
+| unrated titles, new to the pool | | | | 18, 10 new | 21, 16 new | 14, 9 new | 20, 11 new |
+
+| `gpt-6.3-astra`, one run | told | L1 | L2 | N2 | N4 |
+|---|---|---|---|---|---|
+| lift | +0.35 / +0.30 | +0.35 / +0.32 | +0.35 / +0.32 | +0.34 / +0.31 | +0.35 / +0.31 |
+| named | | 7 of 7 | 7 of 7 | 7 of 7 | 7 of 7 |
+| in key | 0.93 | 0.94 | 0.96 | 0.93 | 0.91 |
+
+Every score above covers all seven targets. For Luna "named only" is
+the same as "all" to 0.01, except at N1 (+0.28 / +0.27 over 11 and 20
+answers). The pool went from 185 to 240 titles.
+
+What the descriptions were. The rewrites are in `descriptions.json`,
+before and after. The rewriter kept 85 to 100 percent of each
+overview's words. No credited name or initials were left in any text.
+It dropped `cthulhu` and `lovecraftian` from *The Call of Cthulhu*'s
+keywords, `astronaut` from *The American Astronaut*'s, and
+`surveillance specialist` from *Glass*'s. Lineage gave Avalon *Ghost in
+the Shell* and *Patlabor*, Heat *Thief* and *Manhunter*, Glass *Split*
+and *Unbreakable*, The Seventh Continent four of Haneke's television
+films, and The Call of Cthulhu and Wave Twisters one earlier title
+each. The American Astronaut got three of McAbee's earlier titles. The notices were
+thin for two targets: *The American Astronaut*'s article has only an
+"Accolades" section, and *The Seventh Continent*'s is 860 characters.
+
+What this supports:
+
+* **Taking the names out costs a little, and only Luna measurably.** Luna
+  falls from +0.32 at L2 to +0.28 at N1 on the obscure four. The run
+  ranges do not overlap. Flash-lite falls from +0.18 to +0.16, inside
+  its own spread, and is still above itself told.
+* **Lineage buys it back. Notices do not.** N2 is level with L2 for both
+  models: +0.32 for Luna and +0.18 for Flash-lite. N3 is level with N1
+  for Luna and level with N2 for Flash-lite. N4 is N2 again.
+* **A stronger reader gets nothing more from the same text.** Astra is at
+  +0.34 and +0.35, as told and at L1 and L2.
+* **The answer sets are mostly in the keys.** 0.84 to 0.94 of every
+  answer is rated, against 0.70 for Flash-lite at L1. N1 for Luna is the
+  softest at 0.84. The 55 titles pooled are unrated and count for
+  nothing until rated.
+
+What it does not support:
+
+* **It still does not measure a film the model has never heard of.** With
+  no names at all, Luna named 20 of 21 films at N1 and every film at
+  N2 to N4. Flash-lite named every film but *Wave Twisters*, every time.
+  Astra named all seven. The plot of an overview is enough for these
+  films. So the "not named" column is one film. Flash-lite scored +0.25
+  to +0.32 on it, which is its told score on that film (+0.25). That is
+  one film, and a film whose overview and keywords ("hip-hop",
+  "turntablism") say what it is like. It is an anecdote.
+* **The notices are not what a new film would have.** Wikipedia's
+  reception sections carry box office, aggregator scores and later
+  comparisons. *Glass*'s names *Unbreakable* as the film it follows, and
+  the lineage line names it too.
+* **The rewriter is one of the readers.** Luna rewrote the texts Luna
+  then read. Nothing here shows that mattered, and nothing rules it out.
+
+**What follows.** The test that would settle it needs films the models
+cannot name from a nameless description. The recognition call can find
+them before any key is written: ask it at N1 about candidate films, and
+build keys only for those it fails on. For Flash-lite, films from 2026
+Q2 on are a start, since the knowledge edge above shows it knows few.
+For a description to send the app, N2 is the one: it costs no more than
+L2, and here it scored as L2 did.
 
 ### 2026-12-15, the repeated bench
 
@@ -681,12 +841,14 @@ otherwise pass as a real result:
   models screened.
 * The **series question** has never been measured. Every target is a film,
   and rating a key for a series target is the work that would fix it.
-* 185 suggestions are left in the unrated pool (`pool_unrated.json`,
+* 240 suggestions are left in the unrated pool (`pool_unrated.json`,
   which is not committed) after the 2026-12-15 runs. 88 come from the
-  repeated bench and 95 only from the blind runs, which wander further
-  than a told answer. Two are older.
-* **The blind case is measured only on films the models know.** See the
-  2026-12-15 blind section for the experiment that would settle it.
+  repeated bench, 95 only from the blind runs and 55 from the nameless
+  runs, which wander further than a told answer. Two are older.
+* **The blind case is measured only on films the models know.** Taking
+  every name out did not change that: the models still named the films.
+  See the 2026-12-15 nameless section for the experiment that would
+  settle it.
 * The series table above is **one run per column**. A claim that one question or
   one model beats another needs the repeats and the paired sign test that
   `model_bench.py` does, not this.

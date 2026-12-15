@@ -14,6 +14,26 @@ Three levels of description, each a superset of the one before:
   L3  L2, plus up to five review excerpts of about 600 characters each,
       the longest reviews first
 
+At L2 every model named every film, so L2 says nothing about a film the
+model has never heard of. Four nameless levels take the names away:
+
+  N1  L2 without director, writers and cast. Every personal name,
+      character name, company and place-specific proper noun in the
+      overview is replaced by a neutral role ("a detective", "a city"),
+      and every keyword that names the film, a franchise, a person or a
+      source work is dropped. A cheap model does the rewriting
+      (REWRITER), told to change nothing else. Its answer is cached.
+  N2  N1, plus one line per principal (each director, and each writer
+      who is not a director): up to four of their earlier films, from
+      TMDB's person credits, released before the target, most voted
+      first. "A first feature." when there are none. That is what a
+      brand-new film comes with.
+  N3  N1, plus what the English Wikipedia article says about the film's
+      style, themes, production and reception (never the plot), cut to
+      about 1,500 characters and scrubbed of names by the same model.
+      Without an article or those sections, N3 is N1 and the notes say so.
+  N4  N2 and N3 together.
+
 The film's own title, and its obvious variants, are replaced by "this
 film" in every text the model sees (`scrub`). A target with no reviews
 or no keywords on TMDB is named in the output, and its L3 is its L2.
@@ -27,15 +47,20 @@ Two further things are recorded with every answer:
   itself      Any suggestion that is the target itself is dropped
               before scoring, and counted.
 
-TMDB's answers are cached in `cache/` (git ignores it), so a rerun asks
-TMDB nothing. Calls are written to `runs/blind-*.jsonl`, and unrated
-suggestions are merged into the pool, as the bench does:
+TMDB's and Wikipedia's answers, and the rewrites, are cached in `cache/`
+(git ignores it), so a rerun asks none of them again. Calls are written
+to `runs/blind-*.jsonl`, and unrated suggestions are merged into the
+pool, as the bench does:
 
   python3 blind_bench.py [provider:model ...]            RUNS=3 LEVELS=1,2,3
-  python3 blind_bench.py --describe                       prints the descriptions
+  LEVELS=N1,N2,N3,N4 python3 blind_bench.py [provider:model ...]
+  python3 blind_bench.py --describe [out.json]            prints the descriptions
   python3 blind_bench.py --rescore runs/blind-....jsonl   asks nothing
+  LEVELS=... python3 blind_bench.py --again runs/blind-....jsonl
+                          asks the failed calls again; LEVELS must name
+                          every level in the file
 """
-import html, json, os, re, statistics, sys, time, urllib.parse, urllib.request
+import difflib, hashlib, html, json, os, re, statistics, sys, time, urllib.parse, urllib.request
 
 import bench_env, providers, recommend_bench as rb, run_log, titles
 
@@ -43,11 +68,49 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, "cache")
 DEFAULT_MODELS = rb.DEFAULT_MODELS
 RUNS = int(os.environ.get("RUNS", "3"))
-LEVELS = [int(x) for x in os.environ.get("LEVELS", "1,2,3").split(",") if x.strip()]
+NAMELESS = ("N1", "N2", "N3", "N4")
+
+
+def parse_levels(text):
+    """`1,2,N1` as [1, 2, "N1"]. Anything else stops the script."""
+    out = []
+    for item in (x.strip().upper() for x in text.split(",")):
+        if not item:
+            continue
+        if item.isdigit() and int(item) in (1, 2, 3):
+            out.append(int(item))
+        elif item.lstrip("L").isdigit() and int(item.lstrip("L")) in (1, 2, 3):
+            out.append(int(item.lstrip("L")))
+        elif item in NAMELESS:
+            out.append(item)
+        else:
+            sys.exit(f"LEVELS: {item!r} is not 1, 2, 3, N1, N2, N3 or N4")
+    return out
+
+
+def label(level):
+    """How a level is printed: L1, L2, L3, N1 ..."""
+    return f"L{level}" if isinstance(level, int) else str(level)
+
+
+LEVELS = parse_levels(os.environ.get("LEVELS", "1,2,3"))
 # The four targets where models separate. The other three are controls.
 OBSCURE = ("Avalon", "The American Astronaut", "Wave Twisters", "The Call of Cthulhu")
 REVIEWS, REVIEW_CHARS, CAST = 5, 600, 6
 SUBJECT = "this film"
+# The nameless levels. The rewriter is a cheap model, asked once per
+# target and text, and cached.
+REWRITER = os.environ.get("REWRITER", "openrouter:openai/gpt-6-luna")
+LINEAGE_FILMS, NOTICE_CHARS = 4, 1500
+# Writing credits that are a screenplay. A source author ("Short Story",
+# "Novel") is a source work, which the nameless levels leave out.
+WRITER_JOBS = {"Screenplay", "Writer", "Script", "Teleplay"}
+NOTICE_HEADINGS = re.compile(r"style|theme|production|development|background|filming|reception"
+                             r"|critical|response|accolade|award|analysis|interpretation", re.I)
+NOT_NOTICES = re.compile(r"plot|synopsis|summary|premise|story|cast|characters|title", re.I)
+# A full stop after these does not end a sentence.
+ABBREVIATIONS = ("Mr", "Mrs", "Ms", "Dr", "Jr", "Sr", "St", "vs", "No", "Vol")
+USER_AGENT = "xtremio-recommendation-lab/1.0 (film recommendation benchmark script)"
 
 # The words around the description. The question after it is the app's.
 PREAMBLE = ("This is a film you may not know: it may have been released after "
@@ -88,6 +151,15 @@ def tmdb_get(path, params=None):
         return json.load(r)
 
 
+def web_get(url, params):
+    """One GET to Wikipedia or Wikidata, as JSON, or raise. Split out so a
+    test can stub it. The User-Agent says what asks, and nothing about who."""
+    req = urllib.request.Request(url + "?" + urllib.parse.urlencode(params),
+                                 headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r)
+
+
 def cached(name, fetch, directory=None):
     """The JSON stored as [name] in the cache, fetched once by [fetch]."""
     directory = directory or CACHE
@@ -118,6 +190,40 @@ def details(movie_id, directory=None):
     """Details, credits, keywords and the first page of reviews, in one."""
     return cached(f"tmdb/movie-{movie_id}.json", lambda: tmdb_get(
         f"movie/{movie_id}", {"append_to_response": "credits,keywords,reviews"}), directory)
+
+
+def person_credits(person_id, directory=None):
+    """A person's film credits on TMDB, cast and crew."""
+    return cached(f"tmdb/person-{person_id}-movie_credits.json",
+                  lambda: tmdb_get(f"person/{person_id}/movie_credits"), directory)
+
+
+def wikipedia_title(movie_id, directory=None):
+    """The English Wikipedia article for TMDB film [movie_id], through
+    TMDB's Wikidata id, or None when there is none."""
+    ids = cached(f"tmdb/external-{movie_id}.json",
+                 lambda: tmdb_get(f"movie/{movie_id}/external_ids"), directory)
+    qid = ids.get("wikidata_id")
+    if not qid:
+        return None
+    entity = cached(f"wiki/wikidata-{qid}.json", lambda: web_get(
+        "https://www.wikidata.org/w/api.php",
+        {"action": "wbgetentities", "ids": qid, "props": "sitelinks",
+         "sitefilter": "enwiki", "format": "json"}), directory)
+    link = ((entity.get("entities") or {}).get(qid, {}).get("sitelinks") or {}).get("enwiki")
+    return link.get("title") if link else None
+
+
+def wikipedia_text(title, directory=None):
+    """The plain text of English Wikipedia article [title], with its
+    headings as `== Heading ==` lines, or "" when it has none."""
+    safe = re.sub(r"[^A-Za-z0-9]+", "_", title)
+    answer = cached(f"wiki/extract-{safe}.json", lambda: web_get(
+        "https://en.wikipedia.org/w/api.php",
+        {"action": "query", "prop": "extracts", "explaintext": 1, "exsectionformat": "wiki",
+         "redirects": 1, "titles": title, "format": "json", "formatversion": 2}), directory)
+    pages = (answer.get("query") or {}).get("pages") or []
+    return (pages[0].get("extract") or "") if pages else ""
 
 
 # --- the description --------------------------------------------------------
@@ -218,9 +324,12 @@ def describe(d, level):
     return "\n".join(lines), notes
 
 
-def subject(target, directory=None):
+def subject(target, directory=None, nameless=False, rewrite=None):
     """Everything the bench needs about [target]: TMDB's detail, the names
-    to scrub, and the scrubbed description at each level, with notes."""
+    to scrub, and the scrubbed description at each level, with notes.
+
+    With [nameless], the levels N1 to N4 too (see [nameless_levels]);
+    [rewrite] stands in for the rewriting model, for a test."""
     title, year = name_and_year(target)
     movie_id = find(title, year, directory)
     if movie_id is None:
@@ -231,10 +340,306 @@ def subject(target, directory=None):
     for level in (1, 2, 3):
         text, notes = describe(d, level)
         levels[level] = scrub(text, names)
-    return {"target": target, "tmdb_id": movie_id, "title": title, "year": year,
+    subj = {"target": target, "tmdb_id": movie_id, "title": title, "year": year,
             "names": names, "levels": levels, "notes": notes,
             "director": [c["name"] for c in d.get("credits", {}).get("crew", [])
                          if c.get("job") == "Director"]}
+    if nameless:
+        nameless_levels(subj, d, directory, rewrite or rewrite_with_model)
+    return subj
+
+
+# --- the nameless levels ------------------------------------------------------
+
+REWRITE_SYSTEM = "You edit text exactly as asked. JSON only."
+
+
+def rewrite_prompt(text, known, keywords=None):
+    """The rewriter's instruction for [text]. [known] are names from the
+    credits, given as examples of what to remove. With [keywords], it is
+    also asked which keywords to drop."""
+    ask_keywords = (
+        "\n\nThen look at these keywords: " + json.dumps(keywords, ensure_ascii=False) +
+        "\nList, copied exactly, every keyword that names the film, a franchise or "
+        "series, a person (an adjective made from a person's name counts, such as "
+        "'kafkaesque'), a character, or a source work (a book, story, comic or game)."
+        if keywords is not None else "")
+    shape = ('{"text":"...","drop_keywords":["..."]}' if keywords is not None
+             else '{"text":"..."}')
+    return (
+        "Rewrite the text below so that it names nobody and nothing particular. Replace "
+        "every personal name, nickname, character name, company, studio, band, label and "
+        "place-specific proper noun (a city, a region, a street, a building, a festival, an "
+        "institution) with a neutral description of its role, such as \"a detective\", "
+        "\"the daughter\", \"a studio\", \"a city\", \"a festival\". Replace the title "
+        "of a book, story, comic or game the film is based on with a neutral description, "
+        "such as \"a short story\". Use the same description for the same name each time. "
+        "Change nothing else: keep every other word, the order, the tense and the "
+        "punctuation, and add no comment. Leave the words \"this film\" as they are. "
+        "Titles of other films may stay.\n\nNames from the credits, as examples of what "
+        "to remove: " + ", ".join(known) + "\n\nText:\n<<<\n" + text + "\n>>>" + ask_keywords +
+        "\n\nAnswer JSON only: " + shape)
+
+
+def rewrite_with_model(prompt):
+    """The rewriter's parsed answer to [prompt], as a dict with `text`."""
+    reply = providers.ask(REWRITER, prompt, REWRITE_SYSTEM)
+    answer = reply["json"]
+    if not isinstance(answer, dict) or not isinstance(answer.get("text"), str) \
+            or not answer["text"].strip():
+        raise ValueError("the rewriter did not answer with a text")
+    return {"text": answer["text"], "drop_keywords": answer.get("drop_keywords") or [],
+            "cost": reply.get("cost"), "model": REWRITER}
+
+
+def tidy(text):
+    """[text] without the doubled article a replacement can leave behind
+    ("at the a festival")."""
+    return re.sub(r"\b(?:[Tt]he|[Aa]n?) (an?|the) ", r"\1 ", text)
+
+
+def rewritten(movie_id, kind, prompt, rewrite, directory=None):
+    """[rewrite]'s answer to [prompt], cached under the prompt's hash."""
+    digest = hashlib.sha256(prompt.encode()).hexdigest()[:12]
+    return cached(f"rewrite/{movie_id}-{kind}-{digest}.json", lambda: rewrite(prompt), directory)
+
+
+def initials(name):
+    """`HPL` for `H.P. Lovecraft`, or None for a name of fewer than three parts."""
+    parts = [p for p in re.split(r"[\s.]+", name) if p]
+    return "".join(p[0].upper() for p in parts) if len(parts) >= 3 else None
+
+
+def credit_names(d):
+    """Every person and character name in TMDB detail [d], and a person's
+    initials where they make three letters or more (critics call
+    Lovecraft "HPL"), longest first."""
+    credits = d.get("credits") or {}
+    out = set()
+    for c in credits.get("cast", []) + credits.get("crew", []):
+        out.add(str(c.get("name") or "").strip())
+        out.add(initials(str(c.get("name") or "")) or "")
+    for c in credits.get("cast", []):
+        for part in re.split(r"\s*/\s*", str(c.get("character") or "")):
+            out.add(part.strip())
+    # Sorted fully: the list is part of the prompt, and the prompt's hash
+    # is the cache key, so the same film must give the same list every run.
+    return sorted((n for n in out if len(n) >= 3), key=lambda n: (-len(n), n))
+
+
+def left_names(text, d):
+    """The parts and initials of person names from [d]'s credits still in
+    [text], as whole words, written as in the credits. Character names are
+    left out: many are plain words ("The Man", "Bishop")."""
+    credits = d.get("credits") or {}
+    people = {str(c.get("name") or "") for c in credits.get("cast", []) + credits.get("crew", [])}
+    parts = {p for n in people for p in re.split(r"[\s.]+", n)
+             if len(p) >= 3 and p[0].isupper() and p not in ("The", "And")}
+    parts |= {i for n in people for i in [initials(n)] if i}
+    return sorted(p for p in parts if re.search(r"(?<!\w)" + re.escape(p) + r"(?!\w)", text))
+
+
+def capitals_kept(before, after):
+    """Capitalised words in [before] that do not start a sentence and are
+    still in [after]: proper nouns the rewriter may have missed, for a
+    reader to check by eye."""
+    found = set()
+    for sentence in re.split(r"(?<=[.!?:])\s+|\n+", before):
+        for word in re.findall(r"[\w'’-]+", sentence)[1:]:
+            if word[0].isupper():
+                found.add(word)
+    return sorted(w for w in found
+                  if re.search(r"(?<!\w)" + re.escape(w) + r"(?!\w)", after))
+
+
+def similarity(before, after):
+    """How much of [before] the rewrite kept, word for word, 0 to 1."""
+    return difflib.SequenceMatcher(None, before.split(), after.split()).ratio()
+
+
+def earlier_films(credits, role, before, exclude_id, n=LINEAGE_FILMS):
+    """Up to [n] films from a person's [credits] in [role] ("director" or
+    "writer"), released before date [before], most voted first, as
+    `Title (Year)`."""
+    crew = credits.get("crew", [])
+    if role == "director":
+        mine = [c for c in crew if c.get("job") == "Director"]
+    else:
+        mine = [c for c in crew if c.get("department") == "Writing" and c.get("job") in WRITER_JOBS]
+    out, seen = [], set()
+    for c in sorted(mine, key=lambda c: (-(c.get("vote_count") or 0), c.get("release_date") or "")):
+        date = c.get("release_date") or ""
+        if c.get("id") == exclude_id or c.get("id") in seen or not date or date >= before:
+            continue
+        seen.add(c.get("id"))
+        out.append(f"{c.get('title')} ({date[:4]})")
+        if len(out) == n:
+            break
+    return out
+
+
+def principals(d):
+    """[(role, person id)]: each director, then each screenwriter who is
+    not a director."""
+    crew = (d.get("credits") or {}).get("crew", [])
+    directors = list(dict.fromkeys(c["id"] for c in crew if c.get("job") == "Director"))
+    writers = list(dict.fromkeys(c["id"] for c in crew if c.get("department") == "Writing"
+                                 and c.get("job") in WRITER_JOBS and c["id"] not in directors))
+    return [("director", p) for p in directors] + [("writer", p) for p in writers]
+
+
+def lineage(d, directory=None):
+    """One line per principal of TMDB detail [d], naming their earlier
+    films and never them."""
+    people = principals(d)
+    directors = sum(1 for role, _ in people if role == "director")
+    writers = len(people) - directors
+    found = []
+    for role, person in people:
+        films = earlier_films(person_credits(person, directory), role,
+                              d.get("release_date") or "9999", d.get("id"))
+        # Two co-directors with the same earlier films are one line.
+        same = next((f for f in found if f[0] == role and f[2] == films), None)
+        if same:
+            same[1] += 1
+        else:
+            found.append([role, 1, films])
+    lines = []
+    for role, count, films in found:
+        many = (directors if role == "director" else writers) > 1
+        who = (f"the co-{role}s" if count > 1 else f"a co-{role}") if many else f"the {role}"
+        if films:
+            lines.append(f"From {who} of: {', '.join(films)}.")
+        else:
+            lines.append(f"{who[0].upper()}{who[1:]}: A first feature.")
+    return lines
+
+
+def sections(text):
+    """[(level, heading, body)] of a Wikipedia plain-text extract. The
+    lead is level 1 with no heading."""
+    out, level, heading, body = [], 1, "", []
+    for line in text.splitlines():
+        found = re.match(r"^(=+)\s*(.*?)\s*\1\s*$", line)
+        if found:
+            out.append((level, heading, "\n".join(body).strip()))
+            level, heading, body = len(found.group(1)) - 1, found.group(2), []
+        else:
+            body.append(line)
+    out.append((level, heading, "\n".join(body).strip()))
+    return out
+
+
+def notice_parts(text):
+    """[(heading, body)]: the article's sections on style, themes,
+    production and reception, with their subsections. Never the lead,
+    the plot or the cast."""
+    out, inside = [], None
+    for level, heading, body in sections(text):
+        if inside is not None and level > inside:
+            if body and not NOT_NOTICES.search(heading):
+                out[-1] = (out[-1][0], (out[-1][1] + "\n" + body).strip())
+            continue
+        inside = None
+        if heading and NOTICE_HEADINGS.search(heading) and not NOT_NOTICES.search(heading):
+            out.append((heading, body))
+            inside = level
+    return [(h, " ".join(b.split())) for h, b in out if b.strip()]
+
+
+def sentences_upto(text, limit):
+    """Whole sentences of [text] up to about [limit] characters; a first
+    sentence longer than that is cut at a word."""
+    out = ""
+    pieces = re.split(r"(?<=[.!?])\s+", text)
+    joined = []
+    for piece in pieces:
+        if joined and re.search(r"(?<!\w)(?:" + "|".join(ABBREVIATIONS) + r"|[A-Z])\.$", joined[-1]):
+            joined[-1] += " " + piece
+        else:
+            joined.append(piece)
+    for sentence in joined:
+        if len(out) + len(sentence) + 1 > limit:
+            break
+        out = f"{out} {sentence}".strip()
+    return out or excerpt(text, limit)
+
+
+def notices(parts, limit=NOTICE_CHARS):
+    """[parts] cut to about [limit] characters in all, shared evenly; a
+    short part leaves its share to the others."""
+    order = sorted(range(len(parts)), key=lambda i: len(parts[i][1]))
+    cut, left = {}, limit
+    for done, i in enumerate(order):
+        heading, body = parts[i]
+        share = left // (len(parts) - done) - len(heading) - 4
+        cut[i] = sentences_upto(body, max(share, 80))
+        left -= len(cut[i]) + len(heading) + 4
+    return [(parts[i][0], cut[i]) for i in range(len(parts)) if cut[i]]
+
+
+def nameless_levels(subj, d, directory, rewrite):
+    """Add N1 to N4 to [subj], and what they were made from under
+    `nameless`: the overview and notices before and after rewriting."""
+    names, known = subj["names"], credit_names(d)
+    keywords = [k["name"] for k in (d.get("keywords") or {}).get("keywords", [])]
+    overview = scrub(d.get("overview") or "", names)
+    first = rewritten(subj["tmdb_id"], "overview",
+                      rewrite_prompt(overview, known, keywords), rewrite, directory)
+    after = tidy(scrub(first["text"], names))
+    asked_off = {str(k).strip().lower() for k in first.get("drop_keywords") or []}
+    credits = d.get("credits") or {}
+    surnames = {n.split()[-1].lower() for c in credits.get("cast", []) + credits.get("crew", [])
+                for n in [str(c.get("name") or "")] if len(n.split()) > 1 and len(n.split()[-1]) >= 5}
+    # Dropped: what the rewriter named, a keyword with the title in it, and
+    # one with a credited person's surname in it ("lovecraftian").
+    dropped = [k for k in keywords if k.strip().lower() in asked_off
+               or scrub(k, names) != k or any(n in k.lower() for n in surnames)]
+    kept = [k for k in keywords if k not in dropped]
+    spoken = {s.get("iso_639_1"): s.get("english_name") for s in d.get("spoken_languages", [])}
+    fields = [
+        ("Year", (d.get("release_date") or "")[:4]),
+        ("Genres", ", ".join(g["name"] for g in d.get("genres", []))),
+        ("Runtime", f"{d['runtime']} minutes" if d.get("runtime") else ""),
+        ("Original language", spoken.get(d.get("original_language"))
+         or d.get("original_language") or ""),
+        ("Country", ", ".join(c["name"] for c in d.get("production_countries", []))),
+        ("Keywords", ", ".join(kept))]
+    n1 = "\n".join([f"Overview: {after or '(none)'}"] + [f"{k}: {v}" for k, v in fields if v])
+    lines = lineage(d, directory)
+    n2 = n1 + "\n" + "\n".join(lines)
+    record = {"overview": {"before": overview, "after": after,
+                           "kept": round(similarity(overview, after), 2),
+                           "names_left": left_names(after, d),
+                           "capitals_kept": capitals_kept(overview, after)},
+              "keywords_dropped": dropped, "lineage": lines,
+              "rewriter": first.get("model"), "notices": None}
+    article = wikipedia_title(subj["tmdb_id"], directory)
+    parts = notice_parts(wikipedia_text(article, directory)) if article else []
+    if not article:
+        subj["notes"].append("no English Wikipedia article, so N3 is N1")
+    elif not parts:
+        subj["notes"].append(f"the Wikipedia article {article!r} has no style, themes, "
+                             f"production or reception sections, so N3 is N1")
+    if parts:
+        cut = notices(parts)
+        before = scrub("\n".join(f"{h}: {b}" for h, b in cut), names)
+        second = rewritten(subj["tmdb_id"], "notices", rewrite_prompt(before, known),
+                           rewrite, directory)
+        text = tidy(scrub(second["text"], names))
+        block = "What has been written about it:\n" + "\n".join(
+            f"- {line.strip()}" for line in text.splitlines() if line.strip())
+        n3, n4 = n1 + "\n" + block, n2 + "\n" + block
+        record["notices"] = {"article": article, "sections": [h for h, _ in parts],
+                             "before": before, "after": text,
+                             "kept": round(similarity(before, text), 2),
+                             "names_left": left_names(text, d),
+                             "capitals_kept": capitals_kept(before, text)}
+    else:
+        n3, n4 = n1, n2
+    subj["levels"].update({"N1": n1, "N2": n2, "N3": n3, "N4": n4})
+    subj["nameless"] = record
+    return subj
 
 
 # --- asking and judging -----------------------------------------------------
@@ -275,16 +680,9 @@ def recognise(spec, subj, level):
 
 
 def drop_itself(record, subj):
-    """Take the target out of [record]'s suggestions, keeping what was taken."""
-    kept, taken = [], []
-    for s in record.get("suggestions") or []:
-        (taken if is_target(subj, s.get("title"), s.get("year")) else kept).append(s)
-    record["itself"] = taken
-    if record.get("suggestions") is not None:
-        record["suggestions"] = kept
-        if not kept:
-            record["error"] = "only the film itself"
-    return record
+    """Take the target out of [record]'s suggestions, under any of its
+    names, keeping what was taken in `itself` (`recommend_bench.drop_itself`)."""
+    return rb.drop_itself(record, itself(subj))
 
 
 def ask(spec, subj, level, run):
@@ -306,9 +704,33 @@ def collect(spec, subjects, log, levels=None, runs=None):
                 log.write(record)
                 records.append(record)
                 if record["error"]:
-                    print(f"    {subj['target']} L{level}: {record['error'][:90]}")
+                    print(f"    {subj['target']} {label(level)}: {record['error'][:90]}")
                 time.sleep(1)
     return records
+
+
+def failed(error):
+    """True for a call that failed, False for an answer, even a bad one."""
+    return bool(error) and error != "only the film itself" and not str(error).startswith("malformed")
+
+
+def again(records, subjects, log):
+    """[records] with every failed call asked again: a failed answer is
+    asked again whole, and a failed recognition call alone. Each record
+    is written to [log], so the new file holds the whole set."""
+    by_target = {s["target"]: s for s in subjects}
+    out = []
+    for r in records:
+        subj = by_target[r["target"]]
+        if failed(r.get("error")):
+            r = ask(r["model"], subj, r["level"], r["run"])
+            time.sleep(1)
+        elif failed((r.get("recognition") or {}).get("error")):
+            r = {**r, "recognition": recognise(r["model"], subj, r["level"])}
+            time.sleep(1)
+        log.write(r)
+        out.append(r)
+    return out
 
 
 # --- scoring ------------------------------------------------------------------
@@ -337,11 +759,18 @@ def record_lift(record, keys):
 
 
 def split(records, keys):
-    """Per-answer lift, split by whether the separate call named the film.
-    Answers {group: {"obscure": (mean, n), "all": (mean, n), "films": k}}."""
+    """Per-answer lift: over every answer, and split by whether the
+    separate call named the film. Answers {group: {"obscure": (mean, n),
+    "all": (mean, n), "films": k, "obscure_films": k}}, where n counts
+    answers with a lift and k the films they are about."""
     out = {}
-    for group, wanted in (("recognised", True), ("not recognised", False)):
-        mine = [r for r in records if (r.get("recognition") or {}).get("recognised") is wanted]
+    for group, wanted in (("all answers", None), ("recognised", True),
+                          ("not recognised", False)):
+        # A recognition call that failed says nothing either way, so its
+        # answer counts only among all answers.
+        mine = [r for r in records if wanted is None
+                or (not (r.get("recognition") or {}).get("error")
+                    and (r.get("recognition") or {}).get("recognised") is wanted)]
         got = [(r["target"], record_lift(r, keys)) for r in mine]
         got = [(t, v) for t, v in got if v is not None]
         obscure = [v for t, v in got if is_obscure(t)]
@@ -359,7 +788,7 @@ def table(by_model, keys, reality):
     lines.append(f"{'model':40} lvl  obscure  all7  scored  recognised  itself  in key  "
                  f"$ answer+check")
     for model, records in by_model.items():
-        for level in sorted({r["level"] for r in records}):
+        for level in sorted({r["level"] for r in records}, key=lambda l: (isinstance(l, str), str(l))):
             mine = [r for r in records if r["level"] == level]
             result = rb.score(model, mine, keys, reality)
             pool += result["pool"]
@@ -368,7 +797,7 @@ def table(by_model, keys, reality):
             selfs = sum(len(r.get("itself") or []) for r in mine)
             costs = [(r.get("cost") or 0) + ((r.get("recognition") or {}).get("cost") or 0)
                      for r in mine]
-            lines.append(f"{model:40} L{level}  {f(ob)}  {f(al)}  {nal}/{len(keys)}     "
+            lines.append(f"{model:40} {label(level):3} {f(ob)}  {f(al)}  {nal}/{len(keys)}     "
                          f"{seen}/{len(mine)}       {selfs:3}    "
                          f"{result['in_key'] if result['in_key'] is not None else 0:.2f}   "
                          f"{statistics.fmean(costs):.4f}")
@@ -396,17 +825,52 @@ def main(argv):
         print("\n".join(lines))
         return
     bench_env.require("TMDB", "blind_bench.py")
-    subjects = [subject(t) for t in keys]
+    nameless = any(level in NAMELESS for level in LEVELS)
+    if nameless:
+        bench_env.require(bench_env.PROVIDER_KEYS[REWRITER.partition(":")[0]], "the rewriter")
+    subjects = [subject(t, nameless=nameless) for t in keys]
     for s in subjects:
         if s["notes"]:
             print(f"  {s['target']}: {'; '.join(s['notes'])}")
     if argv and argv[0] == "--describe":
         for s in subjects:
-            for level in (1, 2, 3):
-                print(f"\n=== {s['target']} L{level} (TMDB {s['tmdb_id']})\n{s['levels'][level]}")
+            for level in LEVELS:
+                print(f"\n=== {s['target']} {label(level)} (TMDB {s['tmdb_id']})\n"
+                      f"{s['levels'][level]}")
+            done = s.get("nameless")
+            if done:
+                for part in ("overview", "notices"):
+                    if done.get(part):
+                        print(f"--- {part}: {done[part]['kept']:.2f} of the words kept; "
+                              f"credited names left: {done[part]['names_left'] or 'none'}; "
+                              f"capitalised words kept: {done[part]['capitals_kept'] or 'none'}")
+                print(f"--- keywords dropped: {done['keywords_dropped'] or 'none'}")
         print(f"\n=== the question, with the description where it says so\n"
               f"{prompt_for('<description>')}\n\n=== the recognition call\n"
               f"{recognition_prompt('<description>')}")
+        if len(argv) > 1:
+            shown = {s["target"]: {"tmdb_id": s["tmdb_id"], "notes": s["notes"],
+                                   "levels": {label(l): s["levels"][l] for l in LEVELS},
+                                   **({"nameless": s["nameless"]} if s.get("nameless") else {})}
+                     for s in subjects}
+            with open(argv[1], "w", encoding="utf-8") as f:
+                json.dump(shown, f, ensure_ascii=False, indent=1)
+            print(f"\nthe descriptions are in {argv[1]}")
+        return
+    if argv and argv[0] == "--again":
+        records = [r for path in argv[1:] for r in run_log.read(path)
+                   if r.get("script") == "blind_bench.py"]
+        log = run_log.RunLog("blind")
+        records = again(records, subjects, log)
+        print(f"every record, with the failed calls asked again, is in "
+              f"{os.path.relpath(log.path, HERE)}")
+        by_model = {}
+        for r in records:
+            by_model.setdefault(r["model"], []).append(r)
+        lines, pool = table(by_model, keys, reality)
+        print("\n".join(lines))
+        if pool:
+            print(f"\npool_unrated.json now holds {rb.write_pool(pool)}")
         return
     print(f"{RUNS} runs at levels {LEVELS}; temperature: "
           f"{bench_env.temperature() if bench_env.temperature() is not None else 'none sent'}")

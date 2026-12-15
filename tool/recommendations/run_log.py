@@ -12,22 +12,25 @@ the provider gives them. A failed call is a line too, with `error`.
 Nothing here comes from a request, and error text has passed through
 `bench_env.describe`, so no key is written. Git ignores `runs/`.
 """
-import json, os, statistics, time
+import json, os, secrets, statistics, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUNS = os.path.join(HERE, "runs")
 
 
 class RunLog:
-    """Appends records to `runs/<script>-<UTC time>.jsonl`.
+    """Appends records to `runs/<script>-<UTC time>-<pid>-<random>.jsonl`.
 
     The file is created by the first record, so a run that asks nothing
-    leaves nothing behind.
+    leaves nothing behind. The process id and six random hex digits keep
+    two runs started in the same second apart: without them, two benches
+    run side by side wrote into one file.
     """
 
     def __init__(self, script, directory=RUNS, now=None):
         stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime(now))
-        self.path = os.path.join(directory, f"{script}-{stamp}.jsonl")
+        unique = f"{os.getpid()}-{secrets.token_hex(3)}"
+        self.path = os.path.join(directory, f"{script}-{stamp}-{unique}.jsonl")
 
     def write(self, record):
         os.makedirs(os.path.dirname(self.path), exist_ok=True)

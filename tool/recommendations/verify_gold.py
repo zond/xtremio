@@ -1,6 +1,6 @@
 """Check an answer key against TMDB: does every film exist, with that year?
 
-  python3 verify_gold.py keys/gold_avalon.json
+  python3 verify_gold.py keys/gold_avalon.json [keys/gold_heat.json ...]
 
 TMDB comes from `.env` (see `bench_env.py`). Without it only the fields
 are checked, and the script says the TMDB check was skipped.
@@ -70,5 +70,17 @@ def main(path):
                 if TOKEN else "TMDB check skipped")
     print(f"\n{verified}; {fields} field problems; match {histogram}")
 
+USAGE = "usage: python3 verify_gold.py keys/gold_<name>.json [more keys ...]"
+
+
+def run(argv):
+    """Check each key named in [argv]. With none, print how to call it and exit 2."""
+    if not argv:
+        print(USAGE, file=sys.stderr)
+        sys.exit(2)
+    for path in argv:
+        main(path)
+
+
 if __name__ == "__main__":
-    main(sys.argv[1])
+    run(sys.argv[1:])

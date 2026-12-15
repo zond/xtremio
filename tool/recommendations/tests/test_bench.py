@@ -2,14 +2,14 @@
 
   python3 -m unittest discover -s tests -v        (from tool/recommendations)
 """
-import io, json, os, sys, tempfile, unittest, urllib.request
+import io, json, os, re, sys, tempfile, threading, unittest, urllib.request
 from contextlib import redirect_stdout
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
-import bench_env, fold_pool, providers, recommend_bench as rb, run_log, titles, vibe_sort
+import bench_env, fold_pool, providers, recommend_bench as rb, run_log, titles, verify_gold, vibe_sort
 
 KEYS = os.path.join(os.path.dirname(HERE), "keys")
 
@@ -285,6 +285,43 @@ class Pool(unittest.TestCase):
         self.assertEqual((first["why"], first["kind"]), ("first", "film"))
         self.assertNotIn("model", first)
 
+    def test_two_runs_merging_at_once_lose_nothing(self):
+        """The second writer must wait for the first, never read the pool
+        while the first is between its read and its write."""
+        entered, first_in, real_merge = threading.Event(), threading.Event(), rb.merge_pool
+        errors = []
+
+        def merge(existing, new, today=None):
+            if new[0]["title"] == "One":
+                first_in.set()
+                # With the lock the other run cannot get here, so this
+                # wait runs out. Without it, it gets here at once and both
+                # merge into the pool as it was before either.
+                entered.wait(1.0)
+            else:
+                entered.set()
+            return real_merge(existing, new, today)
+
+        def run(title, path):
+            try:
+                rb.write_pool([{"target": "T", "title": title, "year": 2000, "models": ["p:m"]}],
+                              path)
+            except Exception as e:                    # pragma: no cover
+                errors.append(e)
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(rb, "merge_pool", merge):
+            path = os.path.join(d, "pool.json")
+            one = threading.Thread(target=run, args=("One", path))
+            one.start()
+            first_in.wait(5)
+            two = threading.Thread(target=run, args=("Two", path))
+            two.start()
+            one.join(10)
+            two.join(10)
+            with open(path, encoding="utf-8") as f:
+                pool = json.load(f)
+        self.assertEqual(errors, [])
+        self.assertEqual(sorted(p["title"] for p in pool), ["One", "Two"])
+
     def test_the_pool_file_survives_a_second_run(self):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "pool.json")
@@ -321,7 +358,8 @@ class Runs(unittest.TestCase):
             with open(log.path, encoding="utf-8") as f:
                 text = f.read()
             saved = run_log.read(log.path)
-        self.assertEqual(os.path.basename(log.path), "recommend-19700101-000000.jsonl")
+        self.assertRegex(os.path.basename(log.path),
+                         r"^recommend-19700101-000000-\d+-[0-9a-f]{6}\.jsonl$")
         self.assertNotIn(secret, text)
         self.assertNotIn(secret, out.getvalue())
         self.assertIn("[OR_KEY]", text)
@@ -336,6 +374,16 @@ class Runs(unittest.TestCase):
         self.assertEqual(second["target"], "Glass (2019)")
         self.assertIsNone(second["suggestions"])
         self.assertTrue(second["error"])
+
+    def test_two_runs_started_in_one_second_write_two_files(self):
+        with tempfile.TemporaryDirectory() as d:
+            first = run_log.RunLog("blind", directory=d, now=0)
+            second = run_log.RunLog("blind", directory=d, now=0)
+            first.write({"n": 1})
+            second.write({"n": 2})
+            self.assertNotEqual(first.path, second.path)
+            self.assertEqual(run_log.read(first.path), [{"n": 1}])
+            self.assertEqual(run_log.read(second.path), [{"n": 2}])
 
     def test_the_summary_says_what_an_answer_took_and_cost(self):
         records = [{"seconds": 2.0, "cost": 0.01, "error": None},
@@ -361,6 +409,49 @@ class Runs(unittest.TestCase):
         with open(os.path.join(os.path.dirname(HERE), ".gitignore"), encoding="utf-8") as f:
             self.assertIn("runs/", f.read().split())
         self.assertEqual(os.path.basename(run_log.RUNS), "runs")
+
+
+class Itself(unittest.TestCase):
+    def setUp(self):
+        self.keys = {"Heat (1995)": {"index": titles.build_index([entry("Thief", 1981, 8)]),
+                                     "chance": 0.5}}
+
+    def test_the_bench_drops_the_film_itself_and_counts_it(self):
+        reply = {"json": {"titles": [{"title": "Heat", "year": 1995},
+                                     {"title": "Heat", "year": 1972},
+                                     {"title": "Thief", "year": 1981}]}}
+        with mock.patch.object(providers, "ask", lambda *a, **k: reply):
+            got = rb.ask("p:m", "Heat (1995)")
+        self.assertEqual(got["itself"], [{"title": "Heat", "year": 1995}])
+        self.assertEqual(got["suggestions"], [{"title": "Heat", "year": 1972},
+                                              {"title": "Thief", "year": 1981}])
+        result = rb.score("p:m", [got], self.keys, rb.Reality(None))
+        self.assertEqual(result["itself"], 1)
+        self.assertEqual([p["year"] for p in result["pool"]], [1972])
+        self.assertIn("itself      1 suggestions were the film itself", "\n".join(rb.render(result)))
+
+    def test_an_answer_of_only_the_film_itself_is_an_error(self):
+        reply = {"json": {"titles": [{"title": "Heat (1995)"}]}}
+        with mock.patch.object(providers, "ask", lambda *a, **k: reply):
+            got = rb.ask("p:m", "Heat (1995)")
+        self.assertEqual((got["suggestions"], got["error"]), ([], "only the film itself"))
+
+    def test_a_saved_answer_from_before_is_cleaned_when_scored(self):
+        old = record("Heat (1995)", [{"title": "Heat", "year": 1995},
+                                     {"title": "Thief", "year": 1981}])
+        result = rb.score("p:m", [old], self.keys, rb.Reality(None))
+        self.assertEqual(result["itself"], 1)
+        self.assertEqual(result["pool"], [])
+        self.assertEqual(result["in_key"], 1.0)
+
+
+class VerifyGold(unittest.TestCase):
+    def test_no_argument_prints_usage(self):
+        err = io.StringIO()
+        with mock.patch.object(sys, "stderr", err), self.assertRaises(SystemExit) as stop:
+            verify_gold.run([])
+        self.assertEqual(stop.exception.code, 2)
+        self.assertIn("usage: python3 verify_gold.py keys/gold_", err.getvalue())
 
 
 class Sort(unittest.TestCase):
