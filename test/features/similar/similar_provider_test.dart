@@ -22,6 +22,9 @@ void main() {
     /// Every request the server was sent: its method and path.
     late List<String> requests;
 
+    /// The query of each of them, in the same order.
+    late List<Map<String, List<String>>> queries;
+
     /// What the server answers.
     late ({int status, String body, Duration delay}) reply;
 
@@ -35,10 +38,12 @@ void main() {
     setUp(() async {
       useRealHttp();
       requests = [];
+      queries = [];
       answer(HttpStatus.ok, {'titles': const [], 'version': 1});
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       server.listen((request) async {
         requests.add('${request.method} ${request.uri.path}');
+        queries.add(request.uri.queryParametersAll);
         final current = reply;
         if (current.delay > Duration.zero) {
           await Future<void>.delayed(current.delay);
@@ -238,11 +243,56 @@ void main() {
       );
     });
 
+    test('the server is told how long this device waits, in whole seconds, '
+        'and nothing else', () async {
+      await provider(budget: const Duration(seconds: 7, milliseconds: 900))
+          .suggest(type: 'movie', id: 'tt1');
+      expect(requests, ['GET /similar/movie/tt1']);
+      expect(queries.single, {
+        'wait': ['7'],
+      });
+      expect(similarWaitParameter, 'wait');
+
+      // A wait under a second would read as none at all: nothing is said,
+      // and the server allows what it does a caller that says nothing.
+      queries.clear();
+      await provider(budget: const Duration(milliseconds: 900))
+          .suggest(type: 'movie', id: 'tt1');
+      expect(queries.single, isEmpty);
+    });
+
+    test('the wait the app tells the server is one the server takes at its '
+        'word, under the name it reads', () {
+      // Two numbers and a name kept by hand, in two languages. A wait the
+      // server cuts short is an app still waiting after the server gave up.
+      final source = File('xtremio-xervice/functions/similar.js')
+          .readAsStringSync();
+      String declared(String pattern) {
+        final found = RegExp(pattern, multiLine: true).allMatches(source);
+        expect(found, hasLength(1), reason: pattern);
+        return found.single.group(1)!;
+      }
+
+      final longest = int.parse(declared(r'^const WAIT_MAX_SECONDS = (\d+);$'));
+      final silent = int.parse(declared(r'^const ASK_SECONDS = (\d+);$'));
+      final margin = int.parse(
+        declared(r'^const WAIT_MARGIN_SECONDS = (\d+);$'),
+      );
+      expect(declared(r"^const WAIT_PARAM = '(\w+)';$"), similarWaitParameter);
+      expect(similarBudget.inSeconds, lessThanOrEqualTo(longest));
+      expect(
+        similarBudget.inSeconds - margin,
+        greaterThan(silent),
+        reason: 'a wait that buys the model no more time is not worth saying',
+      );
+      expect(similarBudget, Duration(seconds: similarBudget.inSeconds));
+    });
+
     test('the default budget waits out a first ask of a title', () {
       // The first device to open a title waits while the server asks the
       // model; the row is late by design, so giving up early would only
       // fail every first ask.
-      expect(similarBudget, const Duration(seconds: 20));
+      expect(similarBudget, const Duration(seconds: 30));
       expect(XtremioSimilarTitles().budget, similarBudget);
       expect(
         XtremioSimilarTitles().base,

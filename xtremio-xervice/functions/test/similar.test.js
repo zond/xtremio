@@ -27,6 +27,12 @@ const {
   FACTS_SECONDS,
   FACTS_PASS_SECONDS,
   ASK_SECONDS,
+  askSeconds,
+  sameTitle,
+  WAIT_PARAM,
+  WAIT_MAX_SECONDS,
+  WAIT_MARGIN_SECONDS,
+  REQUEST_SECONDS,
   FALLBACK_SECONDS,
   STORE_SECONDS,
   CINEMETA_SECONDS,
@@ -298,13 +304,18 @@ function fakeRes() {
 const SECRETS = Object.fromEntries(Object.entries(KEYS)
     .map(([name, value]) => [name, {value: () => value}]));
 
-/** One request; resolves when the handler is done, background work and
- * all. `res.body` is what the viewer got. */
-async function get(d, id = ID, type = 'movie') {
+/** One request, with [query] as Express parses one; resolves when the
+ * handler is done, background work and all. `res.body` is what the viewer
+ * got. */
+async function get(d, id = ID, type = 'movie', query = {}) {
   const res = fakeRes();
-  await handler(SECRETS, () => d)({params: {type, id}}, res);
+  await handler(SECRETS, () => d)({params: {type, id}, query}, res);
   return res;
 }
+
+/** [get] from a caller that says it waits [seconds]. */
+const getWaiting = (d, seconds, id = ID) =>
+  get(d, id, 'movie', {[WAIT_PARAM]: String(seconds)});
 
 /** A document answered by another model. */
 function storeOld(db) {
@@ -1137,25 +1148,29 @@ const FALLBACK_ENDS = ASK_MS - STORE_SECONDS * 1000;
 /** What [service] was given, in [d]'s requests. */
 const given = (d, service) => d.gave.filter((g) => g.service === service);
 
-/** Every time limit in [d]'s first ask ends where its share does. */
-function assertInBudget(d) {
+/** Every time limit in [d]'s first ask ends where its share does, of a
+ * budget of [askMs]. */
+function assertInBudget(d, askMs = ASK_MS) {
+  const modelEnds = askMs - (FALLBACK_SECONDS + STORE_SECONDS) * 1000;
   for (const g of d.gave) {
     const ends = g.at + g.ms;
     if (g.service === 'cinemeta') {
       assert.ok(g.ms <= CINEMETA_SECONDS * 1000, `cinemeta ${g.ms}`);
     } else if (g.service === 'openai') {
-      assert.equal(ends, MODEL_ENDS, 'the model ends where its share does');
+      assert.equal(ends, modelEnds, 'the model ends where its share does');
     } else {
-      assert.equal(ends, FALLBACK_ENDS, 'the fallback ends at the budget');
+      assert.equal(ends, askMs - STORE_SECONDS * 1000,
+          'the fallback ends at the budget');
     }
-    assert.ok(ends <= ASK_MS);
+    assert.ok(ends <= askMs);
   }
-  assert.ok(d.clock.t - START <= ASK_MS,
-      `took ${d.clock.t - START} ms of ${ASK_MS}`);
+  assert.ok(d.clock.t - START <= askMs,
+      `took ${d.clock.t - START} ms of ${askMs}`);
 }
 
-test('the app waits twenty seconds, and a first ask is inside them', () => {
-  // `similarBudget` in the app.
+test('a caller that says nothing waits twenty seconds, and a first ask is '
+  + 'inside them', () => {
+  // `similarBudget` in the app's releases up to 0.1.40, which say nothing.
   assert.ok(ASK_SECONDS <= 20 - 2, 'two seconds for the road');
   assert.ok(FALLBACK_SECONDS >= 3, 'the fallback has time to answer');
   assert.ok(ASK_SECONDS - FALLBACK_SECONDS - STORE_SECONDS -
@@ -1297,25 +1312,180 @@ test('a request waiting on another\'s claim gives up inside the budget',
       assert.equal(d.asked, 0);
     }));
 
+// --- A caller that says how long it waits -----------------------------------
+
+test('a wait is a budget two seconds shorter, never under the silent '
+  + 'caller\'s and never past the longest', () => {
+  assert.equal(askSeconds('30'), 28);
+  assert.equal(askSeconds('21'), 19);
+  assert.equal(askSeconds(String(WAIT_MAX_SECONDS)),
+      WAIT_MAX_SECONDS - WAIT_MARGIN_SECONDS);
+  // A short wait is not a way to make the model give up early.
+  for (const short of ['0', '1', '10', '19', '20']) {
+    assert.equal(askSeconds(short), ASK_SECONDS, short);
+  }
+  // A long one holds an instance no longer than the longest.
+  for (const long of ['36', '60', '999']) {
+    assert.equal(askSeconds(long), WAIT_MAX_SECONDS - WAIT_MARGIN_SECONDS,
+        long);
+  }
+  // Anything but one run of digits is a caller that said nothing.
+  for (const odd of [undefined, null, '', ' 30', '30 ', '30.5', '3e1', '-30',
+    '+30', '0x1e', '30s', 'Infinity', '9999', 30, ['30', '30'], {a: '30'}]) {
+    assert.equal(askSeconds(odd), ASK_SECONDS, JSON.stringify(odd));
+  }
+});
+
+test('the longest first ask ends before its claim lapses and before the '
+  + 'function does', () => {
+  const longest = WAIT_MAX_SECONDS - WAIT_MARGIN_SECONDS;
+  assert.ok(longest > ASK_SECONDS);
+  // A claim that lapsed under an ask would let a second request ask too:
+  // two answers paid for one title.
+  assert.ok(longest < CLAIM_SECONDS, 'the claim outlasts the ask');
+  assert.ok(longest + 5 <= REQUEST_SECONDS, 'the function outlasts it too');
+  const index = fs.readFileSync(path.join(__dirname, '..', 'index.js'),
+      'utf8');
+  const timeouts = [...index.matchAll(
+      /exports\.similar = onRequest\(\s*\{[^}]*timeoutSeconds: ([^,\n]+),/g)];
+  assert.equal(timeouts.length, 1);
+  assert.equal(timeouts[0][1], 'require(\'./similar\').REQUEST_SECONDS');
+});
+
+test('a caller that waits thirty seconds gives the model the time a silent '
+  + 'one\'s ask would have run out of', quietly(async () => {
+  const takes = {cinemeta: 200, openai: 20000};
+  // Said nothing: the model is given up on, and the fallback answers.
+  const silent = deps(fakeDb(), []);
+  silent.takes = takes;
+  silent.fallback = [gemini('From Gemini')];
+  assert.equal((await get(silent)).body.model, FALLBACK_MODEL);
+  assertInBudget(silent);
+
+  const db = fakeDb();
+  const d = deps(db, [luna('Ida')]);
+  d.takes = takes;
+  const res = await getWaiting(d, 30);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.model, MODEL);
+  assert.equal(d.fellBack, 0);
+  const [model] = given(d, 'openai');
+  assert.equal(model.at + model.ms, 28000 - 4500);
+  assertInBudget(d, 28000);
+  assert.equal(db.docs.get(DOC).model, MODEL);
+}));
+
+test('a model too slow for a thirty-second wait still leaves the fallback '
+  + 'its share, inside the wait', quietly(async () => {
+  const db = fakeDb();
+  const d = deps(db, []);
+  d.wiki = wikiKnows;
+  d.takes = {cinemeta: 3900, wiki: 900, openai: 60000, gemini: 3900};
+  d.fallback = [gemini('From Gemini')];
+  const res = await getWaiting(d, 30);
+  assert.equal(res.body.model, FALLBACK_MODEL);
+  const [fallback] = given(d, 'gemini');
+  assert.equal(fallback.at, 23500);
+  assert.equal(fallback.ms, FALLBACK_SECONDS * 1000);
+  assertInBudget(d, 28000);
+  assert.ok(d.clock.t - START <= 28000);
+}));
+
+test('a wait changes nothing that is stored, counted or cached',
+    async () => {
+      const [silent, waiting] = [fakeDb(), fakeDb()];
+      const a = deps(silent, [luna('Ida')]);
+      const b = deps(waiting, [luna('Ida')]);
+      const [plain, hinted] = [await get(a), await getWaiting(b, 30)];
+      assert.deepEqual(hinted.body, plain.body);
+      assert.deepEqual(hinted.headers, plain.headers);
+      // The same documents under the same names, with the same in them.
+      assert.deepEqual([...waiting.docs.keys()].sort(),
+          [...silent.docs.keys()].sort());
+      assert.ok(waiting.docs.has(DOC));
+      for (const [name, doc] of waiting.docs) {
+        assert.deepEqual(doc, silent.docs.get(name), name);
+        assert.doesNotMatch(JSON.stringify(doc), /wait/);
+      }
+      assert.equal(waiting.docs.get(`similarAsks/${day(b)}`).n, 1);
+      // And the model is asked the same, at the same place.
+      const asks = (d) => d.calls.map((c) => [c.url, c.init?.body]);
+      assert.deepEqual(asks(b), asks(a));
+      // A stored answer is read as fast whatever the caller says.
+      const read = await getWaiting(b, 30);
+      assert.deepEqual(read.body, plain.body);
+      assert.equal(b.asked, 1);
+    });
+
+test('a request waiting on another\'s claim gives up inside the wait it '
+  + 'said', quietly(async () => {
+  const db = fakeDb();
+  const d = deps(db, []);
+  db.docs.set(DOC, {status: 'pending', claimedAt: START});
+  d.sleep = async (ms) => {
+    d.clock.t += ms;
+    db.docs.set(DOC, {status: 'pending', claimedAt: d.clock.t});
+  };
+  const res = await getWaiting(d, 30);
+  assert.equal(res.statusCode, 503);
+  const waited = d.clock.t - START;
+  assert.ok(waited > ASK_MS && waited <= 28000 + 1000, `waited ${waited}`);
+  assert.equal(d.asked, 0);
+}));
+
+test('a caller that hangs up does not stop the ask: the answer is stored '
+  + 'for the next one', async () => {
+  const {EventEmitter} = require('node:events');
+  const db = fakeDb();
+  const d = deps(db, []);
+  const req = Object.assign(new EventEmitter(),
+      {params: {type: 'movie', id: ID}, query: {[WAIT_PARAM]: '30'}});
+  const res = Object.assign(new EventEmitter(), fakeRes());
+  let signal;
+  d.model = () => {
+    // The caller goes while the model is being asked.
+    signal = d.calls.at(-1).init.signal;
+    req.emit('aborted');
+    req.emit('close');
+    res.emit('close');
+    return luna('Ida');
+  };
+  await handler(SECRETS, () => d)(req, res);
+  assert.equal(signal.aborted, undefined, 'the model\'s request is left be');
+  assert.equal(db.docs.get(DOC).status, 'ready');
+  assert.equal(db.docs.get(DOC).model, MODEL);
+  // The next request, from anybody, is a read.
+  const next = await get(d);
+  assert.equal(next.statusCode, 200);
+  assert.equal(next.body.titles[0].title, 'Ida');
+  assert.equal(d.asked, 1);
+});
+
 // --- Which ids are titles ---------------------------------------------------
 
 const claim = (id) => ({rank: 'normal', mainsnak: {snaktype: 'value',
   datavalue: {value: {id}}}});
 
-/** A Wikidata whose item for every id is an instance of [kinds]. */
-function wikiOfKind(...kinds) {
+/**
+ * A Wikidata whose item for every id is an instance of [kinds], called
+ * [name] in English when one is given, with an article called [article].
+ */
+function wikiItem(kinds, {name, article = 'An Article'} = {}) {
   const answers = {
     search: {query: {search: [{title: 'Q7'}]}},
     entity: {entities: {Q7: {
       claims: {P31: kinds.map(claim), P161: [claim('Q9')]},
-      sitelinks: {enwiki: {title: 'An Article'}},
+      sitelinks: {enwiki: {title: article}},
+      ...(name ? {labels: {en: {value: name}}} : {}),
     }}},
     labels: {entities: {Q9: {labels: {en: {value: 'Lead Actor'}}}}},
-    lead: {query: {pages: [{title: 'An Article',
+    lead: {query: {pages: [{title: article,
       extract: 'It is about a ferry.'}]}},
   };
   return (url) => response(200, answers[wikiKind(url)]);
 }
+
+const wikiOfKind = (...kinds) => wikiItem(kinds);
 
 const EPISODE = 'Q21191270';
 const SEASON = 'Q3464665';
@@ -1370,6 +1540,101 @@ test('an item of the kind asked for, or of both, or of neither, is '
     assert.match(sent(d).input, /Summary: It is about a ferry\./);
   }
 });
+
+test('an item of the other kind is passed over only when Cinemeta\'s '
+  + 'entry is the id\'s own and is called the same', quietly(async () => {
+  const live = {name: 'Skyscraper Live', releaseInfo: '2026'};
+  const ask = async (meta, wiki, type = 'movie') => {
+    const db = fakeDb();
+    const d = deps(db, [luna('Ida')]);
+    d.meta = meta;
+    d.wiki = wiki;
+    const res = await get(d, ID, type);
+    assert.equal(db.docs.has(`similar/${STORE}_${type}_${ID}`),
+        res.statusCode === 200);
+    assert.equal(d.asked, res.statusCode === 200 ? 1 : 0);
+    return [res.statusCode, d, res.body.error];
+  };
+  // A film to Cinemeta, a television series to Wikidata, one name.
+  const series = wikiItem([SERIES_KIND], {name: 'Skyscraper Live'});
+  const [status, d] = await ask(cinemeta(live), series);
+  assert.equal(status, 200);
+  assert.match(sent(d).input, /Skyscraper Live \(2026\)/);
+  assert.match(sent(d).input, /Summary: It is about a ferry\./);
+  // The name can be the article's, less the bracket that tells it apart.
+  assert.equal((await ask(cinemeta(live), wikiItem([SERIES_KIND],
+      {article: 'Skyscraper Live (TV programme)'})))[0], 200);
+  // The other way round too.
+  assert.equal((await ask(cinemeta(live), wikiItem([FILM_KIND],
+      {name: 'Skyscraper Live'}), 'series'))[0], 200);
+
+  // Another title's name under the id: not that title.
+  assert.equal((await ask(cinemeta({name: 'Mirror', releaseInfo: '1975'}),
+      wikiItem([SERIES_KIND], {name: 'Breaking Bad'})))[0], 404);
+  // The same name, and an entry that does not carry the id as its own:
+  // refused for its kind, as any item of the other kind is.
+  const [refused, , why] = await ask(unvouched(live), series);
+  assert.deepEqual([refused, why], [404, 'not a film or a series']);
+  // An item with no name at all agrees with nothing.
+  assert.equal((await ask(cinemeta(live),
+      wikiItem([SERIES_KIND], {article: ''})))[0], 404);
+  // An episode or a season is refused whatever it is called.
+  for (const kind of [EPISODE, SEASON]) {
+    assert.equal((await ask(cinemeta(live),
+        wikiItem([kind], {name: 'Skyscraper Live'})))[0], 404, kind);
+  }
+}));
+
+test('two names are one title\'s when their letters and digits are',
+    () => {
+      for (const [name, names] of [
+        ['Skyscraper Live', ['Skyscraper Live']],
+        ['skyscraper live', ['Something else', 'Skyscraper Live']],
+        ['Skyscraper: Live!', ['Skyscraper Live']],
+        ['Skyscraper Live', ['Skyscraper Live (2026 TV programme)']],
+        ['Am\u00e9lie', ['Ame\u0301lie']],
+        ['\u5343\u3068\u5343\u5c0b', ['\u5343\u3068\u5343\u5c0b']],
+        ['Se7en', ['Se7en (film)']],
+      ]) {
+        assert.equal(sameTitle(name, names), true, name);
+      }
+      for (const [name, names] of [
+        ['Mirror', ['Breaking Bad']],
+        ['Skyscraper', ['Skyscraper Live']],
+        ['Skyscraper Live', []],
+        ['Skyscraper Live', undefined],
+        ['Skyscraper Live', 'Skyscraper Live'],
+        ['Skyscraper Live', [null, 7, '']],
+        ['', ['']],
+        ['!!!', ['???']],
+        [undefined, [undefined]],
+        // A bracket is dropped from the end only: in a name it is the name.
+        ['(500) Days of Summer', ['Days of Summer']],
+      ]) {
+        assert.equal(sameTitle(name, names), false, JSON.stringify(name));
+      }
+    });
+
+test('real titles, as Cinemeta and Wikidata had them: specials and '
+  + 'concerts are answered, and a series\' id asked for as a film is not',
+quietly(async () => {
+  // `fixtures/wiki-kinds.json`: what each answered on the day it says.
+  const real = JSON.parse(fixture('wiki-kinds.json'));
+  assert.ok(real.asked.filter((a) => a.answered).length >= 5);
+  assert.ok(real.asked.filter((a) => !a.answered).length >= 4);
+  for (const asked of real.asked) {
+    const item = real.titles.find((t) => t.imdb === asked.imdb);
+    const kinds = item.claims.P31.map((c) => c.mainsnak.datavalue.value.id);
+    const d = deps(fakeDb(), [luna('Ida')]);
+    d.meta = response(200, {meta: {id: asked.imdb, releaseInfo: '2000',
+      ...asked.cinemeta}});
+    d.wiki = wikiItem(kinds, {name: item.name});
+    const res = await get(d, asked.imdb, asked.type);
+    assert.equal(res.statusCode, asked.answered ? 200 : 404,
+        `${asked.type}/${asked.imdb}: ${asked.note}`);
+    assert.equal(d.asked, asked.answered ? 1 : 0, asked.note);
+  }
+}));
 
 test('an id Cinemeta does not vouch for needs Wikidata\'s word',
     quietly(async () => {

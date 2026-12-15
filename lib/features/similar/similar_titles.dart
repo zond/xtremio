@@ -13,13 +13,24 @@ import '../../core/core.dart';
 
 /// How long one ask is allowed to take.
 ///
-/// Twenty seconds, which is long for a request and deliberate: the first device
+/// Thirty seconds, which is long for a request and deliberate: the first device
 /// to open a title is the one that waits while the server asks the model, and
 /// every device after it reads a stored answer in a fraction of that. The row
 /// is late by design, since it appears under a Details screen that is already
 /// usable. So waiting costs the viewer nothing, and abandoning early would only
 /// make the first ask of every title fail.
-const Duration similarBudget = Duration(seconds: 20);
+///
+/// The server is told this number with every ask ([similarWaitParameter]),
+/// and gives its model what the wait leaves. It was twenty seconds until
+/// 0.1.40, and the model ran out of its share of those in about one first
+/// ask in five. The server takes no wait longer than its `WAIT_MAX_SECONDS`
+/// at its word, and `test/features/similar/similar_provider_test.dart` holds
+/// this one inside that.
+const Duration similarBudget = Duration(seconds: 30);
+
+/// The query parameter the server reads the wait from, in whole seconds:
+/// `WAIT_PARAM` in `xtremio-xervice/functions/similar.js`.
+const String similarWaitParameter = 'wait';
 
 /// Where suggestions come from.
 ///

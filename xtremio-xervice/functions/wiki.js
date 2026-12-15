@@ -273,6 +273,9 @@ const KINDS = {
   ],
 };
 
+/** The most of an item's name that is kept: longer is no title's. */
+const NAME_CHARS = 200;
+
 /** How much of the lead is sent, and how many of the cast, as the bench. */
 const LEAD_CHARS = 900;
 
@@ -574,8 +577,11 @@ function kindOf(entity) {
 
 /**
  * The record of [type] title [entity], a Wikidata item: `{qid, kind,
- * article, lead, year, fields}`. `kind` is [kindOf], which a reader
- * checks against the kind it asked about. `fields` is the lines the
+ * name, article, lead, year, fields}`. `kind` is [kindOf], which a reader
+ * checks against the kind it asked about. `name` is the item's English
+ * name, or its name for every language, `null` when it has neither: what
+ * a reader that doubts the kind
+ * compares with the name it knows the title by. `fields` is the lines the
  * facts are written as, `[{k, v}]`, in the bench's order (`wikidata_lines`): the year first
  * published, the genres and the running time, then each statement in
  * [FILM_ITEMS]. A series counts its year from its first broadcast (P580)
@@ -607,9 +613,12 @@ function recordOf(type, qid, entity, labels, lead, lang = 'en',
         .map(([label, prop]) => [label, named(prop)]),
   ];
   const article = entity?.sitelinks?.enwiki?.title;
+  const name = [entity?.labels?.en?.value, entity?.labels?.mul?.value]
+      .find((value) => typeof value === 'string' && value.trim());
   return {
     qid,
     kind: kindOf(entity),
+    name: name ? name.trim().slice(0, NAME_CHARS) : null,
     article: typeof article === 'string' && article ? article : null,
     lead: typeof lead === 'string' ? lead : '',
     // The Wikipedia the lead is from, when it is not the English one.
@@ -719,12 +728,18 @@ async function qidOf(deps, id, deadline) {
   return typeof title === 'string' && /^Q\d+$/.test(title) ? title : null;
 }
 
-/** Item [qid]'s statements and its links to every Wikipedia. */
+/**
+ * Item [qid]'s statements, its links to every Wikipedia and its name: the
+ * English one, and the one Wikidata keeps for every language at once
+ * (`mul`), which is where a name spelled the same everywhere is kept and
+ * then often nowhere else (Heat, read 2026-12-15).
+ */
 async function entityOf(deps, qid, deadline) {
   const answer = await get(deps, WIKIDATA, {
     action: 'wbgetentities',
     ids: qid,
-    props: 'claims|sitelinks',
+    props: 'claims|sitelinks|labels',
+    languages: 'en|mul',
     format: 'json',
   }, deadline);
   return answer?.entities?.[qid] ?? {};
@@ -841,7 +856,10 @@ async function titleFor(deps, type, id, {seconds = SECONDS} = {}) {
   const data = doc.exists ? doc.data() : null;
   const at = now();
   const stored = data && typeof data.fetchedAt === 'number' ? data : null;
-  if (stored && at < stored.fetchedAt + lifetime(stored.record, at)) {
+  // A record kept before records held the item's name is fetched again,
+  // as an old one is: a reader needs the name to settle a doubted kind.
+  const whole = !stored?.record || 'name' in stored.record;
+  if (stored && whole && at < stored.fetchedAt + lifetime(stored.record, at)) {
     return stored.record ?? null;
   }
   const until = limit.exists ? limit.data().until ?? 0 : 0;

@@ -638,7 +638,12 @@ const SIMILAR_SECRETS = [OPENAI_API_KEY, GEMINI_API_KEY];
 const similarApp = express();
 mountSimilar(similarApp, SIMILAR_KEYS);
 exports.similar = onRequest(
-    {secrets: SIMILAR_SECRETS, region: 'europe-west1', timeoutSeconds: 60},
+    {
+      secrets: SIMILAR_SECRETS,
+      region: 'europe-west1',
+      // Longer than the longest first ask (`similar.js`, [askSeconds]).
+      timeoutSeconds: require('./similar').REQUEST_SECONDS,
+    },
     similarApp,
 );
 

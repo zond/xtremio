@@ -29,8 +29,18 @@
  * So Cinemeta's entry must say the kind that was asked for, and one of
  * two must agree that the id is that title's: the entry's own `imdb_id`,
  * or the Wikidata item with that IMDb id being a film or a series as
- * asked. An item that is an episode, a season or the other kind is
- * refused whatever Cinemeta says.
+ * asked. An item that is an episode or a season is refused whatever
+ * Cinemeta says.
+ *
+ * An item of the other kind is refused too, with one exception. Cinemeta
+ * lists a live special or a concert as a film where Wikidata calls it a
+ * television series, and that is the same title under two words. So the
+ * item's kind is passed over when Cinemeta's entry carries the id as its
+ * own `imdb_id` and is called what the item is called ([sameTitle]). Both
+ * are needed. Read on 2026-12-15, Cinemeta answered a series' id asked for
+ * as a film with the series' own name and no `imdb_id` (Game of Thrones),
+ * and another with the id as `imdb_id` under a film's name (Breaking Bad's
+ * as "Mirror", 1975): neither is that film.
  *
  * **The question carries the title's facts.** A model told only the name
  * of a film it has never met answers about another film, the one the
@@ -54,13 +64,30 @@
  * answer is stored as the fallback's, which makes it another model's
  * answer, and so it is re-asked by itself (below).
  *
- * **One budget of time for a first ask.** The app waits twenty seconds
- * (`similarBudget`). Everything a first ask does is inside
- * [ASK_SECONDS] of the request arriving: the claim in Firestore,
+ * **One budget of time for a first ask.** Everything a first ask does is
+ * inside it, counted from the request arriving: the claim in Firestore,
  * Cinemeta, the facts, [MODEL], the fallback and the write. The last
  * [FALLBACK_SECONDS] are the fallback's, so [MODEL] has what is left
  * before them once Cinemeta and the facts have answered: slow facts
  * shorten the model's wait, never the viewer's.
+ *
+ * **The caller says how long it waits.** `?wait=30` is a caller that
+ * gives up after thirty seconds (`similarBudget` in the app), and its
+ * budget is that less [WAIT_MARGIN_SECONDS] for the road ([askSeconds]).
+ * A caller that says nothing has [ASK_SECONDS]: the app's releases up to
+ * 0.1.40 wait twenty seconds and say nothing. Measured on the day this
+ * was deployed, [MODEL] ran out of the twelve seconds that left it in 4
+ * of 18 first asks, and its answers that did land took up to 11.7. A
+ * wait only ever lengthens the budget, and no further than
+ * [WAIT_MAX_SECONDS]: a short one would be a way to make [MODEL] give up
+ * and the fallback answer, which is two answers paid for where one was
+ * asked. Nothing else about the request changes with it. It is not part
+ * of what is stored or of the name it is stored under.
+ *
+ * **A caller that hangs up does not stop the ask.** The handler does not
+ * listen for the connection closing, so the answer is still written and
+ * the next request for the title reads it. That relies on the platform
+ * leaving the instance its CPU until the handler has answered.
  *
  * **There is no "ask again".** A re-ask anybody could send would re-bill
  * any title without end, and would replace the answer for everybody
@@ -140,17 +167,35 @@ const GEMINI =
 
 /**
  * How long a first ask may take in all, from the request arriving to its
- * answer written. The app gives up after twenty seconds (`similarBudget`);
- * the rest is the road there and back.
+ * answer written, for a caller that does not say how long it waits. The
+ * app's releases up to 0.1.40 are that caller: they give up after twenty
+ * seconds, and the rest is the road there and back.
  */
 const ASK_SECONDS = 18;
 
 /**
- * The end of [ASK_SECONDS] kept for [FALLBACK_MODEL], which answers in two
- * or three seconds, and after it for writing the answer down. [MODEL] is
- * given up on when only these are left, so its wait is [ASK_SECONDS] less
- * both, less what Cinemeta and the facts took: 13.5 seconds when they
- * took none and about 12 as a rule (its median answer is 7.5).
+ * The query parameter a caller says its wait in, in whole seconds, the
+ * longest wait taken at its word, and what of a wait is the road's
+ * ([askSeconds]).
+ */
+const WAIT_PARAM = 'wait';
+const WAIT_MAX_SECONDS = 35;
+const WAIT_MARGIN_SECONDS = 2;
+
+/**
+ * How long the function may run, which `index.js` sets. Longer than any
+ * first ask, the wait on another's claim included.
+ */
+const REQUEST_SECONDS = 60;
+
+/**
+ * The end of a first ask's budget kept for [FALLBACK_MODEL], which answers
+ * in two or three seconds, and after it for writing the answer down.
+ * [MODEL] is given up on when only these are left, so its wait is the
+ * budget less both, less what Cinemeta and the facts took. Of
+ * [ASK_SECONDS] that is 13.5 seconds when they took none and about 12 as
+ * a rule. Of a thirty-second wait's budget it is 23.5 and about 22. Its
+ * median answer is 7.5.
  */
 const FALLBACK_SECONDS = 4;
 const STORE_SECONDS = 0.5;
@@ -261,6 +306,18 @@ const CLAIM_SECONDS = 60;
 
 const TYPES = {movie: 'film', series: 'series'};
 const ID = /^tt\d{1,12}$/;
+
+/**
+ * How long a first ask may take for a caller whose `wait` parameter is
+ * [wait]: that many seconds less [WAIT_MARGIN_SECONDS], never under
+ * [ASK_SECONDS] and never for a wait past [WAIT_MAX_SECONDS]. Anything
+ * but one run of digits is a caller that said nothing. Pure.
+ */
+function askSeconds(wait) {
+  if (typeof wait !== 'string' || !/^\d{1,3}$/.test(wait)) return ASK_SECONDS;
+  const said = Math.min(Number(wait), WAIT_MAX_SECONDS);
+  return Math.max(ASK_SECONDS, said - WAIT_MARGIN_SECONDS);
+}
 
 const SYSTEM =
   'You recommend films and television. Real, released titles only. ' +
@@ -453,10 +510,11 @@ function subjectIn(meta) {
 
 /**
  * The sources a question's facts can come from, by the name [FACTS_FROM]
- * and a stored answer know each by. Each answers `{text, kind, year}`
- * about [type]/[id]: the facts as text, `''` when it has none; which kind
- * of title the source says the id is (`'movie'`, `'series'`, `'episode'`)
- * when it says; and the title's year when it knows. It throws when it
+ * and a stored answer know each by. Each answers `{text, kind, names,
+ * year}` about [type]/[id]: the facts as text, `''` when it has none;
+ * which kind of title the source says the id is (`'movie'`, `'series'`,
+ * `'episode'`) when it says, and what it calls that title; and the
+ * title's year when it knows. It throws when it
  * could not be asked. [seconds] is how long it may take.
  *
  * This is the one place another source goes: a web search for the titles
@@ -469,6 +527,9 @@ const SOURCES = {
     return {
       text: wiki.factsText(record),
       kind: record?.kind ?? null,
+      // What the item is called, for [sameTitle].
+      names: [record?.name, record?.article]
+          .filter((name) => typeof name === 'string' && name),
       year: record?.year ?? null,
       // Which Wikipedia the lead is from, when not the English one.
       lang: record?.lead && record?.lang ? record.lang : null,
@@ -482,12 +543,13 @@ const SOURCES = {
  * that source's name. With none, `{text: '', from: false}`: the title is
  * asked about by name alone, and `failed` says a source could not be
  * asked, or that there was no time to ask one. `kind` is the first any
- * source gave. A source that fails is passed over; it logs its own
- * failure.
+ * source gave, and `names` what that source calls the title. A source
+ * that fails is passed over; it logs its own failure.
  */
 async function factsFor(deps, type, id, seconds, sources = FACTS_FROM) {
   let failed = false;
   let kind = null;
+  let names = [];
   const until = deps.now() + seconds * 1000;
   for (const source of sources) {
     if (!Object.hasOwn(SOURCES, source)) continue;
@@ -498,10 +560,14 @@ async function factsFor(deps, type, id, seconds, sources = FACTS_FROM) {
     }
     try {
       const found = await SOURCES[source](deps, type, id, left);
-      kind = kind ?? found.kind ?? null;
+      if (kind == null && found.kind) {
+        kind = found.kind;
+        names = found.names ?? [];
+      }
       if (found.text) {
         return {
-          text: found.text, from: source, kind, year: found.year ?? null,
+          text: found.text, from: source, kind, names,
+          year: found.year ?? null,
           ...(found.lang ? {lang: found.lang} : {}),
         };
       }
@@ -509,7 +575,27 @@ async function factsFor(deps, type, id, seconds, sources = FACTS_FROM) {
       failed = true;
     }
   }
-  return {text: '', from: false, kind, ...(failed ? {failed: true} : {})};
+  return {text: '', from: false, kind, names,
+    ...(failed ? {failed: true} : {})};
+}
+
+/**
+ * [name] as two sources' spellings of one title are compared: without a
+ * closing bracket, which a Wikipedia article's name ends in to tell it
+ * from its namesakes, and then its letters and digits alone, in lower
+ * case.
+ */
+function plainName(name) {
+  if (typeof name !== 'string') return '';
+  return name.replace(/\s*\([^()]*\)\s*$/, '').normalize('NFKD')
+      .toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+}
+
+/** Whether [name] is, letter for letter, one of [names]. Pure. */
+function sameTitle(name, names) {
+  const plain = plainName(name);
+  return plain !== '' && (Array.isArray(names) ? names : [])
+      .some((other) => plainName(other) === plain);
 }
 
 /** The longest title and reason kept: longer is not what was asked for. */
@@ -682,9 +768,10 @@ async function askGemini(deps, key, text, seconds) {
  * `factsFailed` when that was a failure to fetch). `recent` marks a title
  * from this year or the last that was described.
  *
- * Refuses (404, `notATitle`) an id a source says is an episode, a season
- * or the other kind, and an id nothing confirms as the title's: see
- * "Which ids are titles" in the header.
+ * Refuses (404, `notATitle`) an id a source says is an episode or a
+ * season, one it says is the other kind unless Cinemeta's entry is the
+ * id's own and is called the same, and an id nothing confirms as the
+ * title's: see "Which ids are titles" in the header.
  */
 async function askAbout(deps, keys, type, id, {deadline, fallback,
   factsSeconds = FACTS_SECONDS, sources = FACTS_FROM, spend,
@@ -695,10 +782,13 @@ async function askAbout(deps, keys, type, id, {deadline, fallback,
       Math.min(CINEMETA_SECONDS, left()));
   const facts = await factsFor(deps, type, id,
       Math.min(factsSeconds, left() - forModels - MODEL_MIN_SECONDS), sources);
-  if (facts.kind && facts.kind !== type) {
+  const vouched = meta.imdb_id === id;
+  const otherKind = Boolean(facts.kind) && facts.kind !== type;
+  if (facts.kind === 'episode' ||
+      (otherKind && !(vouched && sameTitle(meta.name, facts.names)))) {
     throw notATitle(404, 'not a film or a series');
   }
-  if (meta.imdb_id !== id && facts.kind !== type) {
+  if (!vouched && facts.kind !== type) {
     // Nothing says the id is this title's. A source that could not be
     // asked may yet say so: that is a failure and not an answer.
     if (facts.failed) throw new Refusal(503, 'title not confirmed yet');
@@ -860,9 +950,9 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * for rather than asked again: two devices opening a new title at once pay
  * for one call.
  *
- * A first ask has [ASK_SECONDS] from here, the wait on another's claim
- * included, and is refused (503, `retryAfter`) once the day's
- * [FIRST_ASK_CAP] is spent.
+ * A first ask has [seconds] from here ([askSeconds]), the wait on
+ * another's claim included, and is refused (503, `retryAfter`) once the
+ * day's [FIRST_ASK_CAP] is spent.
  *
  * Answers `{titles, model, version, stale}`: the list, who gave it and to
  * which question. `stale` is an answer that is not
@@ -873,11 +963,11 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * Firestore, `fetch`, `Date.now` and a delay, each a parameter so a test
  * can stand in for it.
  */
-async function answerFor(deps, keys, type, id) {
+async function answerFor(deps, keys, type, id, {seconds = ASK_SECONDS} = {}) {
   const {db, now} = deps;
   const ref = db.collection('similar').doc(docId(type, id));
   // Everything below is inside this, the claim included.
-  const deadline = now() + ASK_SECONDS * 1000;
+  const deadline = now() + seconds * 1000;
   for (;;) {
     const claimed = await db.runTransaction(async (tx) => {
       const at = now();
@@ -1114,7 +1204,8 @@ function handler(keys, deps) {
     const d = deps();
     let result;
     try {
-      result = await answerFor(d, valuesOf(keys), type, id);
+      result = await answerFor(d, valuesOf(keys), type, id,
+          {seconds: askSeconds(req.query?.[WAIT_PARAM])});
     } catch (error) {
       const status = error instanceof Refusal ? error.status : 500;
       // Never kept at the edge: a failure is not the answer.
@@ -1174,6 +1265,12 @@ module.exports = {
   FACTS_SECONDS,
   FACTS_PASS_SECONDS,
   ASK_SECONDS,
+  askSeconds,
+  sameTitle,
+  WAIT_PARAM,
+  WAIT_MAX_SECONDS,
+  WAIT_MARGIN_SECONDS,
+  REQUEST_SECONDS,
   FALLBACK_SECONDS,
   STORE_SECONDS,
   CINEMETA_SECONDS,

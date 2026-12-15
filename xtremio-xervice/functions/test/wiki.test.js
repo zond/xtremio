@@ -176,7 +176,9 @@ test('four requests, each saying what asks and nothing else', async () => {
   assert.equal(entity.get('ids'), QID);
   // Every Wikipedia's link is asked for, not the English one's alone.
   assert.equal(entity.get('sitefilter'), null);
-  assert.equal(entity.get('props'), 'claims|sitelinks');
+  // And the item's English name, in the same request.
+  assert.equal(entity.get('props'), 'claims|sitelinks|labels');
+  assert.equal(entity.get('languages'), 'en|mul');
   const lead = new URL(d.calls.find((c) => c.kind === 'lead').url);
   assert.equal(lead.searchParams.get('titles'), 'The Salt Road (2018 film)');
   assert.equal(lead.searchParams.get('exintro'), '1');
@@ -687,6 +689,76 @@ test('a record carries its item\'s kind', async () => {
       'movie', ID);
   assert.equal(none.kind, null);
 });
+
+/** [answers] with the item named [name] in English, or in [language]. */
+function called(answers, name, language = 'en') {
+  const entity = structuredClone(answers.entity);
+  entity.entities.Q5.labels = {[language]: {value: name}};
+  return {...answers, entity};
+}
+
+test('a record carries its item\'s English name, or none', async () => {
+  const film = about({}, {}, 'Skyscraper (2026 film)', 'A film.');
+  const named = await titleFor(deps(called(film, '  Skyscraper Live ')),
+      'movie', ID);
+  assert.equal(named.name, 'Skyscraper Live');
+  assert.equal(named.article, 'Skyscraper (2026 film)');
+  // A name kept once for every language is the name where no English one
+  // is, and the English one comes first where both are.
+  const every = await titleFor(deps(called(film, 'Heat', 'mul')),
+      'movie', ID);
+  assert.equal(every.name, 'Heat');
+  const both = called(film, 'Skyscraper Live');
+  both.entity.entities.Q5.labels.mul = {value: 'Wolkenkratzer Live'};
+  assert.equal((await titleFor(deps(both), 'movie', ID)).name,
+      'Skyscraper Live');
+  const blank = called(film, '  ');
+  blank.entity.entities.Q5.labels.mul = {value: 'Heat'};
+  assert.equal((await titleFor(deps(blank), 'movie', ID)).name, 'Heat');
+  // Another language's name is not asked for and not taken.
+  assert.equal((await titleFor(deps(called(film, 'Hitze', 'de')),
+      'movie', ID)).name, null);
+  // No English name, or something that is not one: none, said as none.
+  for (const name of [undefined, '', '   ', 7, {value: 'x'}]) {
+    const record = await titleFor(deps(called(film, name)), 'movie', ID);
+    assert.equal(record.name, null, JSON.stringify(name));
+  }
+  // A name longer than any title's is cut.
+  const long = await titleFor(deps(called(film, 'x'.repeat(900))),
+      'movie', ID);
+  assert.equal(long.name.length, 200);
+});
+
+test('a record kept before records held a name is fetched again',
+    async () => {
+      const db = fakeDb();
+      const answers = called(about({P577: [time('+2018-05-01T00:00:00Z')]},
+          {}, 'Some Film', 'Some film is a film.'), 'Some Film');
+      const first = deps(answers, db);
+      const record = await titleFor(first, 'movie', ID);
+      // As a deploy before this one stored it: everything but the name.
+      const old = structuredClone(db.docs.get(`wiki/movie_${ID}`));
+      delete old.record.name;
+      db.docs.set(`wiki/movie_${ID}`, old);
+      const d = deps(answers, db);
+      d.clock.t = START + DAY;
+      assert.deepEqual(await titleFor(d, 'movie', ID), record);
+      assert.ok(d.calls.length > 0, 'asked again');
+      assert.equal(db.docs.get(`wiki/movie_${ID}`).record.name, 'Some Film');
+      // One with a name, or with the name it has none, is not.
+      const again = deps(answers, db);
+      again.clock.t = START + 2 * DAY;
+      await titleFor(again, 'movie', ID);
+      assert.equal(again.calls.length, 0);
+      // A title Wikidata has no item for is not asked about again either.
+      const none = fakeDb();
+      const nothing = deps({search: {query: {search: []}}}, none);
+      assert.equal(await titleFor(nothing, 'movie', ID), null);
+      const asked = nothing.calls.length;
+      nothing.clock.t = START + DAY;
+      assert.equal(await titleFor(nothing, 'movie', ID), null);
+      assert.equal(nothing.calls.length, asked);
+    });
 
 // --- A lead that is not the title's own article ----------------------------
 

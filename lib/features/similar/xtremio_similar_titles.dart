@@ -1,12 +1,13 @@
 /// [SimilarTitlesProvider] over the xtremio-xervice server's `/similar`.
 ///
-/// One `GET {base}/similar/{type}/{id}`, answered with
+/// One `GET {base}/similar/{type}/{id}?wait={seconds}`, answered with
 /// `{"titles":[{"title","year","kind","why"}, …], "version": 2}`, where the
 /// version is that of the question the titles answer. The server
 /// (`xtremio-xervice/functions/similar.js`) holds the model keys, builds the
 /// question from what the catalogues hold for the id, and keeps the first
-/// answer for a title for everybody. So nothing is sent from here but a type
-/// and an id, and there is nothing secret in this file or in the request.
+/// answer for a title for everybody. So nothing is sent from here but a type,
+/// an id and how long this device waits for the answer, and there is nothing
+/// secret in this file or in the request.
 ///
 /// Every failure comes back as a [SimilarTrouble] rather than an exception
 /// to print, so a log read a week later can say *the server was busy with
@@ -33,7 +34,8 @@ final class XtremioSimilarTitles implements SimilarTitlesProvider {
   final Uri base;
 
   /// The whole ask. Past it the request is abandoned and the socket closed
-  /// under it.
+  /// under it. The server is told it, in whole seconds, so that it spends
+  /// the wait on its model and still answers inside it.
   final Duration budget;
 
   @override
@@ -72,6 +74,12 @@ final class XtremioSimilarTitles implements SimilarTitlesProvider {
         type,
         id,
       ],
+      // A wait under a second is no wait to tell the server of: it would
+      // read as zero. The server then allows what it does a caller that
+      // says nothing.
+      queryParameters: budget.inSeconds > 0
+          ? {similarWaitParameter: '${budget.inSeconds}'}
+          : null,
     );
     final request = await client.getUrl(url);
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');

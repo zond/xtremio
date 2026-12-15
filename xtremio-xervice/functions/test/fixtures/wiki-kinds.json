@@ -285,6 +285,153 @@
      }
     ]
    }
+  },
+  {
+   "qid": "Q137883812",
+   "imdb": "tt38598912",
+   "name": "Skyscraper Live",
+   "kind": "series",
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "id": "Q5398426"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "qid": "Q1393337",
+   "imdb": "tt0059026",
+   "name": "A Charlie Brown Christmas",
+   "kind": null,
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "id": "Q123126551"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "qid": "Q122160859",
+   "imdb": "tt28814949",
+   "name": "Taylor Swift: The Eras Tour",
+   "kind": "movie",
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "id": "Q11424"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "qid": "Q583407",
+   "imdb": "tt0067023",
+   "name": "Duel",
+   "kind": "movie",
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "id": "Q11424"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "qid": "Q48741246",
+   "imdb": "tt7366338",
+   "name": "Chernobyl",
+   "kind": "series",
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "id": "Q1259759"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "qid": "Q15015260",
+   "imdb": "tt2301451",
+   "name": "Ozymandias",
+   "kind": "episode",
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "id": "Q21191270"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "qid": "Q23572",
+   "imdb": "tt0944947",
+   "name": "Game of Thrones",
+   "kind": "series",
+   "claims": {
+    "P31": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "id": "Q5398426"
+        }
+       }
+      }
+     }
+    ]
+   }
   }
  ],
  "kinds": {
@@ -348,5 +495,114 @@
    "label": "animated series",
    "kind": "series"
   }
- }
+ },
+ "asked_from": "v3-cinemeta.strem.io/meta/{type}/{imdb}.json, redirects followed, read 2026-12-15: the entry's name, imdb_id and type. host is who answered. answered is whether similar.js asks a model about it",
+ "asked": [
+  {
+   "type": "movie",
+   "imdb": "tt38598912",
+   "note": "a live special: a film to Cinemeta, a television series to Wikidata",
+   "host": "v3-cinemeta.strem.io",
+   "cinemeta": {
+    "name": "Skyscraper Live",
+    "imdb_id": "tt38598912",
+    "type": "movie"
+   },
+   "answered": true
+  },
+  {
+   "type": "movie",
+   "imdb": "tt0059026",
+   "note": "an animated television special, which Wikidata says is neither",
+   "host": "v3-cinemeta.strem.io",
+   "cinemeta": {
+    "name": "A Charlie Brown Christmas",
+    "imdb_id": "tt0059026",
+    "type": "movie"
+   },
+   "answered": true
+  },
+  {
+   "type": "movie",
+   "imdb": "tt28814949",
+   "note": "a concert film",
+   "host": "v3-cinemeta.strem.io",
+   "cinemeta": {
+    "name": "Taylor Swift: The Eras Tour",
+    "imdb_id": "tt28814949",
+    "type": "movie"
+   },
+   "answered": true
+  },
+  {
+   "type": "movie",
+   "imdb": "tt0067023",
+   "note": "a television film",
+   "host": "v3-cinemeta.strem.io",
+   "cinemeta": {
+    "name": "Duel",
+    "imdb_id": "tt0067023",
+    "type": "movie"
+   },
+   "answered": true
+  },
+  {
+   "type": "series",
+   "imdb": "tt7366338",
+   "note": "a miniseries",
+   "host": "v3-cinemeta.strem.io",
+   "cinemeta": {
+    "name": "Chernobyl",
+    "imdb_id": "tt7366338",
+    "type": "series"
+   },
+   "answered": true
+  },
+  {
+   "type": "movie",
+   "imdb": "tt7366338",
+   "note": "a miniseries' id asked for as a film: another film's name under the id",
+   "host": "cinemeta-live.strem.io",
+   "cinemeta": {
+    "name": "Few Options",
+    "imdb_id": "tt7366338",
+    "type": "movie"
+   },
+   "answered": false
+  },
+  {
+   "type": "movie",
+   "imdb": "tt0903747",
+   "note": "a series' id asked for as a film: another film's name under the id",
+   "host": "cinemeta-live.strem.io",
+   "cinemeta": {
+    "name": "Mirror",
+    "imdb_id": "tt0903747",
+    "type": "movie"
+   },
+   "answered": false
+  },
+  {
+   "type": "movie",
+   "imdb": "tt0944947",
+   "note": "a series' id asked for as a film: the series' name, and no imdb_id",
+   "host": "cinemeta-live.strem.io",
+   "cinemeta": {
+    "name": "Game of Thrones",
+    "type": "movie"
+   },
+   "answered": false
+  },
+  {
+   "type": "movie",
+   "imdb": "tt2301451",
+   "note": "an episode's id asked for as a film",
+   "host": "cinemeta-live.strem.io",
+   "cinemeta": {
+    "name": "Ozymandias",
+    "type": "movie"
+   },
+   "answered": false
+  }
+ ]
 }

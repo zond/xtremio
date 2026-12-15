@@ -179,10 +179,17 @@ long as it says (`wiki/_limit`), since the limit is on the caller.
 id asked for as a film, with an entry that looks like a title. So its
 entry must say the kind asked for, and either carry the id as its own
 `imdb_id` or have a Wikidata item that is a film or a series as asked. An
-item that is an episode, a season or the other kind is refused (404)
-whatever Cinemeta says. The lead is used only from the title's own
-article: not when the link was a redirect, a disambiguation page or a
-list.
+item that is an episode or a season is refused (404) whatever Cinemeta
+says. The lead is used only from the title's own article: not when the
+link was a redirect, a disambiguation page or a list.
+
+An item of the other kind is refused too, with one exception. Cinemeta
+lists a live special as a film where Wikidata calls it a television
+series. That is one title under two words, so it is answered when
+Cinemeta's entry carries the id as its own `imdb_id` and has the item's
+name. Both are needed: Cinemeta answers a series' id asked for as a film
+with the series' name and no `imdb_id`, or with the id under another
+film's name. `test/fixtures/wiki-kinds.json` holds real cases of each.
 
 **What a model wrote is checked.** At most ten entries. A title or a
 reason with a web or email address, markup or a control character in it,
@@ -201,12 +208,24 @@ shape, or its share of the time gone), a first ask goes to Gemini
 (`GEMINI_API_KEY`) with the same question. That answer is stored as
 Gemini's, so it is re-asked by itself, below.
 
-**A first ask has 18 seconds in all**, from the request arriving to the
-answer written, because the app waits twenty. Cinemeta has up to 4 of
-them and the facts up to 4. The last 4.5 are Gemini's and the write's. The
-model has what is between: 13.5 seconds less what Cinemeta and the facts
-took, about 12 as a rule against a median answer of 7.5. Slow facts
-shorten the model's wait, never the viewer's.
+**A first ask has the caller's wait less 2 seconds**, from the request
+arriving to the answer written. The caller says its wait in whole seconds
+as `?wait=30`, which the app does: the budget is then 28 seconds. A
+caller that says nothing has 18, because the app's releases up to 0.1.40
+wait twenty and say nothing. A wait only lengthens the budget, and by no
+more than a wait of 35 would: a short one would make the model give up
+and Gemini answer, two answers paid for one title. Nothing stored and no
+count depends on it.
+
+Cinemeta has up to 4 of the seconds and the facts up to 4. The last 4.5
+are Gemini's and the write's. The model has what is between: of 18
+seconds, 13.5 less what Cinemeta and the facts took, about 12 as a rule;
+of 28, about 22. Its median answer is 7.5 seconds, and on the day of the
+deploy 4 first asks in 18 ran out of 12. Slow facts shorten the model's
+wait, never the viewer's.
+
+A caller that hangs up does not stop the ask. The answer is still
+written, and the next request for the title reads it.
 
 **A day's spend is counted.** At most 3000 first asks a day
 (`FIRST_ASK_CAP`, counted in `similarAsks/{day}` when the model is about
