@@ -62,7 +62,7 @@ void useTv(WidgetTester tester) {
 }
 
 /// From Discover's first tile, where the app starts, to the Search tab,
-/// the remote left on the rail's Search.
+/// which takes the remote in on its first stop, the field.
 Future<void> openSearch(WidgetTester tester) async {
   await press(tester, LogicalKeyboardKey.arrowLeft);
   expect(focusIn<NavigationRail>(), isTrue);
@@ -138,7 +138,6 @@ void main() {
       await openSearch(tester);
       final field = tester.getRect(find.byType(InputDecorator));
       await press(tester, LogicalKeyboardKey.arrowRight);
-      await press(tester, LogicalKeyboardKey.arrowRight);
       expect(
         FocusManager.instance.primaryFocus?.debugLabel,
         'TvTextField voice',
@@ -171,7 +170,6 @@ void main() {
       useTv(tester);
       final core = await pumpApp(tester);
       await openSearch(tester);
-      await press(tester, LogicalKeyboardKey.arrowRight);
       expect(focusIn<TvTextField>(), isTrue);
       // No screen opens for a keyboard's typing.
       final calls = answerTextEntry('never asked for');
@@ -215,7 +213,6 @@ void main() {
       useTv(tester);
       final core = await pumpApp(tester);
       await openSearch(tester);
-      await press(tester, LogicalKeyboardKey.arrowRight);
       await searchFor(tester, core, recorded);
       expect(searches(core), [recorded]);
 
@@ -260,7 +257,6 @@ void main() {
       useTv(tester);
       final core = await pumpApp(tester);
       await openSearch(tester);
-      await press(tester, LogicalKeyboardKey.arrowRight);
       expect(focusIn<TvTextField>(), isTrue);
       await searchFor(tester, core, recorded);
 
@@ -292,7 +288,6 @@ void main() {
       useTv(tester);
       final core = await pumpApp(tester);
       await openSearch(tester);
-      await press(tester, LogicalKeyboardKey.arrowRight);
       await searchFor(tester, core, recorded);
       await press(tester, LogicalKeyboardKey.arrowDown);
       // A first visit: the poster under the middle of the field. From it
@@ -353,12 +348,10 @@ void main() {
       final core = await pumpApp(tester);
       await openSearch(tester);
       expect(
-        focusIn<NavigationRail>(),
+        focusIn<TvTextField>(),
         isTrue,
-        reason: 'opening the tab leaves the remote on the rail, as every tab',
+        reason: 'opening the tab puts the remote in it, as every tab',
       );
-      await press(tester, LogicalKeyboardKey.arrowRight);
-      expect(focusIn<TvTextField>(), isTrue);
       await searchFor(tester, core, recorded);
 
       await press(tester, LogicalKeyboardKey.arrowDown);
@@ -395,7 +388,6 @@ void main() {
       useTv(tester);
       final core = await pumpApp(tester);
       await openSearch(tester);
-      await press(tester, LogicalKeyboardKey.arrowRight);
       await searchFor(tester, core, recorded);
       final before = core.dispatched.length;
 

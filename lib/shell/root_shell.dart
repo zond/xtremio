@@ -43,7 +43,8 @@ class _Destination {
 /// Tab order treats the rail as one unit. Every tab's body sits in its own
 /// [FocusScope], whose directional edge behaviour falls back to the parent
 /// scope. Left from the body's first column finds nothing in the body and
-/// lands on the rail; right from the rail finds the body's nearest tile.
+/// lands on the rail, on the showing tab's destination (`_onFocusMoved`);
+/// right from the rail is the stop the remote left (`_enterTab`).
 /// Directional traversal is geometric and ignores the groups, so up and
 /// down past the ends of the rail's menu would land on whatever tile lies
 /// above or below. The rail swallows those two keys itself, so the menu
@@ -53,7 +54,7 @@ class _Destination {
 /// the rail keeps a focused destination. (Autofocus only applies inside a
 /// scope with no focused child of its own.) Each tab has a [FocusMemory],
 /// so showing a tab puts focus on the tile it was on when the user left
-/// it, or on the tab's first tile the first time.
+/// it, or on the tab's first stop when it remembers none.
 ///
 /// A television keeps [TvDensity.overscan] of every edge clear. Sets crop
 /// or curve away the outermost few percent of the panel, and a rail label
@@ -78,6 +79,11 @@ class _Destination {
 /// focused while its widget is torn down, is parked in the new tab's scope
 /// and keeps the tab's tile from autofocusing. When that node is disposed,
 /// focus falls on the bare scope, where nothing shows it.
+///
+/// Selecting a destination then takes the remote into the tab it shows: to
+/// the stop it left there, else the tab's first (`_enterWhenShown`). It
+/// stays on the rail only when the tab has no stop, and when Back is what
+/// showed the tab.
 ///
 /// **Back on Android comes down a ladder.** Android's navigation guidelines
 /// expect Back to lead outward one step at a time. Each press takes the first
@@ -187,13 +193,34 @@ class _RootShellState extends State<RootShell> {
   /// has focus below it throughout, so it is never notified. Off a
   /// television the rail is not under [_railNode] at all, so this settles
   /// on -1 and never calls [setState].
+  ///
+  /// **A press that leaves a tab's content arrives on that tab's
+  /// destination.** A row that knows its own start asks for it ([TvRail]).
+  /// Everything else (a grid's first column, a list of settings) leaves the
+  /// press to directional focus, which finds nothing that way in the tab,
+  /// looks in the shell, and takes the destination level with the tile:
+  /// Library from the top of Discover's grid, Search from a filter of the
+  /// Library's. So a move from the showing tab's content onto another
+  /// tab's destination is sent on to the showing one. Both moves are done
+  /// before a frame is drawn. A destination chosen with a pointer is not
+  /// such a move: by the time its focus lands, its tab is the one showing.
   void _onFocusMoved() {
     final focused = FocusManager.instance.primaryFocus;
     final index = focused == null
         ? -1
         : _railNode.traversalDescendants.toList().indexOf(focused);
+    final cameFromTab = _inTab;
+    _inTab = _tabScopes[_index].hasFocus;
+    if (index >= 0 && index != _index && cameFromTab) {
+      _railDestination(_index)?.requestFocus();
+      return;
+    }
     if (index != _railFocus && mounted) setState(() => _railFocus = index);
   }
+
+  /// Whether the remote was in the showing tab's content when focus last
+  /// moved; see [_onFocusMoved].
+  bool _inTab = false;
 
   static const _destinations = <_Destination>[
     _Destination(
@@ -225,13 +252,79 @@ class _RootShellState extends State<RootShell> {
     ),
   ];
 
-  void _select(int i) {
+  /// Shows tab [i]. With [enter], a television's remote goes into it as
+  /// well, which is what choosing a destination means; Back shows a tab
+  /// and stays on the rail ([_back]).
+  void _select(int i, {bool enter = true}) {
     for (final memory in _tabMemories) {
       memory.held = false;
     }
-    if (DeviceScope.isTv(context)) _railDestination(i)?.requestFocus();
+    final isTv = DeviceScope.isTv(context);
+    if (isTv) _railDestination(i)?.requestFocus();
     setState(() => _index = i);
+    if (isTv && enter) _enterWhenShown();
   }
+
+  /// Puts the remote in the tab just chosen, once it is on screen
+  /// ([_enterTab]).
+  ///
+  /// **Choosing a destination enters its tab, whichever tab it is.** It
+  /// used to depend on the tab: one with a tile to restore took the remote
+  /// (Discover always has one), and one without left it on the rail, so
+  /// the same press did two things down one menu.
+  ///
+  /// A tab that remembers a tile is left to restore it ([FocusMemory]). The
+  /// tile may be built frames after the tab is, when its list arrives, and
+  /// a stop taken meanwhile would keep it from taking the remote at all. If
+  /// that tile is gone, the remote stays on the rail and right enters.
+  ///
+  /// A first tile that takes the remote by itself is asked for during the
+  /// build and given focus in a microtask after the frame. So this looks
+  /// after that microtask, and moves the remote only if it is still on the
+  /// rail.
+  ///
+  /// **A tab fills in after it is shown.** The Library's types arrive with
+  /// its list, a frame or more after its band, and until then the band's
+  /// only stop is a button at its far right end. So for [_settling] after
+  /// entering, while the remote has not moved, a stop that appears nearer
+  /// the top left takes it. It is asked on frames the tab draws anyway, and
+  /// not at all once the remote has gone anywhere.
+  void _enterWhenShown() {
+    if (_tabMemories[_index].lastFocused != null) return;
+    final tab = _index;
+    Duration? entered;
+    FocusNode? stop;
+    void look(Duration now) {
+      Future.microtask(() {
+        if (!mounted || tab != _index) return;
+        final focused = FocusManager.instance.primaryFocus;
+        if (focused == null) return;
+        final scope = _tabScopes[tab];
+        if (stop == null) {
+          if (!_railNode.traversalDescendants.contains(focused)) return;
+          if (!_enterTab()) return;
+          stop = scope.focusedChild;
+          entered = now;
+        } else {
+          // The remote has moved since, or the tab has settled.
+          if (!identical(focused, stop)) return;
+          if (now - entered! > _settling) return;
+          final first = _firstStop(scope);
+          if (first != null && !identical(first, stop)) {
+            first.requestFocus();
+            stop = first;
+          }
+        }
+        WidgetsBinding.instance.addPostFrameCallback(look);
+      });
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback(look);
+  }
+
+  /// How long a tab just entered may still be filling in; see
+  /// [_enterWhenShown].
+  static const Duration _settling = Duration(seconds: 2);
 
   /// The focus node of the rail's destination [i]: the destinations are the
   /// rail's focusable widgets, in order.
@@ -283,16 +376,38 @@ class _RootShellState extends State<RootShell> {
   /// The tab's scope keeps the stops the remote has been on, latest first,
   /// and forgets one as it leaves the tree. So "last on" is a stop that
   /// still exists, and a tab the remote has never been in has none.
+  ///
+  /// **The first stop is the one nearest the tab's top left corner**, where
+  /// reading starts. The first in the tree is whatever the screen happened
+  /// to build first: in a Library with no types to show, that was a button
+  /// at the far right end of its top band, with the filters under the
+  /// band's empty left half passed over.
   bool _enterTab() {
     final scope = _tabScopes[_index];
     if (scope.context == null) return false;
     final left = scope.focusedChild;
     final stop = left != null && left.canRequestFocus
         ? left
-        : scope.traversalDescendants.firstOrNull;
+        : _firstStop(scope);
     if (stop == null) return false;
     stop.requestFocus();
     return true;
+  }
+
+  /// The stop of [scope] nearest its top left corner; see [_enterTab].
+  static FocusNode? _firstStop(FocusScopeNode scope) {
+    final corner = scope.rect.topLeft;
+    FocusNode? first;
+    var nearest = double.infinity;
+    for (final stop in scope.traversalDescendants) {
+      if (stop.context == null) continue;
+      final distance = (stop.rect.topLeft - corner).distanceSquared;
+      if (distance < nearest) {
+        nearest = distance;
+        first = stop;
+      }
+    }
+    return first;
   }
 
   /// [TvRail.toShowing]: the remote goes to the showing tab's destination.
@@ -318,7 +433,7 @@ class _RootShellState extends State<RootShell> {
       }
     }
     if (_index == 0) return;
-    _select(0);
+    _select(0, enter: false);
     // Back is a step outward, so the remote stays on the rail, where the next
     // Back leaves from. A select on the rail would take it to the tile
     // Discover remembers instead.

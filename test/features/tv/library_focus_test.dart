@@ -8,6 +8,7 @@ import 'package:xtremio/features/drive/remote_files.dart';
 import 'package:xtremio/features/library/library_screen.dart';
 import 'package:xtremio/shell/device_profile.dart';
 import 'package:xtremio/shell/root_shell.dart';
+import 'package:xtremio/widgets/focusable_tile.dart';
 import 'package:xtremio/widgets/remote_press.dart';
 
 import '../../support/fake_core_client.dart';
@@ -543,5 +544,179 @@ void main() {
 
     expect(find.byType(LibraryScreen), findsOneWidget);
     expect(focusedTileName(tester), 'The Whisper Man');
+  });
+
+  testWidgets('in the shell every left out of the Library is its own rail '
+      'destination, and the band\'s right end holds', (tester) async {
+    useScreen(tester, tvSize);
+    final core = fakeCore();
+    core.setState(CoreField.search, {
+      'selected': null,
+      'catalogs': <Object>[],
+      'catalogLabels': <Object>[],
+    });
+    await tester.pumpWidget(harness(core, home: const RootShell()));
+    await tester.pumpAndSettle();
+    String? rail() => focusIn<NavigationRail>() ? focusedLabel(tester) : null;
+
+    // Choosing the tab enters it at its top left: the first type.
+    await tester.tap(find.text('Library'));
+    await tester.pumpAndSettle();
+    expect(focusedLabel(tester), 'All');
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    expect(rail(), 'Library', reason: 'left from the band');
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(focusedLabel(tester), 'All', reason: 'right: the stop left');
+
+    // The band's far end: the last of the bar's buttons, and it holds.
+    for (var i = 0; i < 8 && focusedTooltip() != RemoteFilesButton.label; i++) {
+      await press(tester, LogicalKeyboardKey.arrowRight);
+    }
+    expect(focusedTooltip(), RemoteFilesButton.label);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(focusedTooltip(), RemoteFilesButton.label, reason: 'right stays');
+
+    // The filters under the band, level with another destination: left is
+    // the Library's all the same, and its one chip holds to the right.
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusedLabel(tester), 'Downloaded');
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(focusedLabel(tester), 'Downloaded', reason: 'right stays');
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    expect(rail(), 'Library', reason: 'left from the filters');
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(focusedLabel(tester), 'Downloaded');
+
+    // The grid's first column, row by row down the rail's height.
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    for (var i = 0; i < 20 && focusedTileName(tester) != 'Lanterns'; i++) {
+      await press(tester, LogicalKeyboardKey.arrowLeft);
+    }
+    expect(focusedTileName(tester), 'Lanterns');
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    expect(rail(), 'Library', reason: 'left from the grid');
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(focusedTileName(tester), 'Lanterns');
+
+    // And the row's last tile holds.
+    String? last;
+    for (var i = 0; i < 20; i++) {
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      final name = focusedTileName(tester);
+      expect(name, isNotNull, reason: 'press $i stays in the grid');
+      if (name == last) break;
+      last = name;
+    }
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(focusedTileName(tester), last, reason: 'right stays');
+  });
+
+  group('choosing the tab on the rail', () {
+    /// The shell with a Library whose list has not arrived: its band holds
+    /// only the bar's buttons, at its far right, and the Downloaded filter
+    /// is under the band's empty left half.
+    Future<FakeCoreClient> pumpUnloaded(WidgetTester tester) async {
+      useScreen(tester, tvSize);
+      final core = FakeCoreClient(
+        state: {
+          CoreField.ctx: loadCtxLoggedOutFixture(),
+          CoreField.board: loadBoardFixture(),
+          CoreField.continueWatchingPreview: loadContinueWatchingFixture(),
+          CoreField.search: {
+            'selected': null,
+            'catalogs': <Object>[],
+            'catalogLabels': <Object>[],
+          },
+        },
+      );
+      await tester.pumpWidget(harness(core, home: const RootShell()));
+      await tester.pumpAndSettle();
+      // Not settled: a library that has not arrived shows a spinner.
+      await tester.tap(find.text('Library'));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      return core;
+    }
+
+    testWidgets('enters at the stop nearest the top left, and a type that '
+        'arrives nearer takes a remote that has not moved', (tester) async {
+      final core = await pumpUnloaded(tester);
+      expect(find.byType(SegmentedButton<int>), findsNothing);
+      expect(
+        focusedLabel(tester),
+        'Downloaded',
+        reason: 'not a button at the band\'s far end',
+      );
+
+      core.setState(CoreField.library, loadLibraryFixture());
+      await tester.pumpAndSettle();
+      expect(focusedLabel(tester), 'All');
+    });
+
+    testWidgets('a remote that has moved is left where it is', (tester) async {
+      final core = await pumpUnloaded(tester);
+      expect(focusedLabel(tester), 'Downloaded');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      final moved = focusedTooltip();
+      expect(moved, isNotNull, reason: 'on the band\'s buttons');
+
+      core.setState(CoreField.library, loadLibraryFixture());
+      await tester.pumpAndSettle();
+      expect(find.byType(SegmentedButton<int>), findsOneWidget);
+      expect(focusedTooltip(), moved);
+    });
+
+    testWidgets('and so is one that has sat there a while', (tester) async {
+      final core = await pumpUnloaded(tester);
+      expect(focusedLabel(tester), 'Downloaded');
+      await tester.pump(const Duration(seconds: 3));
+
+      core.setState(CoreField.library, loadLibraryFixture());
+      await tester.pumpAndSettle();
+      expect(find.byType(SegmentedButton<int>), findsOneWidget);
+      expect(focusedLabel(tester), 'Downloaded');
+    });
+  });
+
+  testWidgets('right at the end of a short last row stays, though the row '
+      'above runs further right', (tester) async {
+    useScreen(tester, const Size(420, 720));
+    await tester.pumpWidget(harness(fakeCore()));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 6 && focusedTileName(tester) == null; i++) {
+      await press(tester, LogicalKeyboardKey.arrowDown);
+    }
+    for (final key in [
+      LogicalKeyboardKey.arrowDown,
+      LogicalKeyboardKey.arrowRight,
+    ]) {
+      for (var i = 0; i < 12; i++) {
+        final before = focusedTileName(tester);
+        await press(tester, key);
+        if (focusedTileName(tester) == null) {
+          fail('$key left the grid from $before');
+        }
+        if (focusedTileName(tester) == before) break;
+      }
+    }
+    final here = FocusManager.instance.primaryFocus!.rect;
+    final tiles = tester
+        .widgetList<FocusableTile>(find.byType(FocusableTile))
+        .length;
+    final furtherRightAbove = find
+        .byType(FocusableTile)
+        .evaluate()
+        .map((e) => tester.getRect(find.byWidget(e.widget)))
+        .where((r) => r.left > here.left && r.bottom < here.top);
+    expect(tiles, greaterThan(1));
+    expect(furtherRightAbove, isNotEmpty, reason: 'the fixture wraps');
+
+    final name = focusedTileName(tester);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(focusedTileName(tester), name);
   });
 }

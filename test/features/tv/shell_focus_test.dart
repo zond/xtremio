@@ -5,6 +5,7 @@ import 'package:xtremio/core/core.dart';
 import 'package:xtremio/features/discover/discover_screen.dart';
 import 'package:xtremio/features/library/library_screen.dart';
 import 'package:xtremio/features/search/search_screen.dart';
+import 'package:xtremio/features/settings/settings_screen.dart';
 import 'package:xtremio/shell/device_profile.dart';
 import 'package:xtremio/shell/root_shell.dart';
 import 'package:xtremio/shell/tv_text_entry.dart';
@@ -164,8 +165,8 @@ void main() {
     expect(focusIn<DiscoverScreen>(), isTrue);
   });
 
-  testWidgets('select on a rail destination switches the tab and right '
-      'enters the new body', (tester) async {
+  testWidgets('select on a rail destination switches the tab and enters the '
+      'new body, at its top left', (tester) async {
     useScreen(tester, const Size(1280, 720));
     await tester.pumpWidget(harness(fakeCore()));
     await tester.pumpAndSettle();
@@ -177,30 +178,41 @@ void main() {
     await press(tester, LogicalKeyboardKey.select);
     expect(find.byType(LibraryScreen), findsOneWidget);
     expect(find.byType(DiscoverScreen), findsNothing);
-    expect(focusIn<NavigationRail>(), isTrue);
-
-    await press(tester, LogicalKeyboardKey.arrowRight);
     expect(focusIn<LibraryScreen>(), isTrue);
     expect(focusIn<NavigationRail>(), isFalse);
+    // The first stop is where reading starts: the first of the types on
+    // the band, not a button at the band's far end.
+    expect(focusIn<SegmentedButton<int>>(), isTrue);
+    final stop = FocusManager.instance.primaryFocus!.rect;
+    final tab = tester.getRect(find.byType(LibraryScreen));
+    expect(stop.left - tab.left, lessThan(40));
+    expect(stop.top - tab.top, lessThan(40));
+
+    // Left is the rail, and right from it the stop left.
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    expect(focusedRailLabel(tester), 'Library');
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(FocusManager.instance.primaryFocus!.rect, stop);
   });
 
-  testWidgets('tapping a destination while a tile is focused puts focus on '
-      'that destination', (tester) async {
+  testWidgets('tapping a destination while a tile is focused enters its tab '
+      'as a select does', (tester) async {
     useScreen(tester, const Size(1280, 720));
     await tester.pumpWidget(harness(fakeCore()));
     await tester.pumpAndSettle();
     expect(focusIn<DiscoverScreen>(), isTrue);
 
-    // A touch remote or mouse taps the rail without focusing it first; the
-    // Library has nothing to restore, so focus must show on the rail, as it
-    // does after a select there, rather than sit on the tab's bare scope.
+    // A touch remote or mouse taps the rail without focusing it first. The
+    // Library has nothing to restore, so focus goes to its first stop, as
+    // it does after a select on the rail, rather than sit on the tab's
+    // bare scope where nothing shows it.
     await tester.tap(find.text('Library'));
     await tester.pumpAndSettle();
     expect(find.byType(LibraryScreen), findsOneWidget);
-    expect(focusedRailLabel(tester), 'Library');
+    expect(focusIn<SegmentedButton<int>>(), isTrue);
 
-    await press(tester, LogicalKeyboardKey.arrowRight);
-    expect(focusIn<LibraryScreen>(), isTrue);
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    expect(focusedRailLabel(tester), 'Library');
   });
 
   testWidgets('coming back to a tab restores the tile that was focused', (
@@ -248,6 +260,9 @@ void main() {
     }
     await press(tester, LogicalKeyboardKey.select);
     expect(find.byType(LibraryScreen), findsOneWidget);
+    // The Library took the remote in: left is its destination again.
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    expect(focusedRailLabel(tester), 'Library');
     for (var i = 0; i < 2; i++) {
       await press(tester, LogicalKeyboardKey.arrowUp);
     }
@@ -288,23 +303,28 @@ void main() {
     expect(focusIn<DiscoverScreen>(), isTrue);
   });
 
-  testWidgets('select on Search keeps focus on the rail; right enters the '
-      'field', (tester) async {
+  testWidgets('select on Search enters the field, and Back showing a tab '
+      'stays on the rail', (tester) async {
     useScreen(tester, const Size(1280, 720));
     await tester.pumpWidget(harness(fakeCore()));
     await tester.pumpAndSettle();
 
-    // The field autofocuses on a desktop or phone, where the keyboard is
-    // right there; on a TV it would take focus off the rail the moment the
-    // tab is selected, as no other tab does.
+    // Choosing a tab takes the remote into it, whichever tab it is. The
+    // field takes focus without opening a keyboard: on a television select
+    // is what types.
     await focusSearchDestination(tester);
+    final calls = answerTextEntry('never asked for');
     await press(tester, LogicalKeyboardKey.select);
     expect(find.byType(SearchScreen), findsOneWidget);
-    expect(focusedRailLabel(tester), 'Search');
-    expect(focusIn<TvTextField>(), isFalse);
-
-    await press(tester, LogicalKeyboardKey.arrowRight);
     expect(focusIn<TvTextField>(), isTrue);
+    expect(calls, isEmpty);
+
+    // Back is a step outward: the rail, then Discover, still on the rail.
+    await systemBack(tester);
+    expect(focusedRailLabel(tester), 'Search');
+    await systemBack(tester);
+    expect(find.byType(DiscoverScreen), findsOneWidget);
+    expect(focusedRailLabel(tester), 'Discover');
   });
 
   testWidgets('the D-pad leaves the search field, full or empty', (
@@ -316,13 +336,11 @@ void main() {
     await tester.pumpAndSettle();
     await focusSearchDestination(tester);
     await press(tester, LogicalKeyboardKey.select);
-    await press(tester, LogicalKeyboardKey.arrowRight);
     expect(focusIn<TvTextField>(), isTrue);
 
-    // Left is the way back to the rail (to whichever destination is
-    // nearest, as directional traversal goes).
+    // Left is the way back to the rail, on the tab that is showing.
     await press(tester, LogicalKeyboardKey.arrowLeft);
-    expect(focusIn<NavigationRail>(), isTrue);
+    expect(focusedRailLabel(tester), 'Search');
 
     // Select is what types on a television: it opens the platform's own
     // text-entry screen, which comes back with the whole query.
@@ -351,7 +369,6 @@ void main() {
     await tester.pumpAndSettle();
     await focusSearchDestination(tester);
     await press(tester, LogicalKeyboardKey.select);
-    await press(tester, LogicalKeyboardKey.arrowRight);
     expect(focusIn<TvTextField>(), isTrue);
 
     answerTextEntry('night of the living dead');
@@ -390,7 +407,6 @@ void main() {
     await tester.pumpAndSettle();
     await focusSearchDestination(tester);
     await press(tester, LogicalKeyboardKey.select);
-    await press(tester, LogicalKeyboardKey.arrowRight);
     expect(focusIn<TvTextField>(), isTrue);
 
     answerTextEntry('night of the living dead');
@@ -407,6 +423,67 @@ void main() {
 
     await press(tester, LogicalKeyboardKey.arrowUp);
     expect(focusIn<TvTextField>(), isTrue);
+  });
+
+  testWidgets('Back showing Discover stays on the rail even when Discover '
+      'remembers no tile', (tester) async {
+    useScreen(tester, const Size(1280, 720));
+    // No board yet, so no poster has had the remote.
+    final core = FakeCoreClient(
+      state: {
+        CoreField.ctx: loadCtxLoggedOutFixture(),
+        CoreField.continueWatchingPreview: {'items': <Object>[]},
+        CoreField.search: {
+          'selected': null,
+          'catalogs': <Object>[],
+          'catalogLabels': <Object>[],
+        },
+      },
+    );
+    await tester.pumpWidget(harness(core));
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.text('Search'));
+    await tester.pump();
+    await tester.pump();
+    expect(focusIn<TvTextField>(), isTrue);
+
+    core.setState(CoreField.board, loadBoardFixture());
+    await tester.pump();
+    await systemBack(tester);
+    expect(focusedRailLabel(tester), 'Search');
+    await systemBack(tester);
+    expect(find.byType(DiscoverScreen), findsOneWidget);
+    expect(find.byType(FocusableTile), findsWidgets);
+    expect(focusedRailLabel(tester), 'Discover');
+  });
+
+  testWidgets('select on Settings enters its list, and left from the list '
+      'is Settings on the rail', (tester) async {
+    useScreen(tester, const Size(1280, 720));
+    await tester.pumpWidget(harness(fakeCore()));
+    await tester.pumpAndSettle();
+
+    await focusRailTop(tester);
+    for (var i = 0; i < 3; i++) {
+      await press(tester, LogicalKeyboardKey.arrowDown);
+    }
+    expect(focusedRailLabel(tester), 'Settings');
+    await press(tester, LogicalKeyboardKey.select);
+    expect(focusIn<SettingsScreen>(), isTrue);
+    final first = FocusManager.instance.primaryFocus!.rect;
+
+    // Rows of a list are as wide as the tab, so nothing says which
+    // destination is level with one: every one of them leaves to Settings.
+    for (var row = 0; row < 4; row++) {
+      final here = FocusManager.instance.primaryFocus!.rect;
+      await press(tester, LogicalKeyboardKey.arrowLeft);
+      expect(focusedRailLabel(tester), 'Settings', reason: 'row $row');
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(FocusManager.instance.primaryFocus!.rect, here);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+    }
+    expect(FocusManager.instance.primaryFocus!.rect, isNot(first));
   });
 
   testWidgets('up from the first and down from the last destination stay on '

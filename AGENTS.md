@@ -515,11 +515,26 @@ unless it says otherwise.
   stops are all built wrap in `TvRowEnds` (`TvCardStrip`, Discover's band);
   the lazy poster strips of Discover and Search answer their own ends
   (`_HorizontalStrip`); the rail holds up, down and left
-  (`RootShell._onRailKey`). One end leads somewhere on purpose: left at the
-  first stop of a tab's row is the rail, on the item of the tab that is
-  showing (`TvRail`), and right from the rail is the stop the remote left
-  (`tv_row_ends_test.dart`, `discover_nav_test.dart`,
-  `poster_rows_nav_test.dart`).
+  (`RootShell._onRailKey`). A row's ends are its leftmost and rightmost
+  stops as drawn, not its first and last in the tree. A grid's rows hold at
+  their right end (`TvGridEnds`: Discover's catalog, the Library). One end
+  leads somewhere on purpose: left at the first stop of a tab's row is the
+  rail, on the item of the tab that is showing (`TvRail`), and right from
+  the rail is the stop the remote left (`tv_row_ends_test.dart`,
+  `discover_nav_test.dart`, `poster_rows_nav_test.dart`).
+- **Whatever leaves a tab's content arrives on that tab's rail item.** A
+  grid's first column and a list of settings leave left to directional
+  focus, which takes the item level with the tile. `RootShell._onFocusMoved`
+  sends a move from the showing tab's content onto another tab's item on
+  to the showing one, before a frame is drawn (`shell_focus_test.dart`,
+  `library_focus_test.dart`, `discover_layout_test.dart`).
+- **Choosing a rail item enters its tab, whichever tab it is**: on the tile
+  the tab remembers (`FocusMemory`), else on its first stop, the one nearest
+  its top left corner (`RootShell._enterWhenShown`, `_firstStop`). A tab
+  fills in after it is shown, so for two seconds a stop that appears nearer
+  the corner takes a remote that has not moved. Back showing a tab is a
+  step outward and stays on the rail. A tab with a remembered tile that is
+  gone leaves the remote on the rail (`shell_focus_test.dart`).
 - **Up and down between rows of posters go by row, not by geometry**
   (`TvLadder`; a lazy row takes the remote itself through
   `TvLadderRow.onArrive`). Each row scrolls on its own, so the poster

@@ -42,7 +42,7 @@ class TvRail extends InheritedWidget {
 /// the row.
 ///
 /// For a row whose stops are all built ([Row], [Wrap]): the ends are the
-/// first and the last focus stop under it. A lazy strip knows its ends by
+/// leftmost and the rightmost focus stop under it. A lazy strip knows its ends by
 /// item and answers them itself.
 ///
 /// With [leftToRail], left at the first stop goes to the shell's menu
@@ -91,9 +91,18 @@ class _TvRowEndsState extends State<TvRowEnds> {
     final focused = FocusManager.instance.primaryFocus;
     if (focused == null) return false;
     final stops = _node.traversalDescendants.toList();
-    final index = stops.indexOf(focused);
-    if (index < 0) return false;
-    if (index != (left ? 0 : stops.length - 1)) return false;
+    if (!stops.contains(focused)) return false;
+    // By where the stops are drawn, not by their order in the tree: a
+    // control that keeps its focus node somewhere of its own (a menu's
+    // anchor) is not where the tree says it is.
+    final here = focused.rect;
+    for (final stop in stops) {
+      if (identical(stop, focused) || stop.context == null) continue;
+      final there = stop.rect;
+      if (left ? there.left < here.left : there.right > here.right) {
+        return false;
+      }
+    }
     if (left && widget.leftToRail) TvRail.maybeOf(context)?.call();
     return true;
   }
@@ -106,6 +115,77 @@ class _TvRowEndsState extends State<TvRowEnds> {
       return KeyEventResult.ignored;
     }
     return _atEnd(left: left) ? KeyEventResult.handled : KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!DeviceScope.isTv(context)) return widget.child;
+    return Focus(
+      focusNode: _node,
+      onKeyEvent: _onKey,
+      includeSemantics: false,
+      child: widget.child,
+    );
+  }
+}
+
+/// A grid of stops whose rows hold at their right end: right at the last
+/// stop of a row stays.
+///
+/// Directional focus takes the nearest node in the direction pressed. Past
+/// the last tile of a short last row that was a button on the band above,
+/// two regions up, with no press that obviously undoes it.
+///
+/// A row is the stops level with the one the remote is on. The grid may be
+/// lazy: the stops of a row on screen are all built. Every other key
+/// passes. Left at a row's first stop finds nothing in the tab and leaves
+/// it, and the shell puts that on the showing tab's menu item.
+///
+/// Off a television this is its child and nothing else.
+class TvGridEnds extends StatefulWidget {
+  const TvGridEnds({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<TvGridEnds> createState() => _TvGridEndsState();
+}
+
+class _TvGridEndsState extends State<TvGridEnds> {
+  final FocusNode _node = FocusNode(
+    canRequestFocus: false,
+    skipTraversal: true,
+    debugLabel: 'grid ends',
+  );
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    if (event.logicalKey != LogicalKeyboardKey.arrowRight) {
+      return KeyEventResult.ignored;
+    }
+    final focused = FocusManager.instance.primaryFocus;
+    if (focused == null) return KeyEventResult.ignored;
+    final here = focused.rect;
+    var inGrid = false;
+    for (final stop in _node.traversalDescendants) {
+      if (identical(stop, focused)) {
+        inGrid = true;
+        continue;
+      }
+      if (stop.context == null) continue;
+      final there = stop.rect;
+      final level =
+          there.top <= here.center.dy && here.center.dy <= there.bottom;
+      // Something further along the row: the press is an ordinary step.
+      if (level && there.left > here.left) return KeyEventResult.ignored;
+    }
+    return inGrid ? KeyEventResult.handled : KeyEventResult.ignored;
   }
 
   @override

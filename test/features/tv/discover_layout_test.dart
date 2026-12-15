@@ -394,6 +394,47 @@ void main() {
       expect(focusIn<CatalogRows>(), isFalse);
     });
 
+    testWidgets('left from every row of an open catalog\'s grid is Discover '
+        'on the rail', (tester) async {
+      useTv(tester);
+      final core = await pumpApp(tester);
+      core.setState(CoreField.discover, loadDiscoverFixture());
+      await chooseMovies(tester);
+      for (var i = 0; i < 6 && focusedTooltip() == null; i++) {
+        await press(tester, LogicalKeyboardKey.arrowRight);
+      }
+      await press(tester, LogicalKeyboardKey.select);
+      await tester.tap(find.widgetWithText(MenuItemButton, 'Popular').first);
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusIn<GridView>(), isTrue);
+
+      // A row's last poster holds: nothing is right of the grid.
+      String? last;
+      for (var i = 0; i < 12; i++) {
+        await press(tester, LogicalKeyboardKey.arrowRight);
+        expect(focusIn<GridView>(), isTrue, reason: 'right $i');
+        final name = focusedLabel(tester);
+        if (name == last) break;
+        last = name;
+      }
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusIn<GridView>(), isTrue);
+      expect(focusedLabel(tester), last, reason: 'right stays');
+
+      // The grid's rows pass every destination of the rail on the way down.
+      for (var row = 0; row < 3; row++) {
+        for (var i = 0; i < 12 && focusIn<GridView>(); i++) {
+          await press(tester, LogicalKeyboardKey.arrowLeft);
+        }
+        expect(focusIn<NavigationRail>(), isTrue, reason: 'row $row');
+        expect(focusedLabel(tester), 'Discover', reason: 'row $row');
+        await press(tester, LogicalKeyboardKey.arrowRight);
+        expect(focusIn<GridView>(), isTrue, reason: 'row $row');
+        await press(tester, LogicalKeyboardKey.arrowDown);
+      }
+    });
+
     testWidgets('its menu checks the catalog in force', (tester) async {
       useTv(tester);
       await pumpApp(tester);

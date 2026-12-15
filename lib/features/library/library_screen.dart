@@ -15,6 +15,7 @@ import '../../widgets/library_item_actions_sheet.dart';
 import '../../widgets/library_item_tile.dart';
 import '../../widgets/poster_tile.dart';
 import '../../widgets/tv_ladder.dart';
+import '../../widgets/tv_row_ends.dart';
 import '../details/meta_details_screen.dart';
 import '../downloads/download_labels.dart';
 import '../downloads/downloads_controller.dart';
@@ -1228,7 +1229,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final afterKept = afterItems + kept.length;
     final afterAppended = afterKept + appended.length;
     final afterUnmatched = afterAppended + unmatched.length;
-    return NotificationListener<ScrollNotification>(
+    final grid = NotificationListener<ScrollNotification>(
       onNotification: (n) => _onScroll(n, state),
       child: CustomScrollView(
         slivers: [
@@ -1314,6 +1315,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ],
       ),
     );
+    // Each row of the grid holds at its right end ([TvGridEnds]).
+    return TvGridEnds(child: grid);
   }
 
   /// A linked file nothing matched, as a card. Its own name and no poster,
@@ -1660,7 +1663,12 @@ class _FilterRow extends StatelessWidget {
           for (final (index, row) in rows.indexed)
             Padding(
               padding: EdgeInsets.only(top: index == 0 ? 0 : 8),
-              child: TvLadderRow(level: index + 1, child: row),
+              // Each row's ends hold, and left at its first stop is the
+              // shell's menu, on the Library's item ([TvRowEnds]).
+              child: TvLadderRow(
+                level: index + 1,
+                child: TvRowEnds(leftToRail: true, child: row),
+              ),
             ),
         ],
       ),

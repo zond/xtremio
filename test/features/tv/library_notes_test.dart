@@ -167,10 +167,9 @@ void main() {
         return box.localToGlobal(Offset.zero) & box.size;
       }
 
-      // Selecting the tab left the remote on the rail: right into the
-      // screen, then down to the first row.
-      expect(focusIn<NavigationRail>(), isTrue);
-      await press(tester, LogicalKeyboardKey.arrowRight);
+      // Selecting the tab put the remote in the screen: down to the first
+      // row.
+      expect(focusIn<NavigationRail>(), isFalse);
       for (var i = 0; i < 8 && !focusIn<LibraryItemTile>(); i++) {
         await press(tester, LogicalKeyboardKey.arrowDown);
       }

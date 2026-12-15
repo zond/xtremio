@@ -43,8 +43,9 @@ import 'discover_catalogs.dart';
 /// tab's header two rungs of a [TvLadder] (types, then menus), and the posters
 /// remember which one had focus for the shell's per-tab memory. A Discover
 /// pushed on top of another screen puts focus on its first poster, since
-/// nothing else on it holds any. The Discover tab does not, so selecting the
-/// tab keeps focus on the rail like the other tabs.
+/// nothing else on it holds any. The Discover tab's first poster takes it
+/// through the shell's memory instead, and the shell is what enters a tab
+/// when it is chosen (`RootShell`).
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({super.key, this.request});
 
@@ -373,7 +374,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     // Pushed on top of another screen (never as the shell's tab, which is
     // part of the first route): the first poster is where TV focus starts.
     final isPushed = !_browses && ModalRoute.of(context)?.isFirst == false;
-    return NotificationListener<ScrollNotification>(
+    final grid = NotificationListener<ScrollNotification>(
       onNotification: (n) => _onScroll(n, state),
       child: GridView.builder(
         padding: const EdgeInsets.all(12),
@@ -397,6 +398,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         },
       ),
     );
+    // Each row of the grid holds at its right end ([TvGridEnds]).
+    return TvGridEnds(child: grid);
   }
 }
 
