@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xtremio/app.dart';
 import 'package:xtremio/core/core.dart';
+import 'package:xtremio/features/details/meta_details_screen.dart';
 import 'package:xtremio/features/discover/catalog_rows.dart';
 import 'package:xtremio/features/search/search_screen.dart';
 import 'package:xtremio/shell/device_profile.dart';
@@ -11,6 +14,7 @@ import 'package:xtremio/widgets/poster_tile.dart';
 import 'package:xtremio/widgets/tv_text_field.dart';
 
 import '../../support/fake_core_client.dart';
+import '../../support/fake_downloads_client.dart';
 import '../../support/fake_sharing.dart';
 import '../../support/fixtures.dart';
 import '../../support/speech.dart';
@@ -37,6 +41,7 @@ Future<FakeCoreClient> pumpApp(
       CoreField.ctx: loadCtxLoggedOutFixture(),
       CoreField.board: loadBoardFixture(),
       CoreField.continueWatchingPreview: loadContinueWatchingFixture(),
+      CoreField.metaDetails: loadMetaDetailsFixture(),
       CoreField.search: {
         'selected': null,
         'catalogs': <Object>[],
@@ -48,6 +53,7 @@ Future<FakeCoreClient> pumpApp(
     XtremioApp(
       core: core,
       device: device,
+      downloads: FakeDownloadsClient(),
       sharingActivity: FakeSharingActivity(),
     ),
   );
@@ -379,6 +385,59 @@ void main() {
       expect(focusedLabel(tester), 'Search');
       await press(tester, LogicalKeyboardKey.arrowRight);
       expect(focusIn<PosterTile>(), isTrue, reason: 'right: the tile left');
+    });
+
+    testWidgets('Back to the results from a search of their own keeps the '
+        'rows and the remote on its poster while they load again', (
+      tester,
+    ) async {
+      useTv(tester);
+      final core = await pumpApp(tester);
+      await openSearch(tester);
+      await searchFor(tester, core, recorded);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      final poster = focusedTileName(tester);
+      expect(poster, isNotNull);
+
+      // A name on a title's cast opens a search of its own over the tab,
+      // and the one field holds that search's results.
+      final navigator = Navigator.of(tester.element(find.byType(SearchScreen)));
+      unawaited(
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => const SearchScreen(query: 'living dead'),
+          ),
+        ),
+      );
+      // Loading shows a moving bar, which never settles.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final other = loadSearchFixture();
+      (((other['selected'] as Map<String, dynamic>)['extra'] as List<dynamic>)
+                  .single
+              as List<dynamic>)[1] =
+          'living dead';
+      core.setState(CoreField.search, other);
+      await tester.pumpAndSettle();
+
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'flutter/navigation',
+        const JSONMethodCodec().encodeMethodCall(const MethodCall('popRoute')),
+        (_) {},
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(SearchScreen), findsOneWidget);
+      expect(searches(core).last, recorded, reason: 'asked for again');
+
+      // The answer has not come back yet: the rows are the ones the remote
+      // left, and select opens the poster it is on.
+      expect(focusedTileName(tester), poster);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(MetaDetailsScreen), findsOneWidget);
     });
 
     testWidgets('Back on the keyboard\'s screen leaves the field and the tab '

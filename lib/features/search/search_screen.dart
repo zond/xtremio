@@ -88,6 +88,18 @@ class _SearchScreenState extends State<SearchScreen> {
   /// The query whose planned catalogs have been requested with `LoadRange`.
   String? _rangeRequestedFor;
 
+  /// The last results the field held for this screen's query. They are
+  /// drawn while the field holds something else and the same query is
+  /// asked for again ([_resultsFor]).
+  ///
+  /// A search opened over this one (a name on a title's cast) takes the
+  /// one `search` field. Back then asks for this screen's query again, and
+  /// until the answer came the rows were taken off the panel. The poster
+  /// the remote was on went with them, so the first select after Back
+  /// pressed nothing. The rows the viewer left are still the right ones,
+  /// so they stay until the answer replaces them.
+  CatalogsWithExtraState? _kept;
+
   /// Whether this screen's route is the one on top. Two of these can be on
   /// the stack over the one `search` field (the tab, a title, a name on
   /// it), so a screen that comes back to the top asks for its own query
@@ -271,6 +283,17 @@ class _SearchScreenState extends State<SearchScreen> {
     _client?.dispatch(CoreActions.loadSearchRange(0, state.rows.last.index));
   }
 
+  /// What is drawn for [query]: the field's results for it, else the ones
+  /// kept from the last time it held them ([_kept]), else nothing yet.
+  CatalogsWithExtraState? _resultsFor(
+    String? query,
+    CatalogsWithExtraState? live,
+  ) {
+    if (live != null || query == null) return live;
+    final kept = _kept;
+    return kept != null && queryOf(kept) == query ? kept : null;
+  }
+
   /// The walk of a television's rows of results, which the field above
   /// them sends the remote down into.
   final TvLadderController _rowsLadder = TvLadderController();
@@ -306,11 +329,13 @@ class _SearchScreenState extends State<SearchScreen> {
         final state = _state;
         // Results are for the query in flight only; anything else the engine
         // holds (a previous query, nothing at all) counts as loading.
-        final current = state != null && queryOf(state) == query ? state : null;
+        final live = state != null && queryOf(state) == query ? state : null;
+        if (live != null) _kept = live;
+        final current = _resultsFor(query, live);
         final isLoading =
             query != null &&
-            (current == null ||
-                current.rows.any((row) => row.isPlanned || row.isLoading));
+            (live == null ||
+                live.rows.any((row) => row.isPlanned || row.isLoading));
         final pushed = widget.query != null;
         final field = _SearchField(
           pushed: pushed,

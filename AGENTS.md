@@ -559,7 +559,11 @@ unless it says otherwise.
   remote was last on (`TvLadderController.returnFromBelow`), and the
   nearest one before it has been on any. Search's rows forget with the
   query (`PosterRows.subject`), and Discover's with the type: both then
-  start from their first posters. A row that is still loading has one stop,
+  start from their first posters. A search opened over another takes the
+  one `search` field, and Back asks for the first one's query again. Its
+  rows stay on the panel until that answer comes (`_SearchScreenState._kept`),
+  or the remote lost its poster and the first select pressed nothing
+  (`search_layout_test.dart`). A row that is still loading has one stop,
   its first placeholder, which takes the remote at start-up as a first
   poster would.
 - **A row of posters moves sideways only for a step along it.** A row that
