@@ -891,6 +891,7 @@ async function titleFor(deps, type, id, {seconds = SECONDS} = {}) {
 module.exports = {
   titleFor,
   fetchRecord,
+  get,
   recordOf,
   factsText,
   otherArticles,

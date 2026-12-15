@@ -47,14 +47,19 @@
  *
  * **Why it is safe to leave open.** A request names a type from a fixed
  * list and an id of a fixed form, and the TMDB URL is built here from
- * those and nothing else. What a caller can make the server fetch is
- * counted per day (`tmdb.js`, [CAPS]).
+ * those and nothing else. What the server fetches for the first time is
+ * counted by the hour, for everybody and for each caller ([clientOf];
+ * `tmdb.js`, [CAPS] and [CLIENT_CAPS]).
+ *
+ * **Nobody keeps an answer past TMDB's six months.** `Cache-Control`
+ * never names more seconds than the answer has left ([cacheFor]).
  *
  * **Nothing here reaches a model.** TMDB's terms forbid it. `similar.js`
  * and `wiki.js` load neither this file nor `tmdb.js`, the function that
  * asks a model holds no TMDB key, and tests hold all three.
  */
 
+const crypto = require('node:crypto');
 const {titleAnswer, personAnswer, creditsOf, Refusal} = require('./tmdb');
 
 /** Where TMDB serves pictures: a size, then the path. */
@@ -294,6 +299,38 @@ const CACHE = {
   never: 'no-store',
 };
 
+/** How long each kind of answer may sit at the edge, in seconds. */
+const SECONDS = {fresh: 86400, old: 600};
+
+/**
+ * `Cache-Control` for an answer of [kind] at [now]: [CACHE]'s, and never
+ * more seconds than are left until `answer.until`, when TMDB's six months
+ * end for it. With under a minute left nothing may keep it.
+ */
+function cacheFor(kind, answer, now) {
+  const left = Math.floor((answer.until - now) / 1000);
+  if (!(left < SECONDS[kind])) return CACHE[kind];
+  return left < 60 ? CACHE.never : `public, max-age=${left}, s-maxage=${left}`;
+}
+
+/**
+ * Who asked, as the name of their count in `rate`: a digest of the
+ * address, so no address is stored.
+ *
+ * The address is the first of `X-Forwarded-For`, which Hosting puts the
+ * caller's own address first in (`account.js`, `addressOf`). A caller can
+ * write that header itself, and gets a count of its own by doing so: this
+ * limit stops a careless caller and an ordinary script, and the hour's
+ * count for everybody is what stops the rest.
+ */
+function clientOf(req) {
+  const forwarded = req.headers?.['x-forwarded-for'];
+  const first = typeof forwarded === 'string' ?
+    forwarded.split(',')[0].trim() : '';
+  return crypto.createHash('sha256')
+      .update(first || req.ip || 'unknown').digest('hex').slice(0, 24);
+}
+
 /** Sends [error] as the route's answer. */
 function refuse(res, what, error) {
   const status = error instanceof Refusal ? error.status : 502;
@@ -313,12 +350,14 @@ function refuse(res, what, error) {
  */
 function handlers(key, deps) {
   const stamp = (at) => new Date(at).toISOString();
+  const asked = (req) => ({...deps(), client: clientOf(req)});
   return {
     async credits(req, res) {
       const {type, id} = req.params;
+      const d = asked(req);
       let answer;
       try {
-        answer = await titleAnswer(deps(), key.value(), type, id);
+        answer = await titleAnswer(d, key.value(), type, id);
       } catch (error) {
         return refuse(res, `credits ${type} ${id}`.slice(0, 60), error);
       }
@@ -326,7 +365,8 @@ function handlers(key, deps) {
         res.set('Cache-Control', CACHE.unknown);
         return res.status(404).json({error: 'no such title'});
       }
-      res.set('Cache-Control', answer.fresh ? CACHE.fresh : CACHE.old);
+      res.set('Cache-Control',
+          cacheFor(answer.fresh ? 'fresh' : 'old', answer, d.now()));
       res.json({
         ...creditsWire(answer.record),
         imageBase: IMAGE_BASE,
@@ -335,9 +375,10 @@ function handlers(key, deps) {
     },
     async person(req, res) {
       const {id} = req.params;
+      const d = asked(req);
       let answer;
       try {
-        answer = await personAnswer(deps(), key.value(), id);
+        answer = await personAnswer(d, key.value(), id);
       } catch (error) {
         return refuse(res, `person ${id}`.slice(0, 40), error);
       }
@@ -346,7 +387,7 @@ function handlers(key, deps) {
         return res.status(404).json({error: 'no such person'});
       }
       res.set('Cache-Control', answer.partial ? CACHE.never :
-        answer.fresh ? CACHE.fresh : CACHE.old);
+        cacheFor(answer.fresh ? 'fresh' : 'old', answer, d.now()));
       res.json({
         ...personWire(answer.record),
         partial: answer.partial,
@@ -378,6 +419,8 @@ module.exports = {
   sectionOf,
   asSelf,
   excerpt,
+  cacheFor,
+  clientOf,
   SECTIONS,
   OTHER_CREW,
   IMAGE_BASE,

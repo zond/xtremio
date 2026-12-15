@@ -694,13 +694,25 @@ exports.ratings = onRequest(
  *
  * Thirty seconds: a first ask about a person spends up to five on their
  * list and eight translating its titles (`tmdb.js`).
+ *
+ * Two instances of forty requests each. An instance opens at most twenty
+ * requests to TMDB whoever asks (`tmdb.js`, `GATE`), so the two together
+ * stay at the forty in flight TMDB was measured to take with few
+ * refusals. Most requests are a stored answer and are over in
+ * milliseconds; forty at once is far more than the app's viewers make.
  */
 const {mountCredits} = require('./credits');
 const TMDB_API_KEY = defineSecret('TMDB_API_KEY');
 const creditsApp = express();
 mountCredits(creditsApp, TMDB_API_KEY);
 exports.credits = onRequest(
-    {secrets: [TMDB_API_KEY], region: 'europe-west1', timeoutSeconds: 30},
+    {
+      secrets: [TMDB_API_KEY],
+      region: 'europe-west1',
+      timeoutSeconds: 30,
+      concurrency: 40,
+      maxInstances: 2,
+    },
     creditsApp,
 );
 

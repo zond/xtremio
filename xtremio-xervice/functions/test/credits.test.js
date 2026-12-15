@@ -21,6 +21,8 @@ const {
   OTHER_CREW,
   IMAGE_BASE,
   CACHE,
+  cacheFor,
+  clientOf,
 } = require('../credits');
 const {recordOf, personOf, LIVING_DAYS, SETTLED_DAYS} = require('../tmdb');
 
@@ -345,6 +347,9 @@ function fakeDb() {
     async set(data) {
       docs.set(`${name}/${id}`, structuredClone(data));
     },
+    async delete() {
+      docs.delete(`${name}/${id}`);
+    },
   });
   return {
     docs,
@@ -378,7 +383,12 @@ function world(overrides = {}) {
     ...(w.translateSeconds == null ? {} :
       {translateSeconds: w.translateSeconds}),
     ...(w.caps ? {caps: w.caps} : {}),
+    ...(w.clientCaps ? {clientCaps: w.clientCaps} : {}),
     fetch: async (url, init) => {
+      // Wikidata's query service knows none of these titles.
+      if (url.startsWith('https://query.wikidata.org/')) {
+        return response(200, {results: {bindings: []}});
+      }
       w.calls.push({url, init});
       if (w.down) return response(503, {status_message: TOKEN});
       const at = url.slice('https://api.themoviedb.org/3/'.length);
@@ -414,7 +424,7 @@ function world(overrides = {}) {
         return res;
       },
     };
-    await h[kind]({params}, res);
+    await h[kind]({params, headers: w.headers ?? {}, ip: '10.0.0.1'}, res);
     return out;
   };
   return w;
@@ -456,7 +466,7 @@ test('GET /credits answers the cast and crew, kept a day at the edge',
 test('GET /credits for a title TMDB does not know is a 404, kept an hour',
     async () => {
       const w = world();
-      const out = await w.ask('credits', {type: 'series', id: 'tt12345'});
+      const out = await w.ask('credits', {type: 'series', id: 'tt0012345'});
       assert.equal(out.status, 404);
       assert.deepEqual(out.body, {error: 'no such title'});
       assert.equal(out.headers['Cache-Control'],
@@ -531,14 +541,14 @@ test('a store that fails is a 502 that names neither the store nor the id',
       ]);
     });
 
-test('past the day\'s count a new title or person is a 503', async () => {
+test('past the hour\'s count a new title or person is a 503', async () => {
   const w = world({caps: {titles: 0, people: 0}});
   const title = await w.ask('credits', {type: 'movie', id: 'tt9900001'});
   assert.equal(title.status, 503);
-  assert.deepEqual(title.body, {error: 'no more titles today'});
+  assert.deepEqual(title.body, {error: 'no more titles this hour'});
   const person = await w.ask('person', {id: '4401'});
   assert.equal(person.status, 503);
-  assert.deepEqual(person.body, {error: 'no more people today'});
+  assert.deepEqual(person.body, {error: 'no more people this hour'});
   assert.equal(person.headers['Cache-Control'], 'no-store');
   assert.equal(w.calls.length, 0);
 });
@@ -599,6 +609,97 @@ test('GET /person: unknown is a 404 for an hour; a stored one serves ten '
   });
 });
 
+// --- What a caller can cost, and how long an answer may be kept -------------
+
+test('each caller has a count of its own, smaller than everybody\'s',
+    async () => {
+      const w = world({clientCaps: {titles: 1, people: 1}});
+      w.headers = {'x-forwarded-for': '203.0.113.7, 10.0.0.1'};
+      const first = await w.ask('credits', {type: 'movie', id: 'tt9900001'});
+      assert.equal(first.status, 200);
+      // A second new title from the same address is refused, and not as
+      // TMDB failing: nothing is asked and nothing is held back.
+      const calls = w.calls.length;
+      const second = await w.ask('credits', {type: 'movie', id: 'tt0000002'});
+      assert.equal(second.status, 429);
+      assert.deepEqual(second.body,
+          {error: 'too many new titles from here this hour'});
+      assert.equal(second.headers['Cache-Control'], 'no-store');
+      assert.equal(w.calls.length, calls);
+      assert.equal(w.db.docs.has('tmdb/movie_tt0000002'), false);
+      // What is stored is still theirs to read.
+      assert.equal((await w.ask('credits',
+          {type: 'movie', id: 'tt9900001'})).status, 200);
+      // Somebody else is not refused for it.
+      w.headers = {'x-forwarded-for': '198.51.100.9'};
+      assert.equal((await w.ask('credits',
+          {type: 'movie', id: 'tt0000002'})).status, 404);
+      // The next hour the first caller may ask again.
+      w.headers = {'x-forwarded-for': '203.0.113.7'};
+      w.t += 60 * 60 * 1000;
+      assert.equal((await w.ask('credits',
+          {type: 'movie', id: 'tt0000003'})).status, 404);
+    });
+
+test('a caller is counted under a digest of its address, deleted by '
+    + 'Firestore two hours on', async () => {
+  const w = world();
+  w.headers = {'x-forwarded-for': '203.0.113.7, 10.0.0.1'};
+  await w.ask('person', {id: '4401'});
+  const name = [...w.db.docs.keys()].find((k) => k.startsWith('rate/'));
+  const hour = Math.floor(START / 3600000);
+  assert.match(name, new RegExp(`^rate/${hour}-tmdb-[0-9a-f]{24}$`));
+  assert.equal(name.split('-tmdb-')[1],
+      clientOf({headers: {'x-forwarded-for': '203.0.113.7'}}));
+  assert.notEqual(clientOf({headers: {'x-forwarded-for': '203.0.113.8'}}),
+      clientOf({headers: {'x-forwarded-for': '203.0.113.7'}}));
+  assert.equal(clientOf({ip: '10.0.0.1'}), clientOf({headers: {}, ip: '10.0.0.1'}));
+  for (const [k, v] of w.db.docs) {
+    assert.ok(!JSON.stringify([k, v]).includes('203.0.113'), k);
+  }
+  assert.deepEqual(w.db.docs.get(name),
+      {people: 1, pairs: 7, expiresAt: new Date((hour + 2) * 3600000)});
+});
+
+test('no answer may be kept past six months from when TMDB gave it',
+    async () => {
+      const until = START + 1000 * 86400 * 30;
+      assert.equal(cacheFor('fresh', {until}, START), CACHE.fresh);
+      assert.equal(cacheFor('old', {until}, START), CACHE.old);
+      // With less left than the usual stay, the stay is what is left.
+      assert.equal(cacheFor('fresh', {until: START + 3600 * 1000}, START),
+          'public, max-age=3600, s-maxage=3600');
+      assert.equal(cacheFor('old', {until: START + 90 * 1000 + 999}, START),
+          'public, max-age=90, s-maxage=90');
+      assert.equal(cacheFor('fresh', {until: START + 59 * 1000}, START),
+          CACHE.never);
+      assert.equal(cacheFor('old', {until: START - 1}, START), CACHE.never);
+
+      // Through the route: a stored answer an hour from its end, served
+      // because TMDB is down, is kept that hour and no longer.
+      const w = world();
+      await w.ask('credits', {type: 'movie', id: 'tt9900001'});
+      await w.ask('person', {id: '4401'});
+      w.down = true;
+      w.t = START + 180 * 86400 * 1000 - 300 * 1000;
+      const lines = [];
+      const warn = console.warn;
+      console.warn = (line) => lines.push(line);
+      try {
+        const title = await w.ask('credits', {type: 'movie', id: 'tt9900001'});
+        assert.equal(title.status, 200);
+        assert.equal(title.headers['Cache-Control'],
+            'public, max-age=300, s-maxage=300');
+        const person = await w.ask('person', {id: '4401'});
+        assert.equal(person.status, 200);
+        assert.equal(person.headers['Cache-Control'],
+            'public, max-age=300, s-maxage=300');
+      } finally {
+        console.warn = warn;
+      }
+      assert.equal(lines.length, 2);
+    });
+
 // --- Where it is mounted, and what may read the key --------------------------
 
 test('the two routes are mounted where the app asks', () => {
@@ -616,7 +717,13 @@ test('the two routes are mounted where the app asks', () => {
 test('the TMDB key is bound to the credits function and to no other', () => {
   const index = read('index.js');
   assert.match(index,
-      /exports\.credits = onRequest\(\s*\{secrets: \[TMDB_API_KEY\],/);
+      /exports\.credits = onRequest\(\s*\{\s*secrets: \[TMDB_API_KEY\],/);
+  // Two instances, each with twenty requests to TMDB open at most: the
+  // forty in flight TMDB was measured to take.
+  const options = /exports\.credits = onRequest\(\s*(\{[^}]*\})/.exec(index)[1];
+  assert.match(options, /maxInstances: 2,/);
+  assert.match(options, /concurrency: 40,/);
+  assert.match(options, /timeoutSeconds: 30,/);
   const code = index.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*/g, '');
   assert.equal(code.match(/TMDB_API_KEY/g).length, 4,
       'defined (twice on its line), mounted and bound: nowhere else');
