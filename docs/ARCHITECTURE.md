@@ -1376,9 +1376,13 @@ three seconds, eight times at most, until it is whole.
 
 The app never asks TMDB anything itself. It fetches pictures from the
 image address the server's answer names, and keeps them thirty days
-(`ImageDiskCache`). TMDB's terms ask for its name and its notice from an
-app that shows its data: Settings carries both under About (`tmdbNotice`),
-and a person's page says where it came from. **TMDB's data never goes to a
+(`ImageDiskCache`). TMDB's terms ask for its name, its notice and its logo
+from an app that shows its data: Settings carries all three under About
+(`tmdbNotice`, `TmdbLogo`), and a person's page says where it came from
+beside the logo. The logo is small and in TMDB's own colours, as its terms
+ask. It is a picture (`assets/tmdb/tmdb.png`) drawn once from TMDB's own
+`assets/tmdb/tmdb.svg`, since the app has no SVG renderer; the SVG is kept
+beside it and is not bundled. **TMDB's data never goes to a
 model**: nothing in `lib/features/similar/` reads these answers.
 
 Tests: `test/features/credits/`, `test/features/credits_test.dart`,

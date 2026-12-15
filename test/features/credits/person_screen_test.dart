@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:xtremio/core/core.dart';
 import 'package:xtremio/features/credits/person_screen.dart';
 import 'package:xtremio/features/credits/title_credits.dart';
+import 'package:xtremio/features/credits/tmdb_logo.dart';
 import 'package:xtremio/features/credits/xtremio_credits.dart';
 import 'package:xtremio/features/details/meta_details_screen.dart';
 import 'package:xtremio/features/details/similar_row.dart';
@@ -242,6 +243,28 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Details and pictures from TMDB.'), findsOneWidget);
+  });
+
+  testWidgets('TMDB\'s logo is beside that line, and smaller than the line '
+      'is long', (tester) async {
+    await mount(tester, FakeCreditsProvider(people: [taika()]));
+    await tester.pumpAndSettle();
+    final line = find.text('Details and pictures from TMDB.');
+    await tester.scrollUntilVisible(
+      line,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    final logo = find.byType(TmdbLogo);
+    expect(logo, findsOneWidget);
+    final mark = tester.getRect(logo);
+    final words = tester.getRect(line);
+    // On the line's own row, before it, and a small mark: no taller than a
+    // line of text and narrower than the words that name it.
+    expect(mark.right, lessThanOrEqualTo(words.left));
+    expect(mark.center.dy, closeTo(words.center.dy, words.height));
+    expect(mark.height, lessThanOrEqualTo(16));
+    expect(mark.width, lessThan(words.width));
   });
 
   testWidgets('a server that cannot be asked says so, and offers another '

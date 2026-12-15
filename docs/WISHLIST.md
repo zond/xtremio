@@ -389,10 +389,6 @@ Built on 2026-12-15: the server's two routes, the fuller "Cast and crew"
 line with faces, and a page per person. How it works is in
 [ARCHITECTURE.md](ARCHITECTURE.md#cast-crew-and-people). What is left:
 
-* **TMDB's logo.** Its terms ask for the logo as well as the notice.
-  Settings carries the name and the notice in words. The logo has to come
-  from TMDB's own brand page and be used as that page says, and nobody has
-  fetched it yet.
 * **Episode counts.** The server says how many episodes of a series
   somebody is in. Neither the card nor the person's tile shows it.
 * **A title TMDB knows and Cinemeta does not.** Its tile opens a details

@@ -71,12 +71,9 @@ The list below is what it does that they do not. All of it runs today, and
   film the receiver decodes goes over the LAN untouched. An H.264 or HEVC
   film in Matroska, or one whose sound the receiver will not take, goes
   repackaged as one fragmented MP4: its sound converted to AAC, its picture
-  never re-encoded. So a picture no receiver decodes is refused up front,
-  with a sentence saying why. The receiver fetches from a listener that
-  exists only while a cast does and serves published tokens and nothing
-  else. The player screen becomes a remote with its own stats panel. One
-  real receiver, a Chromecast with Google TV 4K, has played and seeked it
-  ([docs/CASTING.md](docs/CASTING.md)).
+  never re-encoded. A picture no receiver decodes is refused up front, with
+  the reason. The player screen becomes a remote. A Chromecast with Google TV
+  4K has played and seeked it ([docs/CASTING.md](docs/CASTING.md)).
 - **Sharing you can see and stop.** Xtremio shares while you watch and while
   a torrent download is on its way. With *Share while idle*, on by default,
   it also shares your downloads and the last thing you watched until you
@@ -84,10 +81,13 @@ The list below is what it does that they do not. All of it runs today, and
   on the main screens is lit only while bytes move with nothing playing: up
   for uploading, down for an offline download filling in. Pressed, it
   offers *Not now*, *Stop sharing*, or a *Cancel* per download on its way.
-- **More like this, and who made it.** Every title has a row of suggestions
-  and its whole cast and crew with faces, and a page per person. This
-  project's own service asks for both once for everybody, so the app holds no
-  key ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#cast-crew-and-people)).
+- **More like this.** A row of suggestions on every title. This project's
+  own service asks a model once per title for everybody, so the app holds no
+  key. A row is shown only when a catalogue confirms the title and year
+  ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#recommendations)).
+- **Cast and crew.** A title's whole cast and crew with faces, and a page per
+  person with their titles by what they did on them, from the same service
+  ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#cast-crew-and-people)).
 - **Addons installed from the web.** An addon site's Install button hands the
   OS a `stremio://` link. The link opens that addon's details screen where
   Xtremio can register the scheme, and nothing is installed until the button

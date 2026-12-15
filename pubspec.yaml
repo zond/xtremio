@@ -96,3 +96,5 @@ flutter:
   assets:
     - LICENSE-GPL-3.0
     - LICENSE-unrar-rs
+    # TMDB's logo, shown where its data is credited.
+    - assets/tmdb/tmdb.png

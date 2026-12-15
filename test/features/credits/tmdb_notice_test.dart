@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:xtremio/core/core.dart';
+import 'package:xtremio/features/credits/tmdb_logo.dart';
 import 'package:xtremio/features/settings/settings_screen.dart';
 
 import '../../support/explained.dart';
@@ -43,6 +44,16 @@ void main() {
         ),
       ),
       findsOneWidget,
+    );
+
+    // Its logo too, as its terms ask: on the tile, and a small thing beside
+    // the words.
+    final logo = find.descendant(of: tile, matching: find.byType(TmdbLogo));
+    expect(logo, findsOneWidget);
+    expect(tester.getSize(logo).height, lessThanOrEqualTo(24));
+    expect(
+      tester.getSize(logo).width,
+      lessThan(tester.getSize(tile).width / 4),
     );
 
     await openExplanation(tester, 'Cast and crew from TMDB');

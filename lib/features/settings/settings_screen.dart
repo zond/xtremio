@@ -5,6 +5,7 @@ import '../../widgets/explained.dart';
 import '../../widgets/internet_status_tile.dart';
 import '../../widgets/readout.dart';
 import '../addons/addons_screen.dart';
+import '../credits/tmdb_logo.dart';
 import '../credits/xtremio_credits.dart';
 import '../dev/dev_streams.dart';
 import '../diagnostics/clear_cache.dart';
@@ -491,6 +492,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 leading: const ExplainIcon(Icon(Icons.groups_outlined)),
                 title: const Text('Cast and crew from TMDB'),
                 subtitle: const Text(tmdbNotice),
+                trailing: const TmdbLogo(height: 20),
               ),
             ),
           ),

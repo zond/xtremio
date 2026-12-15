@@ -21,6 +21,7 @@ import '../details/meta_details_screen.dart';
 import '../discover/catalog_rows.dart';
 import '../search/search_screen.dart';
 import 'title_credits.dart';
+import 'tmdb_logo.dart';
 import 'xtremio_credits.dart';
 
 class PersonScreen extends StatefulWidget {
@@ -216,7 +217,13 @@ class _PersonScreenState extends State<PersonScreen> {
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Text(PersonScreen.sourceLine, style: quiet),
+            child: Row(
+              children: [
+                const TmdbLogo(height: 14),
+                const SizedBox(width: 10),
+                Expanded(child: Text(PersonScreen.sourceLine, style: quiet)),
+              ],
+            ),
           ),
         ),
       ],
