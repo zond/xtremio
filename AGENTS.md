@@ -559,7 +559,11 @@ unless it says otherwise.
   (`stopsInWidgetOrder`), not in focus-node order: a card that keeps its
   node keeps its place among the nodes when the list around it changes, so
   the cast and crew row's first stop was its fifth card once the whole list
-  had landed (`details_full_credits_test.dart`). Up from the first row is the band control the
+  had landed (`details_full_credits_test.dart`). A remote that entered
+  that row and has not walked along it is on "the first card", not on a
+  person: a list that lands with somebody else first takes it there. Once
+  it has walked, or select is down, it stays on the person
+  (`_CreditsRowState._chosen`). Up from the first row is the band control the
   remote was last on (`TvLadderController.returnFromBelow`), and the
   nearest one before it has been on any. Search's rows forget with the
   query (`PosterRows.subject`), and Discover's with the type: both then

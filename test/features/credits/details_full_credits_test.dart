@@ -36,6 +36,24 @@ import '../../support/tv.dart';
 /// `tv/details_credits_test.dart`.
 const movieId = 'tt0063350';
 
+/// Breaking Bad, whose own names are three of its cast and a writer.
+const seriesId = 'tt0903747';
+
+/// What the server lists for the series: who created it first, as a
+/// series' list is drawn, then the cast the title names, with who each is.
+final seriesFull = [
+  const Credit(
+    name: 'Vince Gilligan',
+    role: CreditRole.creator,
+    query: 'Vince Gilligan',
+    id: '66633',
+    job: 'Creator',
+  ),
+  actor('Bryan Cranston', 'Walter White', 17419),
+  actor('Aaron Paul', 'Jesse Pinkman', 84497),
+  actor('Anna Gunn', 'Skyler White', 134531),
+];
+
 Credit actor(String name, String character, int id, {String? photo}) => Credit(
   name: name,
   role: CreditRole.cast,
@@ -87,6 +105,7 @@ void main() {
     WidgetTester tester,
     FakeCreditsProvider credits, {
     bool onTv = false,
+    bool series = false,
   }) async {
     // Taller than a television's 720, so the ladder's last rung is built.
     useScreen(tester, onTv ? const Size(1280, 900) : const Size(600, 1600));
@@ -95,7 +114,11 @@ void main() {
     await prefs.load();
     final core = FakeCoreClient(
       state: {
-        CoreField.metaDetails: onTv ? film() : loadMetaDetailsFixture(),
+        CoreField.metaDetails: series
+            ? loadSeriesMetaDetailsFixture()
+            : onTv
+            ? film()
+            : loadMetaDetailsFixture(),
         // Unloaded, as it is until something is searched for.
         CoreField.search: {
           'selected': null,
@@ -118,8 +141,10 @@ void main() {
               askFor: (_) =>
                   ({required String type, required String id}) async =>
                       const <SimilarTitle>[],
-              child: const MaterialApp(
-                home: MetaDetailsScreen(type: 'movie', id: movieId),
+              child: MaterialApp(
+                home: series
+                    ? const MetaDetailsScreen(type: 'series', id: seriesId)
+                    : const MetaDetailsScreen(type: 'movie', id: movieId),
               ),
             ),
           ),
@@ -644,6 +669,220 @@ void main() {
       expect(find.byType(PersonScreen), findsNothing);
       expect(rungCalled(tester, kCastAndCrewLabel).open, isTrue);
       expect(focusedLabel(tester), "Judith O'Dea");
+    });
+  });
+
+  group('on a television, a row the remote has entered and not walked', () {
+    /// How far the row of names is scrolled along.
+    double rowScroll(WidgetTester tester) => tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byType(CreditsRow),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position
+        .pixels;
+
+    /// Opens the rung and presses down into it before anything has landed.
+    Future<Completer<List<Credit>>> enterBeforeTheList(
+      WidgetTester tester, {
+      bool series = true,
+    }) async {
+      final answer = Completer<List<Credit>>();
+      await mount(
+        tester,
+        FakeCreditsProvider(answer: answer),
+        onTv: true,
+        series: series,
+      );
+      await stepDownToTheRung(tester);
+      await press(tester, LogicalKeyboardKey.select);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      return answer;
+    }
+
+    testWidgets('a series: the list landing with its creator first moves '
+        'the remote to the creator, the row at its start', (tester) async {
+      final answer = await enterBeforeTheList(tester);
+      // The series' own names: its cast first.
+      expect(namesInTheRow(tester).first, 'Bryan Cranston');
+      expect(focusedLabel(tester), 'Bryan Cranston');
+
+      answer.complete(seriesFull);
+      await tester.pumpAndSettle();
+
+      expect(namesInTheRow(tester).first, 'Vince Gilligan');
+      expect(focusedLabel(tester), 'Vince Gilligan');
+      expect(rowScroll(tester), 0);
+    });
+
+    testWidgets('a series: down after the list has landed is on the '
+        'creator', (tester) async {
+      await mount(
+        tester,
+        FakeCreditsProvider(answer: seriesFull),
+        onTv: true,
+        series: true,
+      );
+      await stepDownToTheRung(tester);
+      await press(tester, LogicalKeyboardKey.select);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+
+      expect(focusedLabel(tester), 'Vince Gilligan');
+    });
+
+    testWidgets('a series walked along, even back to where it started, '
+        'keeps the person the remote is on', (tester) async {
+      final answer = await enterBeforeTheList(tester);
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusedLabel(tester), 'Aaron Paul');
+      await press(tester, LogicalKeyboardKey.arrowLeft);
+      expect(focusedLabel(tester), 'Bryan Cranston');
+
+      answer.complete(seriesFull);
+      await tester.pumpAndSettle();
+
+      expect(namesInTheRow(tester).indexOf('Bryan Cranston'), 1);
+      expect(focusedLabel(tester), 'Bryan Cranston');
+    });
+
+    testWidgets('a series left before the list lands is entered again on '
+        'the creator', (tester) async {
+      final answer = await enterBeforeTheList(tester);
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(focusedLabel(tester), kCastAndCrewLabel);
+
+      answer.complete(seriesFull);
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.arrowDown);
+
+      expect(focusedLabel(tester), 'Vince Gilligan');
+    });
+
+    testWidgets('a series left after the list landed under the remote is '
+        'entered again on the creator, not on the actor now second', (
+      tester,
+    ) async {
+      final answer = await enterBeforeTheList(tester);
+      answer.complete(seriesFull);
+      await tester.pumpAndSettle();
+
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(focusedLabel(tester), kCastAndCrewLabel);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+
+      expect(focusedLabel(tester), 'Vince Gilligan');
+    });
+
+    testWidgets('select pressed before the list lands and released after '
+        'opens the person it went down on', (tester) async {
+      final answer = await enterBeforeTheList(tester);
+      expect(focusedLabel(tester), 'Bryan Cranston');
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
+      answer.complete(seriesFull);
+      await tester.pumpAndSettle();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<PersonScreen>(find.byType(PersonScreen)).id, 17419);
+    });
+
+    /// The film again, naming a director ahead of the ones it named.
+    Map<String, dynamic> filmNamingSomebodyNew() {
+      final again = film();
+      final meta =
+          ((again['metaItems'] as List<dynamic>).first['content']
+                  as Map<String, dynamic>)['content']
+              as Map<String, dynamic>;
+      (meta['links'] as List<dynamic>).insert(0, {
+        'name': 'Somebody New',
+        'category': 'Directors',
+        'url': 'stremio:///search?search=Somebody%20New',
+      });
+      return again;
+    }
+
+    Credit director(String name, int id) => Credit(
+      name: name,
+      role: CreditRole.director,
+      query: name,
+      id: '$id',
+      job: 'Director',
+    );
+
+    /// The list, with somebody else first and the new director further on.
+    List<Credit> listLedBySomebodyElse() => [
+      director('Somebody Else', 600),
+      ...full,
+      director('Somebody New', 601),
+    ];
+
+    testWidgets('a row left and entered again, on a first card that changed '
+        'meanwhile, has not been walked', (tester) async {
+      final answer = Completer<List<Credit>>();
+      final core = await mount(
+        tester,
+        FakeCreditsProvider(answer: answer),
+        onTv: true,
+      );
+      await stepDownToTheRung(tester);
+      await press(tester, LogicalKeyboardKey.select);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      core.setState(CoreField.metaDetails, filmNamingSomebodyNew());
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusedLabel(tester), 'Somebody New');
+
+      answer.complete(listLedBySomebodyElse());
+      await tester.pumpAndSettle();
+
+      expect(focusedLabel(tester), 'Somebody Else');
+    });
+
+    testWidgets('the remote the row moved to its first card itself is '
+        'still on the first card when the next list lands', (tester) async {
+      final answer = Completer<List<Credit>>();
+      final core = await mount(
+        tester,
+        FakeCreditsProvider(answer: answer),
+        onTv: true,
+      );
+      await stepDownToTheRung(tester);
+      await press(tester, LogicalKeyboardKey.select);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusedLabel(tester), 'George A. Romero');
+
+      // The title comes again naming a director ahead of him: the first
+      // card is that director now, and the remote goes with it.
+      core.setState(CoreField.metaDetails, filmNamingSomebodyNew());
+      await tester.pumpAndSettle();
+      expect(focusedLabel(tester), 'Somebody New');
+
+      // And the list, with somebody else first and him further along.
+      answer.complete(listLedBySomebodyElse());
+      await tester.pumpAndSettle();
+
+      expect(namesInTheRow(tester).first, 'Somebody Else');
+      expect(namesInTheRow(tester), contains('Somebody New'));
+      expect(focusedLabel(tester), 'Somebody Else');
+    });
+
+    testWidgets('a film: the list landing with who made it first leaves '
+        'the remote on them, the first card', (tester) async {
+      final answer = await enterBeforeTheList(tester, series: false);
+      expect(focusedLabel(tester), 'George A. Romero');
+
+      answer.complete(full);
+      await tester.pumpAndSettle();
+
+      expect(namesInTheRow(tester).first, 'George A. Romero');
+      expect(focusedLabel(tester), 'George A. Romero');
+      expect(rowScroll(tester), 0);
     });
   });
 

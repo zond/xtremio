@@ -13,11 +13,13 @@ library;
 
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../shell/tv_density.dart';
 import '../../widgets/focusable_tile.dart';
 import '../../widgets/poster_tile.dart';
+import '../../widgets/remote_press.dart';
 import '../../widgets/tv_ladder.dart';
 import '../credits/credits.dart';
 import 'tv_source_row.dart';
@@ -114,12 +116,59 @@ class _CreditsRowState extends State<CreditsRow> {
 
   List<FocusNode> get _stops => stopsInWidgetOrder(_cards);
 
+  /// The card the remote is on, while it is in this row.
+  FocusNode? _on;
+
+  /// The viewer has walked the remote along the row, or pressed select on
+  /// a card: they are on somebody they chose. Until then they are on "the
+  /// first card", whoever that is, and a list that lands with somebody
+  /// else first moves the remote to them ([didUpdateWidget]).
+  ///
+  /// Measured on a television: a series' own names start with its cast,
+  /// and the whole list with who created it. Down, made as the rung
+  /// opened, landed on the first actor; the list landed a moment later
+  /// with the creator ahead, and the remote was on the second card of a
+  /// row it had just entered, every time.
+  bool _chosen = false;
+
+  /// The card this row is moving the remote to itself: not a move the
+  /// viewer made ([_onFocus]).
+  FocusNode? _placing;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addListener(_onFocus);
+  }
+
   @override
   void dispose() {
+    FocusManager.instance.removeListener(_onFocus);
     _reach.dispose();
     _cards.dispose();
     super.dispose();
   }
+
+  /// Tells a move along the row (a choice) from the remote arriving in it
+  /// or leaving it (not one).
+  void _onFocus() {
+    final focused = FocusManager.instance.primaryFocus;
+    if (focused == null || !focused.ancestors.contains(_cards)) {
+      _on = null;
+      return;
+    }
+    if (identical(focused, _placing)) {
+      _placing = null;
+    } else if (_on != null && !identical(_on, focused)) {
+      _chosen = true;
+    }
+    _on = focused;
+  }
+
+  /// Select is down: a press on the card the remote is on has begun, and
+  /// its release is to open that card ([RemotePress]).
+  static bool get _selectHeld => HardwareKeyboard.instance.logicalKeysPressed
+      .any(RemotePress.activateKeys.contains);
 
   /// What each of [credits] is told from the others by, in order: the
   /// name, the job, and how many of the same two come before it.
@@ -165,6 +214,18 @@ class _CreditsRowState extends State<CreditsRow> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final stops = _stops;
+      // A press begun on a card opens that card: the remote stays under it.
+      if (was >= 0 && _selectHeld) _chosen = true;
+      if (was >= 0 && !_chosen && stops.isNotEmpty) {
+        // On the first card, not on a person: it stays the first card.
+        // Taking focus brings it, and the row's start, on screen.
+        final first = stops.first;
+        if (!first.hasPrimaryFocus) {
+          _placing = first;
+          first.requestFocus();
+        }
+        return;
+      }
       if (gone && stops.isNotEmpty && !_cards.hasFocus) {
         // Its card is gone, and the remote with it, to wherever the
         // screen last had it. It stays in the row, on the card that took
