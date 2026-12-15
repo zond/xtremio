@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
@@ -89,14 +92,29 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   /// The type the tab's rows (and catalog menu) are of; null is All.
   String? _type;
 
-  /// The last state of this screen's catalog that had posters in it.
+  /// The last state of this screen's catalog that was drawn as it came.
   ///
   /// Back from a screen that took the field loads the catalog again, and
-  /// the engine answers that at once with its first page loading. Drawn as
-  /// it came, the grid went to a spinner, and the poster the remote was on
-  /// went with it, so the first select after Back pressed nothing. The
-  /// posters the viewer left stay until the page is in ([_buildCatalog]).
+  /// the engine answers that at once with its first page loading, then
+  /// with the first page alone. Drawn as it came, the grid went to a
+  /// spinner, then to the first page, and a remote past it went back to
+  /// the first poster at a moment nobody could predict. The posters the
+  /// viewer left stay while the catalog catches up with them
+  /// ([_catchingUp], [didReceiveOwnState]).
   DiscoverState? _lastShown;
+
+  /// Whether the grid drawn last was [_lastShown] standing in for the
+  /// live state ([_catchingUp]).
+  bool _drewKept = false;
+
+  /// The grid's scroll, which [_keepPoster] moves to the poster the remote
+  /// is put back on.
+  final ScrollController _gridScroll = ScrollController();
+
+  /// The node the poster at [_keptPosterIndex] focuses with, so that
+  /// [_keepPoster] can put the remote on it.
+  final FocusNode _keptPosterNode = FocusNode(debugLabel: 'kept poster');
+  int? _keptPosterIndex;
 
   /// The tab, which browses; a pushed Discover only ever shows a catalog.
   bool get _browses => widget.request == null;
@@ -133,6 +151,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     releaseField();
     _discover?.dispose();
     _ctx?.dispose();
+    _gridScroll.dispose();
+    _keptPosterNode.dispose();
     super.dispose();
   }
 
@@ -155,6 +175,100 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   bool isOwnState(DiscoverState state) {
     final selected = state.selected;
     return selected != null && _request != null && selected == _request;
+  }
+
+  /// While the catalog catches up with the posters kept from before it was
+  /// loaded again, each next page is asked for once, as the one before it
+  /// lands. Nothing scrolls the kept grid's end into view to ask for them.
+  @override
+  void didReceiveOwnState(DiscoverState state) {
+    if (_catchingUp(state) &&
+        state.items.isNotEmpty &&
+        !state.isLoadingMore &&
+        state.hasNextPage &&
+        _nextPageRequestedAt != state.pages.length) {
+      _nextPageRequestedAt = state.pages.length;
+      _client?.dispatch(CoreActions.loadDiscoverNextPage());
+    }
+  }
+
+  /// Whether [live], this screen's catalog loaded again, is still short of
+  /// the posters drawn before it ([_lastShown]), and on its way to them.
+  /// A catalog that ends, or fails, short of them is not.
+  bool _catchingUp(DiscoverState live) {
+    final kept = _lastShown;
+    if (kept == null || kept.selected != live.selected) return false;
+    if (live.lastError != null) return false;
+    final have = live.items.length;
+    if (have >= kept.items.length) return false;
+    return have == 0 || live.isLoadingMore || live.hasNextPage;
+  }
+
+  /// The grid goes from [before], the kept posters, to [after], the live
+  /// ones. When the poster under the remote is not at the same place in
+  /// [after], the remote goes to that title where it is now, or else to
+  /// the nearest poster that is still there.
+  void _keepPoster(List<MetaItemPreview> before, List<MetaItemPreview> after) {
+    final focus = FocusManager.instance.primaryFocus?.context;
+    if (focus == null || !focus.mounted) return;
+    if (focus.findAncestorStateOfType<_DiscoverScreenState>() != this) return;
+    final tile = focus.findAncestorWidgetOfExactType<PosterTile>();
+    if (tile == null) return;
+    final from = before.indexWhere((item) => identical(item, tile.item));
+    if (from < 0 || after.isEmpty) return;
+    bool same(MetaItemPreview item) =>
+        item.id == tile.item.id && item.type == tile.item.type;
+    if (from < after.length && same(after[from])) return;
+    int? to;
+    for (var i = 0; i < after.length; i++) {
+      if (same(after[i]) &&
+          (to == null || (i - from).abs() < (to - from).abs())) {
+        to = i;
+      }
+    }
+    final index = to ?? math.min(from, after.length - 1);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _scrollToPoster(index);
+      setState(() => _keptPosterIndex = index);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _keptPosterIndex == index) {
+          _keptPosterNode.requestFocus();
+        }
+      });
+    });
+  }
+
+  /// Puts the poster at [index] in the middle of the grid, built.
+  void _scrollToPoster(int index) {
+    if (!_gridScroll.hasClients) return;
+    final position = _gridScroll.position;
+    RenderSliverGrid? grid;
+    void find(RenderObject object) {
+      if (grid != null) return;
+      if (object is RenderSliverGrid) {
+        grid = object;
+      } else {
+        object.visitChildren(find);
+      }
+    }
+
+    final root = position.context.notificationContext?.findRenderObject();
+    if (root == null) return;
+    find(root);
+    final sliver = grid;
+    if (sliver == null) return;
+    final constraints = sliver.constraints;
+    final geometry = sliver.gridDelegate
+        .getLayout(constraints)
+        .getGeometryForChildIndex(index);
+    final target =
+        constraints.precedingScrollExtent +
+        geometry.scrollOffset -
+        (position.viewportDimension - geometry.mainAxisExtent) / 2;
+    position.jumpTo(
+      target.clamp(position.minScrollExtent, position.maxScrollExtent),
+    );
   }
 
   /// Back on top: load this screen's catalog again, if it shows one.
@@ -372,13 +486,13 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   Widget _buildCatalog(DiscoverState live) {
     final kept = _lastShown;
-    final waiting =
-        live.items.isEmpty &&
-        live.lastError == null &&
-        kept != null &&
-        kept.selected == live.selected;
-    if (live.items.isNotEmpty) _lastShown = live;
-    final state = waiting ? kept : live;
+    final waiting = _catchingUp(live);
+    if (!waiting && live.items.isNotEmpty) {
+      if (_drewKept && kept != null) _keepPoster(kept.items, live.items);
+      _lastShown = live;
+    }
+    _drewKept = waiting;
+    final state = waiting ? kept! : live;
     final items = state.items;
     final error = state.lastError;
     if (items.isEmpty) {
@@ -392,10 +506,12 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     // part of the first route): the first poster is where TV focus starts.
     final isPushed = !_browses && ModalRoute.of(context)?.isFirst == false;
     final grid = NotificationListener<ScrollNotification>(
-      // No next page is asked for while the first is: the engine has none
-      // to give, and this list's count of pages is the kept one's.
+      // No next page is asked for here while the kept posters are drawn:
+      // this list's count of pages is the kept one's, and
+      // [didReceiveOwnState] asks for them.
       onNotification: (n) => !waiting && _onScroll(n, state),
       child: GridView.builder(
+        controller: _gridScroll,
         padding: const EdgeInsets.all(12),
         gridDelegate: posterGridDelegateOf(context),
         itemCount: items.length + (state.isLoadingMore ? 1 : 0),
@@ -413,6 +529,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
             ),
             memoryId: '${item.type}/${item.id}',
             defaultFocus: isPushed && index == 0,
+            focusNode: index == _keptPosterIndex ? _keptPosterNode : null,
           );
         },
       ),

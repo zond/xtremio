@@ -81,6 +81,7 @@ class PosterTile extends StatelessWidget {
     this.onTap,
     this.memoryId,
     this.defaultFocus = false,
+    this.focusNode,
     this.detail,
     this.detailLine = false,
     this.note,
@@ -179,6 +180,9 @@ class PosterTile extends StatelessWidget {
   final String? memoryId;
   final bool defaultFocus;
 
+  /// See [FocusableTile.focusNode].
+  final FocusNode? focusNode;
+
   /// Height of the caption under the image ([PosterImage] gets the rest):
   /// the gap above it and two lines of name.
   static const double captionHeight = 38;
@@ -227,6 +231,7 @@ class PosterTile extends StatelessWidget {
       onTap: onTap,
       memoryId: memoryId,
       defaultFocus: defaultFocus,
+      focusNode: focusNode,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

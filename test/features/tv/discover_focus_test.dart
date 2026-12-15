@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,6 +36,125 @@ List<String> names() => [
 /// Columns of the poster grid at [tvSize]: 1280 wide less the padding, over
 /// the television's 94-wide tiles and the 12 between them.
 const int columns = 11;
+
+/// The fixture's catalog with its pages' [contents] (a `Loadable` each): the
+/// first page's request, then the next page's. [more] says whether the
+/// engine offers a page after them.
+Map<String, dynamic> pagedState(
+  List<Map<String, dynamic>> contents, {
+  required bool more,
+}) {
+  final fixture = loadDiscoverFixture();
+  final selectable = Map<String, dynamic>.of(
+    fixture['selectable'] as Map<String, dynamic>,
+  );
+  final requests = [
+    ((fixture['catalog'] as List<dynamic>).first
+        as Map<String, dynamic>)['request'],
+    (selectable['nextPage'] as Map<String, dynamic>)['request'],
+  ];
+  if (!more) selectable['nextPage'] = null;
+  return {
+    ...fixture,
+    'selectable': selectable,
+    'catalog': [
+      for (final (i, content) in contents.indexed)
+        {'request': requests[i], 'content': content},
+    ],
+  };
+}
+
+/// The fixture's fifty items, as recorded.
+List<Map<String, dynamic>> firstPageItems() =>
+    (((loadDiscoverFixture()['catalog'] as List<dynamic>).first
+                as Map<String, dynamic>)['content']['content']
+            as List<dynamic>)
+        .cast<Map<String, dynamic>>();
+
+/// Fifty items of a second page.
+final List<Map<String, dynamic>> secondPageItems = [
+  for (var i = 0; i < 50; i++)
+    {'id': 'tt90000$i', 'type': 'movie', 'name': 'Second page $i'},
+];
+
+Map<String, dynamic> ready(List<Map<String, dynamic>> items) => {
+  'type': 'Ready',
+  'content': items,
+};
+
+const Map<String, dynamic> loadingPage = {'type': 'Loading'};
+
+/// The id of the item under the remote, when it is on a poster.
+String? focusedPosterId() => FocusManager.instance.primaryFocus?.context
+    ?.findAncestorWidgetOfExactType<PosterTile>()
+    ?.item
+    .id;
+
+/// The next pages asked for so far.
+int nextPagesAsked(FakeCoreClient core) => core.dispatched
+    .where((action) => action.action['action'] == 'CatalogWithFilters')
+    .length;
+
+/// A pushed Discover on two pages, the remote on the last poster of the
+/// second; then another screen takes the field and Back loads the catalog
+/// again. Answers the engine's first state for that, the first page loading.
+Future<FakeCoreClient> backToReload(WidgetTester tester) async {
+  useScreen(tester, tvSize);
+  final core = FakeCoreClient(
+    state: {
+      CoreField.discover: pagedState([
+        ready(firstPageItems()),
+        ready(secondPageItems),
+      ], more: false),
+    },
+  );
+  await tester.pumpWidget(harness(core));
+  await tester.pumpAndSettle();
+  await press(tester, LogicalKeyboardKey.arrowDown);
+  await press(tester, LogicalKeyboardKey.arrowDown);
+  for (
+    var i = 0;
+    i < columns && focusedPosterId() != firstPageItems()[0]['id'];
+    i++
+  ) {
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+  }
+  // 99 is the first of the tenth row of eleven.
+  for (var i = 0; i < 9; i++) {
+    await press(tester, LogicalKeyboardKey.arrowDown);
+  }
+  expect(focusedPosterId(), secondPageItems.last['id']);
+
+  unawaited(
+    Navigator.of(tester.element(find.byType(DiscoverScreen)))
+        .push(MaterialPageRoute<void>(builder: (_) => const SizedBox())),
+  );
+  await tester.pumpAndSettle();
+  core.setState(CoreField.discover, {'selected': null, 'catalog': []});
+  await tester.pump();
+  Navigator.of(tester.element(find.byType(SizedBox).last)).pop();
+  await tester.pumpAndSettle();
+  expect(
+    core.dispatched.where((action) => action.action['action'] == 'Load'),
+    hasLength(2),
+    reason: 'the catalog was loaded again',
+  );
+  core.setState(CoreField.discover, pagedState([loadingPage], more: false));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  return core;
+}
+
+/// Select on the remote opens the title with [id].
+Future<void> selectOpens(WidgetTester tester, Object? id) async {
+  await tester.sendKeyEvent(LogicalKeyboardKey.select);
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  expect(
+    tester.widget<MetaDetailsScreen>(find.byType(MetaDetailsScreen)).id,
+    id,
+  );
+}
 
 void main() {
   testWidgets('the tab: a type, its catalog menu, then its rows, and Back '
@@ -279,5 +400,125 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(DiscoverScreen), findsNothing);
     expect(focusedLabel(tester), 'See all');
+  });
+
+  group('a catalog loaded again on Back', () {
+    testWidgets('keeps the remote on its poster while the pages come back, '
+        'and asks for each once', (tester) async {
+      final core = await backToReload(tester);
+      final kept = secondPageItems.last['id'];
+      expect(focusedPosterId(), kept, reason: 'loading');
+
+      // The first page alone: the remote stays, and the next is asked for.
+      core.setState(
+        CoreField.discover,
+        pagedState([ready(firstPageItems())], more: true),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(focusedPosterId(), kept, reason: 'first page');
+      expect(nextPagesAsked(core), 1);
+      await tester.pump(const Duration(seconds: 1));
+      expect(nextPagesAsked(core), 1, reason: 'asked once');
+
+      core.setState(
+        CoreField.discover,
+        pagedState([ready(firstPageItems()), loadingPage], more: true),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(focusedPosterId(), kept, reason: 'second page loading');
+      expect(nextPagesAsked(core), 1);
+
+      core.setState(
+        CoreField.discover,
+        pagedState([
+          ready(firstPageItems()),
+          ready(secondPageItems),
+        ], more: true),
+      );
+      await tester.pumpAndSettle();
+      expect(focusedPosterId(), kept, reason: 'second page');
+      expect(nextPagesAsked(core), 1, reason: 'caught up: no more asked');
+      await selectOpens(tester, kept);
+    });
+
+    testWidgets('that ends short of the poster puts the remote on its last', (
+      tester,
+    ) async {
+      final core = await backToReload(tester);
+      core.setState(
+        CoreField.discover,
+        pagedState([ready(firstPageItems())], more: false),
+      );
+      await tester.pumpAndSettle();
+      final last = firstPageItems().last['id'];
+      expect(focusedPosterId(), last);
+      expect(nextPagesAsked(core), 0);
+      await selectOpens(tester, last);
+    });
+
+    testWidgets('whose order changed puts the remote on that title where it '
+        'is now, scrolled to it', (tester) async {
+      final core = await backToReload(tester);
+      // The title the remote was on is fifth in the first page now, and
+      // another took its place at the end.
+      final kept = secondPageItems.last;
+      final first = [...firstPageItems()]..[5] = kept;
+      final second = [
+        ...secondPageItems.take(49),
+        {'id': 'tt8000000', 'type': 'movie', 'name': 'New last'},
+      ];
+      core.setState(CoreField.discover, pagedState([ready(first)], more: true));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      core.setState(
+        CoreField.discover,
+        pagedState([ready(first), ready(second)], more: true),
+      );
+      await tester.pumpAndSettle();
+      expect(focusedPosterId(), kept['id']);
+      expect(
+        tester.getRect(find.text(kept['name'] as String)).top,
+        greaterThan(0),
+        reason: 'on the panel',
+      );
+      expect(nextPagesAsked(core), 1);
+      await selectOpens(tester, kept['id']);
+    });
+
+    testWidgets('that fails short of the poster puts the remote on that '
+        'title where it is now', (tester) async {
+      final core = await backToReload(tester);
+      // The title the remote was on is fifth in the first page now.
+      final kept = secondPageItems.last;
+      final first = [...firstPageItems()]..[5] = kept;
+      core.setState(CoreField.discover, pagedState([ready(first)], more: true));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(focusedPosterId(), kept['id'], reason: 'still catching up');
+      expect(nextPagesAsked(core), 1);
+      core.setState(
+        CoreField.discover,
+        pagedState([
+          ready(first),
+          {
+            'type': 'Err',
+            'content': {
+              'type': 'Env',
+              'content': {'code': 1, 'message': 'down'},
+            },
+          },
+        ], more: false),
+      );
+      await tester.pumpAndSettle();
+      expect(focusedPosterId(), kept['id']);
+      expect(
+        tester.getRect(find.text(kept['name'] as String)).top,
+        greaterThan(0),
+        reason: 'on the panel',
+      );
+      await selectOpens(tester, kept['id']);
+    });
   });
 }

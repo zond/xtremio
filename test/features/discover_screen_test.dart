@@ -831,6 +831,91 @@ void main() {
     expect(nextPages(), hasLength(2));
   });
 
+  testWidgets('a catalog loaded again keeps the grid where it was scrolled '
+      'until its pages are back', (tester) async {
+    final fixture = loadDiscoverFixture();
+    final selectable = fixture['selectable'] as Map<String, dynamic>;
+    final firstRequest =
+        ((fixture['catalog'] as List<dynamic>).first
+            as Map<String, dynamic>)['request'];
+    final secondRequest =
+        (selectable['nextPage'] as Map<String, dynamic>)['request'];
+    final firstItems =
+        ((fixture['catalog'] as List<dynamic>).first
+                as Map<String, dynamic>)['content']['content']
+            as List<dynamic>;
+    final secondItems = [
+      for (var i = 0; i < 50; i++)
+        {'id': 'tt90000$i', 'type': 'movie', 'name': 'Second page $i'},
+    ];
+    Map<String, dynamic> paged(List<Object> contents, {required bool more}) => {
+      ...fixture,
+      'selectable': {...selectable, if (!more) 'nextPage': null},
+      'catalog': [
+        for (final (i, content) in contents.indexed)
+          {
+            'request': [firstRequest, secondRequest][i],
+            'content': content,
+          },
+      ],
+    };
+    Map<String, dynamic> ready(List<dynamic> items) => {
+      'type': 'Ready',
+      'content': items,
+    };
+    const loading = {'type': 'Loading'};
+
+    final core = FakeCoreClient(
+      state: {
+        CoreField.discover: paged([
+          ready(firstItems),
+          ready(secondItems),
+        ], more: false),
+      },
+    );
+    await tester.pumpWidget(harness(core));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(GridView), const Offset(0, -6000));
+    await tester.pumpAndSettle();
+    double offset() => tester
+        .state<ScrollableState>(
+          find.descendant(
+            of: find.byType(GridView),
+            matching: find.byType(Scrollable),
+          ),
+        )
+        .position
+        .pixels;
+    final scrolled = offset();
+    expect(scrolled, greaterThan(4000));
+
+    unawaited(
+      Navigator.of(tester.element(find.byType(DiscoverScreen)))
+          .push(MaterialPageRoute<void>(builder: (_) => const SizedBox())),
+    );
+    await tester.pumpAndSettle();
+    core.setState(CoreField.discover, {'selected': null, 'catalog': []});
+    await tester.pump();
+    Navigator.of(tester.element(find.byType(SizedBox).last)).pop();
+    await tester.pumpAndSettle();
+    expect(loads(core), hasLength(2), reason: 'the catalog was loaded again');
+
+    for (final (step, state) in [
+      ('loading', paged([loading], more: true)),
+      ('first page', paged([ready(firstItems)], more: true)),
+      ('second loading', paged([ready(firstItems), loading], more: true)),
+      (
+        'second page',
+        paged([ready(firstItems), ready(secondItems)], more: false),
+      ),
+    ]) {
+      core.setState(CoreField.discover, state);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(offset(), scrolled, reason: step);
+    }
+  });
+
   testWidgets('loads the next page once near the end of the grid', (
     tester,
   ) async {

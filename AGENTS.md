@@ -571,7 +571,11 @@ unless it says otherwise.
   select pressed nothing (`search_layout_test.dart`). Every screen that
   loads a shared field again on Back does the same: Discover's grid
   (`_DiscoverScreenState._lastShown`) and a title (`waitsBehind` on
-  `SharedFieldScreen`). A row that is still loading has one stop,
+  `SharedFieldScreen`). Discover's grid starts again from its first
+  page, so it keeps the old posters and asks for pages until it has as
+  many again. A catalog that ends or fails short of them puts the remote
+  on the same title, else on the nearest poster left
+  (`discover_focus_test.dart`). A row that is still loading has one stop,
   its first placeholder, which takes the remote at start-up as a first
   poster would.
 - **A row of posters moves sideways only for a step along it.** A row that
