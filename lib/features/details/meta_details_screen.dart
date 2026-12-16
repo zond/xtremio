@@ -886,6 +886,12 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
     if (remote != null) {
       _chosenRung = _DetailsRung.values.asNameMap()[remote.rung];
       _openSourceGroup = remote.group;
+      // Up from a source restored is the pill of its group, the way it was
+      // walked, not the first pill, which would open another group.
+      final group = remote.group;
+      if (level == _ladderSources && group != null) {
+        _ladder.remember(_ladderGroups, id: group);
+      }
     }
     _arrival = (
       level: level ?? _ladderInfo,

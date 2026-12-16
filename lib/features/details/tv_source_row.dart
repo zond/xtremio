@@ -244,6 +244,9 @@ class _TvSourceRowsState extends State<TvSourceRows> {
         if (open != null)
           TvLadderRow(
             level: widget.sourceLevel,
+            // Each group is a row of its own to the remote: one stream can
+            // be in two of them, at different places.
+            contents: open.label,
             child: TvSourceRow(sources: open.sources),
           ),
       ],

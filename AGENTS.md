@@ -547,7 +547,10 @@ unless it says otherwise.
   "below" depended on two unrelated scroll offsets, and a short row was
   skipped. A row lands on the item it was left on, remembered by item and by
   row identity (rows unbuild tiles, and rows appear above others), else on
-  its first item. Never on the tile under the column pressed from: which
+  its first item. A level that shows one list at a time, such as the
+  details screen's streams of the open group, names the list it shows
+  (`TvLadderRow.contents`), and each list is a row of its own to remember
+  (`details_sources_row_test.dart`). Never on the tile under the column pressed from: which
   tile that is depends on how far the row is scrolled. That holds from the
   control above the rows too: Discover's band and Search's field send the
   remote down through `TvLadderController.enterFromAbove`. Only a grid

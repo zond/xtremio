@@ -118,15 +118,17 @@ class TvLadderController {
   /// walking into the sources and back would land on the season's first
   /// episode, not the one whose sources those were. The
   /// level is the row's identity across that, which is what it already is
-  /// for the walk itself.
-  final Map<int, int> _remembered = {};
+  /// for the walk itself. With what the row shows ([TvLadderRow.contents])
+  /// for a level that shows one of several lists in turn: each list is a
+  /// row of its own to remember.
+  final Map<_Memory, int> _remembered = {};
 
   /// The [TvLadderStopId] of that stop, by level, where it was drawn under
   /// one. A place in a row names whatever stop is there now. A stop that
   /// arrives or leaves while the remote is on another row moves every stop
   /// after it, and the place then names a neighbour. The id finds the stop
   /// itself ([TvLadderRowState.focusRemembered]).
-  final Map<int, String> _rememberedIds = {};
+  final Map<_Memory, String> _rememberedIds = {};
 
   /// The rung header select was pressed on since the last frame was drawn
   /// ([rungSelected]). Null once that frame has been.
@@ -206,8 +208,20 @@ class TvLadderController {
   /// the one that happens to be over the poster.
   bool returnFromBelow() {
     final levels = _rows.keys.toList()..sort();
-    if (levels.isEmpty || !_remembered.containsKey(levels.last)) return false;
-    return _rows[levels.last]?.focusRemembered(up: true) ?? false;
+    if (levels.isEmpty) return false;
+    final row = _rows[levels.last]!;
+    if (!_remembered.containsKey(row._memory)) return false;
+    return row.focusRemembered(up: true);
+  }
+
+  /// Has the row at [level] remember the stop drawn under [id] as the one
+  /// the remote was last on, without moving the remote there: for a screen
+  /// that puts the remote back on a row below it, and whose rows above
+  /// should lead back the way it was walked. [contents] is the list the
+  /// row will be showing ([TvLadderRow.contents]). The row need not be
+  /// drawn yet.
+  void remember(int level, {required String id, Object? contents}) {
+    _rememberedIds[(level, contents)] = id;
   }
 
   /// Where [node] is on this ladder: the level of the row it is a stop
@@ -260,10 +274,15 @@ class TvLadderController {
 /// up and down presses made inside it.
 ///
 /// Off a television this is its child and nothing else.
+/// Where a ladder keeps one row's memory: its level, and the list it is
+/// showing ([TvLadderRow.contents]).
+typedef _Memory = (int level, Object? contents);
+
 class TvLadderRow extends StatefulWidget {
   const TvLadderRow({
     super.key,
     required this.level,
+    this.contents,
     this.advanceOnSelect = false,
     this.onArrive,
     required this.child,
@@ -293,6 +312,14 @@ class TvLadderRow extends StatefulWidget {
   /// this leave gaps between them, so a row that only sometimes exists can
   /// be dropped in without renumbering the rest.
   final int level;
+
+  /// Which list the row is showing, for a level that shows one of several
+  /// in turn: the streams of whichever group is open. The ladder
+  /// remembers each list apart, so a list not walked yet starts on its first stop
+  /// and one walked before on the stop it was left on. A stop's place or
+  /// even its id says nothing across lists: one stream can be in two
+  /// groups, at different places. Null for a row that shows one list.
+  final Object? contents;
 
   /// Whether select, once the card has done what it does, also moves the
   /// remote down a row. For rows whose cards act on focus (see [TvLadder]).
@@ -333,11 +360,12 @@ class TvLadderRowState extends State<TvLadderRow> {
   /// row being taken off the screen and put back ([TvLadderController]).
   /// Zero until the remote has been here, which is what makes arriving at
   /// a row for the first time land on its first card.
-  int get _remembered => _ladder?._remembered[widget.level] ?? _ownMemory;
+  int get _remembered =>
+      _ladder == null ? _ownMemory : _ladder!._remembered[_memory] ?? 0;
 
   set _remembered(int index) {
     _ownMemory = index;
-    _ladder?._remembered[widget.level] = index;
+    _ladder?._remembered[_memory] = index;
   }
 
   /// The same, for a row with no ladder above it to keep it.
@@ -347,7 +375,7 @@ class TvLadderRowState extends State<TvLadderRow> {
   /// it was drawn under none. Kept by the ladder under this row's level,
   /// beside the place ([TvLadderController._rememberedIds]).
   String? get _rememberedId =>
-      _ladder == null ? _ownId : _ladder!._rememberedIds[widget.level];
+      _ladder == null ? _ownId : _ladder!._rememberedIds[_memory];
 
   /// The same, for a row with no ladder above it to keep it.
   String? _ownId;
@@ -355,11 +383,13 @@ class TvLadderRowState extends State<TvLadderRow> {
   void _rememberId(String? id) {
     _ownId = id;
     if (id == null) {
-      _ladder?._rememberedIds.remove(widget.level);
+      _ladder?._rememberedIds.remove(_memory);
     } else {
-      _ladder?._rememberedIds[widget.level] = id;
+      _ladder?._rememberedIds[_memory] = id;
     }
   }
+
+  _Memory get _memory => (widget.level, widget.contents);
 
   @override
   void didChangeDependencies() {
@@ -465,8 +495,6 @@ class TvLadderRowState extends State<TvLadderRow> {
     return true;
   }
 
-  /// Whether [stop] sits under a [TvLadderHome] that is on, inside this
-  /// row: a marker above the row is some other row's business.
   /// The id [stop] was drawn under ([TvLadderStopId]), inside this row.
   String? _idOf(FocusNode stop) {
     final element = stop.context;
@@ -484,6 +512,8 @@ class TvLadderRowState extends State<TvLadderRow> {
     return id;
   }
 
+  /// Whether [stop] sits under a [TvLadderHome] that is on, inside this
+  /// row: a marker above the row is some other row's business.
   bool _isHome(FocusNode stop) {
     final element = stop.context;
     if (element == null) return false;

@@ -291,6 +291,32 @@ void main() {
       expect(focusedLabel(tester), left);
     });
 
+    testWidgets('and up from that source is the pill of its group, which '
+        'keeps its streams out', (tester) async {
+      final (prefs, _) = await freshPrefs();
+      await open(tester, film(), prefs: prefs);
+      await walkToBetaThree(tester);
+      await leave(tester);
+
+      await open(tester, film(), prefs: prefs);
+      expect(focusedLabel(tester), contains('Beta 13'));
+      await press(tester, LogicalKeyboardKey.arrowUp);
+
+      expect(focusedLabel(tester), 'beta.example');
+      final titles = [
+        for (final card in tester.widgetList<TvSourceCard>(
+          find.byType(TvSourceCard),
+        ))
+          card.source.title,
+      ];
+      expect(titles, isNotEmpty);
+      expect(
+        titles.where((title) => !title.contains('Beta')),
+        isEmpty,
+        reason: 'beta is still the group out, not alpha',
+      );
+    });
+
     testWidgets('finds the group pill it was left on by its name, when '
         'another addon has answered ahead of it', (tester) async {
       final (prefs, _) = await freshPrefs();

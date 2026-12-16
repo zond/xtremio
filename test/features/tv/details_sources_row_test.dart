@@ -477,13 +477,14 @@ void main() {
     expect(find.byType(TvSourceCard), findsNothing);
   });
 
-  testWidgets('another group is another set of cards, and down still lands '
-      'on the one that row will hand back', (tester) async {
-    // The row a sideways press puts out is a different list -- with a card
-    // no press can reach at the head of it -- and the ladder's note of
-    // where the remote was in that row counts focus stops, not cards. It
-    // is what `down` consults a moment later, and it has to land on the
-    // card the viewer left rather than one index along.
+  testWidgets('another group is another row to the remote: down lands on '
+      'its first card, and back in the first group on the card left there', (
+    tester,
+  ) async {
+    // Every group's cards are drawn in one row of the ladder, a list at a
+    // time. A place in one list names nothing in another, so each group is
+    // remembered apart. Here by resolution, with a card no press can reach
+    // at the head of the second.
     await mount(
       tester,
       movieWith([
@@ -515,9 +516,50 @@ void main() {
     await press(tester, LogicalKeyboardKey.arrowDown);
     expect(
       focusedLabel(tester),
-      'Alpha 1080p b',
-      reason: 'which is where down went',
+      'Alpha 1080p a',
+      reason: 'a group not walked yet starts at its first card',
     );
+
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(
+      focusedLabel(tester),
+      'Alpha 2160p b',
+      reason: 'the first group hands back the card it was left on',
+    );
+  });
+
+  testWidgets('a stream in two groups is not where down lands in the other', (
+    tester,
+  ) async {
+    // Left on the third of alpha's streams, which beta also has, last of
+    // seven. Beta has not been walked, so down lands on its first.
+    final shared = torrent(hash(3), 'Shared 3', '💾 2 GB');
+    await mount(
+      tester,
+      movieWith([
+        readyGroup('alpha.example', [
+          torrent(hash(1), 'Alpha 1', '💾 2 GB'),
+          torrent(hash(2), 'Alpha 2', '💾 2 GB'),
+          shared,
+        ]),
+        readyGroup('beta.example', [
+          for (var n = 11; n <= 16; n++) torrent(hash(n), 'Beta $n', '💾 2 GB'),
+          shared,
+        ]),
+      ]),
+    );
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(focusedLabel(tester), contains('Shared 3'));
+
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+
+    expect(focusedLabel(tester), contains('Beta 11'));
   });
 
   testWidgets('a rung opened again hands the remote back the card it was '
