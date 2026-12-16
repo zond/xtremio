@@ -582,7 +582,9 @@ unless it says otherwise.
   on the same title, else on the nearest poster left
   (`discover_focus_test.dart`). Back from a catalog a row's "See all"
   opened is the rows it was opened from, as they were, with the remote on
-  that See all (`discover_nav_test.dart`). A row that is still loading has one stop,
+  that See all, found by which row it is, not its place
+  (`CatalogRowsState.returnTo`, `discover_nav_test.dart`). A row that is
+  still loading has one stop,
   its first placeholder, which takes the remote at start-up as a first
   poster would.
 - **A row of posters moves sideways only for a step along it.** A row that

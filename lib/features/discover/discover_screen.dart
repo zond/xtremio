@@ -101,10 +101,14 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   /// they left them, not to another type's rows from their top.
   String? _rowsType;
 
-  /// The level on [_rowsLadder] of the row whose "See all" opened the
-  /// catalog on screen: Back puts the remote on that row's See all again
-  /// ([_back]). Null for a catalog the menu opened.
-  int? _seeAll;
+  /// The row whose "See all" opened the catalog on screen: Back puts the
+  /// remote on that row's See all again ([_back]), found by which row it
+  /// is, not by its place, which a row coming or going above it changes.
+  /// Null for a catalog the menu opened.
+  CatalogRowPlace? _seeAll;
+
+  /// The rows under the catalog, which know where a row is drawn now.
+  final GlobalKey<CatalogRowsState> _rows = GlobalKey();
 
   /// The last state of this screen's catalog that was drawn as it came.
   ///
@@ -307,11 +311,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   /// A row's "See all": its catalog, and where the remote is to come back
   /// to.
-  void _openFromRow(ResourceRequest request) {
-    final focused = FocusManager.instance.primaryFocus;
-    final level = focused == null ? null : _rowsLadder.locate(focused)?.level;
-    _openCatalog(request);
-    _seeAll = level;
+  void _openFromRow(CatalogRow row) {
+    final place = _rows.currentState?.placeOf(row);
+    _openCatalog(row.firstRequest);
+    _seeAll = place;
   }
 
   /// Opens [request]'s catalog from the rows (the catalog menu, or a row's "See
@@ -363,24 +366,11 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       _showRows(_rowsType);
       if (seeAll != null && DeviceScope.isTv(context)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _focusSeeAll(seeAll);
+          if (mounted) _rows.currentState?.returnTo(seeAll);
         });
       }
     } else if (_type != null) {
       _showRows(null);
-    }
-  }
-
-  /// Puts the remote on the row at [level], which lands on the tile it was
-  /// last on there: the See all it left by.
-  ///
-  /// A row that has gone meanwhile hands its level to the row that moved
-  /// up into it, which takes the remote as on any arrival. With no row at
-  /// that level any more, every row below it has gone too, and the remote
-  /// goes to the nearest row above.
-  void _focusSeeAll(int level) {
-    for (var at = level; at >= 0; at--) {
-      if (_rowsLadder.focusStop(at)) return;
     }
   }
 
@@ -504,6 +494,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                           child: _tvGroup(
                             isTv,
                             CatalogRows(
+                              key: _rows,
                               type: _rowsType,
                               // The first tile takes the remote at start-up,
                               // this being the screen the app opens on.
@@ -516,7 +507,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                               // column. With the remote not yet on the
                               // band, nearest is all there is to go by.
                               onUpFromTop: _bandLadder.returnFromBelow,
-                              onSeeAll: (row) => _openFromRow(row.firstRequest),
+                              onSeeAll: _openFromRow,
                               empty: _rowsType == null ? null : const _NoRows(),
                             ),
                           ),

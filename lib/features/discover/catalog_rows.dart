@@ -115,10 +115,39 @@ class CatalogRows extends StatefulWidget {
       : '$count catalogs could not be loaded';
 
   @override
-  State<CatalogRows> createState() => _CatalogRowsState();
+  State<CatalogRows> createState() => CatalogRowsState();
 }
 
-class _CatalogRowsState extends State<CatalogRows> {
+/// Which row a remote left the rows by, to put it back there
+/// ([CatalogRowsState.placeOf], [CatalogRowsState.returnTo]): the row,
+/// and the rows that were drawn around it then.
+typedef CatalogRowPlace = ({String id, List<String> shown});
+
+class CatalogRowsState extends State<CatalogRows> {
+  /// Where [row] is now, to come back to with [returnTo].
+  CatalogRowPlace placeOf(CatalogRow row) =>
+      (id: _CatalogRow(row).id, shown: _shown);
+
+  /// Puts the remote on the row [place] names, wherever it is drawn now:
+  /// rows above it may have come or gone meanwhile. On the tile it was last
+  /// on there. A row that has gone hands the remote on as a row leaving
+  /// under it does ([_rowsChanging]): to the nearest row below it that is
+  /// still drawn, which is drawn where it was, else the nearest above.
+  void returnTo(CatalogRowPlace place) {
+    final at = place.shown.indexOf(place.id);
+    final candidates = [
+      place.id,
+      if (at >= 0) ...[
+        for (var i = at + 1; i < place.shown.length; i++) place.shown[i],
+        for (var i = at - 1; i >= 0; i--) place.shown[i],
+      ],
+    ];
+    for (final id in candidates) {
+      final level = _shown.indexOf(id);
+      if (level >= 0 && _ladder.focusStop(level)) return;
+    }
+  }
+
   CoreClient? _client;
   CoreFieldNotifier? _board;
   CoreFieldNotifier? _continueWatching;

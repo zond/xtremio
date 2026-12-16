@@ -849,8 +849,13 @@ void main() {
 
     /// Walks down to catalog row [row], cut short so its See all is near,
     /// and presses it.
-    Future<void> openSeeAllOf(WidgetTester tester, int row) async {
-      await presses(tester, down, row + 1);
+    /// Continue watching is the first row unless [continuing] is false.
+    Future<void> openSeeAllOf(
+      WidgetTester tester,
+      int row, {
+      bool continuing = true,
+    }) async {
+      await presses(tester, down, continuing ? row + 1 : row);
       await presses(tester, right, 2);
       expect(where(tester), '$row:see-all');
       // Pumped, not settled: a catalog not yet answered is a spinner.
@@ -892,6 +897,66 @@ void main() {
       await systemBack(tester);
 
       expect(where(tester), startsWith('0:'));
+    });
+
+    /// [json] with catalog rows [rows] failed: they leave the board, and
+    /// every other row keeps its name.
+    Map<String, dynamic> failing(Map<String, dynamic> json, List<int> rows) {
+      for (final row in rows) {
+        (((json['catalogs'] as List<dynamic>)[row] as List<dynamic>).first
+                as Map<String, dynamic>)['content'] =
+            failed;
+      }
+      return json;
+    }
+
+    testWidgets('a row that appeared above meanwhile moves the row down, and '
+        'Back is still to its See all', (tester) async {
+      final core = fakeCore(
+        boardJson: board(short: 1),
+        continueWatching: nothingToContinue,
+      );
+      await pumpShell(tester, core);
+      await openSeeAllOf(tester, 1, continuing: false);
+
+      core.setState(
+        CoreField.continueWatchingPreview,
+        loadContinueWatchingFixture(),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await systemBack(tester);
+
+      expect(where(tester), '1:see-all');
+    });
+
+    testWidgets('a row above that failed meanwhile moves the row up, and '
+        'Back is still to its See all', (tester) async {
+      final core = fakeCore(boardJson: board(short: 2));
+      await pumpShell(tester, core);
+      await openSeeAllOf(tester, 2);
+
+      core.setState(CoreField.board, failing(board(short: 2), [0]));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await systemBack(tester);
+
+      expect(where(tester), '2:see-all');
+    });
+
+    testWidgets('the row itself gone meanwhile hands the remote to the row '
+        'that was below it, wherever that is drawn now', (tester) async {
+      final core = fakeCore(boardJson: board(short: 2));
+      await pumpShell(tester, core);
+      await openSeeAllOf(tester, 2);
+
+      // It and a row above it.
+      core.setState(CoreField.board, failing(board(short: 2), [0, 2]));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await systemBack(tester);
+
+      expect(where(tester), startsWith('3:'));
     });
 
     testWidgets('a catalog the menu opened afterwards is not one a See all '
