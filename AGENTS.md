@@ -513,7 +513,8 @@ unless it says otherwise.
 - **A sideways press at the end of a row stays in the row.** Directional
   focus takes the nearest node that way, which is in another row. Rows whose
   stops are all built wrap in `TvRowEnds` (`TvCardStrip`, Discover's band,
-  the details screen's season pills and its two rows of stream chips);
+  the details screen's season pills, its row of title buttons
+  (`TvTitleButtons`) and its two rows of stream chips);
   the lazy poster strips of Discover and Search answer their own ends
   (`_HorizontalStrip`); the rail holds up, down and left
   (`RootShell._onRailKey`). A row's ends are its leftmost and rightmost
@@ -523,7 +524,7 @@ unless it says otherwise.
   rail, on the item of the tab that is showing (`TvRail`), and right from
   the rail is the stop the remote left (`tv_row_ends_test.dart`,
   `discover_nav_test.dart`, `poster_rows_nav_test.dart`,
-  `details_focus_test.dart`).
+  `details_focus_test.dart`, `details_rungs_test.dart`).
 - **Whatever leaves a tab's content arrives on that tab's rail item.** A
   grid's first column and a list of settings leave left to directional
   focus, which takes the item level with the tile. `RootShell._onFocusMoved`

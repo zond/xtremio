@@ -117,11 +117,15 @@ enum _DetailsRung {
 /// from ([_AboveTheLadder]).
 const int _ladderAppBar = -10;
 
-/// The block above the pills: on a television the title, its facts and
-/// the bookmark. A rung of its own, so a press down from the bookmark
-/// reaches the pills rather than whatever geometry finds under a narrow
-/// row packed at the left.
+/// The block above the rungs, on a television: the title, its facts and
+/// its plot, which is the row's one stop when there is more of it to read.
 const int _ladderInfo = 0;
+
+/// The row of buttons under the plot: the trailer, the library, the watched
+/// check and the two faces ([TvTitleButtons]). A row of its own, so the
+/// buttons are one press down from the plot and one press up from the
+/// first rung.
+const int _ladderTitleButtons = 10;
 const int _ladderEpisodesHeader = 20;
 const int _ladderSeasons = 24;
 const int _ladderEpisodes = 28;
@@ -144,6 +148,7 @@ const int _ladderAddons = 75;
 /// row.
 const Map<int, String> _ladderRowNames = {
   _ladderInfo: 'header',
+  _ladderTitleButtons: 'buttons',
   _ladderEpisodesHeader: 'episodesRung',
   _ladderSeasons: 'seasons',
   _ladderEpisodes: 'episodes',
@@ -238,7 +243,8 @@ enum DetailsOpenedFrom {
 /// states never mix.
 ///
 /// On a TV the artwork fills the screen ([TvBackdrop]) behind a header of
-/// logo, one fact line and two of description ([TvMetaHeader]). Episodes are
+/// logo, one fact line, two of description and a row of buttons
+/// ([TvMetaHeader]). Episodes are
 /// a row ([TvEpisodeRow]), and sources are rows too ([TvSourceRows]): a card
 /// per group and, under whichever is chosen, a row of its sources. So the
 /// whole screen is one column the remote walks with four keys. Back comes
@@ -654,7 +660,7 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
   /// what is on screen.
   _DetailsRung? _shownRung;
 
-  /// The header's row on a television, which is where the remote starts
+  /// The plot's row on a television, which is where the remote starts
   /// ([_startAtTheTop]).
   final GlobalKey<TvLadderRowState> _headerRow = GlobalKey();
 
@@ -799,9 +805,9 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
     if (at != null) _remoteAt = at;
   }
 
-  /// Puts the remote on the header (the plot, or the header's first stop)
-  /// once the header is drawn, so a title opens at the top of its page: what
-  /// it is, before what to play it from.
+  /// Puts the remote on the header once it is drawn: on the plot, or on the
+  /// first of the buttons under it when the plot is not a stop. So a title
+  /// opens at the top of its page: what it is, before what to play it from.
   ///
   /// **Every opening of the screen starts here**, a title played before
   /// included. The remote used to start on the rung the title is for: the
@@ -835,7 +841,9 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
       final arrived = _tryArrival();
       if (_placedTheRemote) return;
       _placedTheRemote = true;
-      if (!arrived) _headerRow.currentState?.focusRemembered(up: true);
+      if (arrived) return;
+      if (_headerRow.currentState?.focusRemembered(up: true) ?? false) return;
+      _ladder.focusStop(_ladderTitleButtons);
     });
   }
 
@@ -898,8 +906,8 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
   /// does anything once the viewer has moved it themselves
   /// ([_watchTheRemote]).
   bool _tryArrival() {
-    final arrival = _arrival;
     final state = ownState;
+    final arrival = _beforeTheButtonsRow(_arrival);
     if (arrival == null || state == null) return false;
     if (_placeRemote(arrival.level, id: arrival.id, index: arrival.index)) {
       return true;
@@ -911,6 +919,22 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
       if (_placeRemote(level, index: index)) return true;
     }
     return false;
+  }
+
+  /// [arrival] read the way it was written. A visit written before the
+  /// buttons had a row of their own counted them as stops of the header's
+  /// row, after the plot, in the order they are drawn now. So a stop of the
+  /// header past its first is a button: the one at that place, counting
+  /// the plot when it is a stop. A visit written since has only the plot
+  /// in the header's row.
+  ({int level, String? id, int index})? _beforeTheButtonsRow(
+    ({int level, String? id, int index})? arrival,
+  ) {
+    if (arrival == null || arrival.level != _ladderInfo || arrival.index == 0) {
+      return arrival;
+    }
+    final plot = _ladder.hasStop(_ladderInfo) ? 1 : 0;
+    return (level: _ladderTitleButtons, id: null, index: arrival.index - plot);
   }
 
   /// Puts the remote on a stop of the row at [level]
@@ -2035,19 +2059,18 @@ class _MetaDetailsScreenState extends State<MetaDetailsScreen>
 /// actions are separate slots of the bar, and one [TvLadderRow] wraps one
 /// subtree. So a press down out of one of them falls to Flutter's directional
 /// traversal, which takes the nearest node in the pressed direction. That
-/// geometry is wrong here. The downloads button sits far right of the bar
-/// with the bookmark directly under it, while the description block stops
-/// well short of both. Without this, down from downloads lands on the
-/// bookmark, and reading the plot from the downloads button means going left
+/// geometry is wrong here. The downloads button sits far right of the bar,
+/// while the description block and the row of buttons under it stop well
+/// short of it. Without this, down from downloads lands on whatever is
+/// nearest, and reading the plot from the downloads button means going left
 /// to Back first.
 ///
 /// Distance is the wrong question here for the same reason it is wrong
 /// between the rows ([TvLadder]): what is under the bar is the header,
 /// whatever each control happens to line up with. So the press enters the
-/// ladder at [_ladderAppBar], and the header row says where in itself the
-/// remote lands: the plot on a first arrival, and afterwards whichever of its
-/// two stops the viewer left it on, the way every other row of the ladder
-/// hands the remote back.
+/// ladder at [_ladderAppBar], and lands on the first row that takes it: the
+/// plot when it is a stop, else the row of buttons, on the button the remote
+/// was last on there.
 ///
 /// A press the ladder cannot answer is **left alone** rather than
 /// swallowed, so directional focus still gets its go: the bar of a screen

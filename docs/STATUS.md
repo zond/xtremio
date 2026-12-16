@@ -65,8 +65,8 @@ added to the library or not. A series' watched state belongs to its
 episode list. Beside those are a happy face and a sad one, both at rest.
 Pressing one marks the title, draws that face filled in the accent colour
 and takes the other away. Pressing it again clears the mark and brings
-both back. On a television both are stops right of the bookmark, and the
-remote stays on the pressed face. The For you row reads these marks
+both back. On a television these are one row of buttons under the plot,
+each with its name, and the remote stays on the pressed face. The For you row reads these marks
 ([Likes and dislikes](ARCHITECTURE.md#likes-and-dislikes)). The screen
 also shows IMDb, TMDB, Rotten Tomatoes and Popcornmeter scores
 ([Ratings](ARCHITECTURE.md#ratings)), a **More like this** row of
@@ -125,10 +125,10 @@ background.
 
 **On a television** the screen is laid out for a remote. A title never
 visited opens at the top of the page with the remote on the header (the
-plot, else the header's first stop). The rung the title is for is open
+plot, else the first button under it). The rung the title is for is open
 under it, a walk down away. A title visited before opens with the remote
 on the stop it was left on, once that stop has arrived: the same source,
-group pill, episode or header, with its rung and group open. Meanwhile
+group pill, episode, button or plot, with its rung and group open. Meanwhile
 the remote waits on the header. A source that is gone gives way to the
 card beside it, then the group pills, then the header. The remote goes to
 the "Continue with last stream" card instead when the title is opened from
@@ -141,9 +141,12 @@ is on it:
   by a gradient scrim. On it are the logo, one line of year, runtime,
   genres and rating, and two lines of description; there is no poster. A
   missing backdrop falls back to the poster, and the logo's box holds its
-  height whether the logo arrives or not. The bookmark in the corner is a
-  press right of the plot or the trailer. A press left from it goes back
-  where the remote came from.
+  height whether the logo arrives or not. Under the plot is one row of
+  buttons: the trailer, the library, a film's watched check and the two
+  faces. Each says what it does beside its icon. When the names do not fit
+  at a large text size, the button the remote is on says it after the
+  row. The row is a press down from the plot and a press up from the
+  first row below, and a press left or right stops at its ends.
 - Episodes are a **row of cards** under the season pills: still, number,
   title, air date, watched check, download badge and a resume bar. An
   unaired episode takes no focus, and the row scrolls to the selected

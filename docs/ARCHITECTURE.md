@@ -1093,7 +1093,8 @@ cleared by a mark.) Pressing the check sends `MetaItemMarkAsWatched` with
 the other value. For a film the library has never seen, that makes the
 temporary item a finished playback would (`temp`, `removed`: watched, not
 saved). Films only: a series' watched state is per episode, in its episode
-list. On a television it is the stop between the bookmark and the faces.
+list. On a television it is the button between the library button and
+the faces, in the row under the plot ([Likes and dislikes](#likes-and-dislikes)).
 Tests: `test/features/details_watched_test.dart`.
 
 ## Local videos
@@ -1480,10 +1481,13 @@ All three are marks in `Faces` (`lib/core/faces.dart`, the `faces`
 preference): a title id, the face, and when it was given. Those are ids and
 times, nothing worth redacting. Taking a face off is a mark with no face
 rather than an absence, so a merge cannot bring an old face back.
-`clearedAt` does the same for the whole set. On a television the two faces are stops
-right of the bookmark, walked by hand along the corner (`_walkCorner` in
-`tv_meta_header.dart`) because Flutter's directional walk undoes its last
-move when the opposite key follows.
+`clearedAt` does the same for the whole set. On a television the two faces
+are the last buttons of the row under the plot (`TvTitleButtons` in
+`tv_meta_header.dart`). The trailer, the library button and a film's
+watched check come before them. The row is a ladder row of its own, one
+press down from the plot and one press up from the first rung, and left and
+right hold at its ends (`TvRowEnds`). Each button is keyed, so the pressed
+face keeps the remote while the other goes and comes back.
 
 `FacesSync` (`lib/core/faces_sync.dart`) copies the set to the account and
 merges the answer back. It sends `PUT /faces` on every change, and

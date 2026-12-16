@@ -1,5 +1,6 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 
 import '../../core/core.dart';
 import '../../shell/device_profile.dart';
@@ -8,21 +9,23 @@ import '../../widgets/focusable_tile.dart';
 import '../../widgets/readout.dart';
 import '../../widgets/remote_press.dart';
 import '../../widgets/text_overflow.dart';
+import '../../widgets/tv_ladder.dart';
+import '../../widgets/tv_row_ends.dart';
 import 'details_header.dart' show TrailerButton;
 import 'face_buttons.dart';
 import 'watched_button.dart';
 import 'title_scores.dart';
 
 /// What a title says about itself on a television: the logo, one line of
-/// facts, and enough of the description to know whether this is the film
-/// you meant.
+/// facts, enough of the description to know whether this is the film you
+/// meant, and a row of buttons under it.
 ///
 /// This is orientation, not reading material. A viewer sitting three
 /// metres away has come to the screen to choose something to watch, and
 /// the rows below are what they came to choose from, so the header takes
 /// as little of the panel as it can and leaves the rest to them.
 ///
-/// It differs from the phone header ([MetaDetailsScreen]'s own) in three
+/// It differs from the phone header ([MetaDetailsScreen]'s own) in four
 /// ways, and each is a ten-foot reason rather than a matter of taste:
 ///
 /// - **No poster.** The artwork is already behind the whole screen as the
@@ -42,22 +45,18 @@ import 'title_scores.dart';
 ///   with more to say is a control the remote can press to unfold
 ///   ([TvDescription]), because an ellipsis with no way past it is a plot the
 ///   viewer cannot reach.
+/// - **The buttons are one row under the plot, each with its name.** The
+///   trailer, the library, the watched check (a film only) and the two faces
+///   ([TvTitleButtons]). The phone puts the icons in the corner, level with
+///   the title. A remote stops on nothing level with the title, so on a
+///   television the corner was a place the D-pad reached only by a sideways
+///   press from the plot. A row under the plot is one press down from it and
+///   one press up from the rows below.
 ///
-/// The bookmark stays: it is the one thing on this screen that is about
-/// the title rather than about what to play, and the remote has to be
-/// able to reach it.
-///
-/// **The header says which of its stops comes first**, because nothing else
-/// here can be trusted to. The description is built inside a [LayoutBuilder],
-/// since it measures the words against the width it is given. So its focus
-/// node attaches at layout, after the bookmark beside it. Left to that
-/// attachment order, both the ladder's walk and reading order would make the
-/// bookmark the header's first stop: the narrow button in the corner rather
-/// than the block spanning the panel. A viewer coming down out of the app bar
-/// would land on the bookmark and have to walk back for the plot. So the
-/// order is declared ([FocusTraversalOrder]), and both walks read the
-/// declaration: the [OrderedTraversalPolicy] here for Tab, [TvLadderRow] for
-/// the D-pad.
+/// **The header is two rows of the ladder** ([TvLadderRow]): the plot at
+/// [plotLevel], when it is a stop, and the buttons at [buttonsLevel]. Up
+/// and down between them, and out of them, are the ladder's, so the
+/// buttons are remembered and walked the way every other row is.
 class TvMetaHeader extends StatelessWidget {
   const TvMetaHeader({
     super.key,
@@ -65,6 +64,9 @@ class TvMetaHeader extends StatelessWidget {
     required this.isInLibrary,
     required this.downloads,
     required this.onToggleLibrary,
+    required this.plotLevel,
+    required this.buttonsLevel,
+    this.plotRowKey,
     this.onTrailer,
     this.ratings,
     this.face,
@@ -75,11 +77,18 @@ class TvMetaHeader extends StatelessWidget {
 
   final MetaItem meta;
 
+  /// The ladder row of the plot, and the one of the buttons under it.
+  final int plotLevel;
+  final int buttonsLevel;
+
+  /// The plot's row, which the screen asks to take the remote when it opens.
+  final GlobalKey<TvLadderRowState>? plotRowKey;
+
   /// What the viewer said about this title; null for nothing.
   final Face? face;
 
-  /// Whether the film is watched ([WatchedButton]); null draws no button,
-  /// which is what a series gets.
+  /// Whether the film is watched; null draws no button, which is what a
+  /// series gets.
   final bool? watched;
   final ValueChanged<bool>? onWatched;
 
@@ -104,20 +113,6 @@ class TvMetaHeader extends StatelessWidget {
   /// both layouts say the same thing about the same button.
   static const String addTooltip = 'Add to library';
   static const String removeTooltip = 'Remove from library';
-
-  /// Where the header's stops stand in its walk, low first: the plot the
-  /// viewer came to read, the trailer under it, and then the button in the
-  /// corner.
-  static const double stopOrderDescription = 1;
-  static const double stopOrderTrailer = 1.5;
-  static const double stopOrderBookmark = 2;
-
-  /// The two faces, right of the bookmark: the corner's other stops. A
-  /// press right from the bookmark reaches them by where they are drawn,
-  /// and left from them comes back to it the same way.
-  static const double stopOrderWatched = 2.05;
-  static const double stopOrderLike = 2.1;
-  static const double stopOrderDislike = 2.2;
 
   /// How tall a logo is drawn. Wide logos are letterboxed into whatever
   /// width is left rather than overflowing it.
@@ -147,366 +142,124 @@ class TvMetaHeader extends StatelessWidget {
     final description = meta.description;
     final scores = tvScoresLine(meta, ratings);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-      // The header's stops, walked in the order they are read rather
-      // than in the order they happen to be assembled: see the class.
-      child: FocusTraversalGroup(
-        policy: OrderedTraversalPolicy(),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              // Up and down between the plot and the trailer under it,
-              // before the ladder takes them out of the header: see
-              // [_walkColumn].
-              child: Focus(
-                canRequestFocus: false,
-                skipTraversal: true,
-                includeSemantics: false,
-                onKeyEvent: _walkColumn,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _title(context),
-                    const SizedBox(height: 10),
-                    Text(
-                      facts(meta),
-                      style: theme.textTheme.titleMedium,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    // Text, not a stop: see [tvScoresLine].
-                    if (scores.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        scores,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                    if (downloads.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      DownloadSummary(downloads: downloads, metaId: meta.id),
-                    ],
-                    if (description != null) ...[
-                      // Two short of the ten the other gaps are: the block
-                      // holds itself off its own ring by [FocusRing.textInset]
-                      // on every side, and that padding is part of the gap.
-                      const SizedBox(height: 2),
-                      FocusTraversalOrder(
-                        order: const NumericFocusOrder(stopOrderDescription),
-                        child: TvDescription(text: description),
-                      ),
-                    ],
-                    if (onTrailer case final onTrailer?) ...[
-                      const SizedBox(height: 10),
-                      // Over the backdrop, so the ring the bookmark wears
-                      // rather than the floor's fill: see the bookmark below.
-                      FocusTraversalOrder(
-                        order: const NumericFocusOrder(stopOrderTrailer),
-                        child: FocusHighlighted(
-                          borderRadius: const BorderRadius.all(
-                            Radius.circular(24),
-                          ),
-                          builder: (context, node) => TrailerButton(
-                            focusNode: node,
-                            onPressed: onTrailer,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TvLadderRow(
+            key: plotRowKey,
+            level: plotLevel,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _title(context),
+                const SizedBox(height: 10),
+                Text(
+                  facts(meta),
+                  style: theme.textTheme.titleMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
+                // Text, not a stop: see [tvScoresLine].
+                if (scores.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    scores,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+                if (downloads.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  DownloadSummary(downloads: downloads, metaId: meta.id),
+                ],
+                if (description != null) ...[
+                  // Two short of the ten the other gaps are: the block
+                  // holds itself off its own ring by [FocusRing.textInset]
+                  // on every side, and that padding is part of the gap.
+                  const SizedBox(height: 2),
+                  TvDescription(text: description),
+                ],
+              ],
             ),
-            const SizedBox(width: 16),
-            // The same indicator every focusable thing on a television
-            // wears, rather than the circular tint Material gives a focused
-            // icon button: a tint of about a tenth over a darkened backdrop
-            // is the one cue a bright room takes away, and this is a control
-            // the remote can land on.
-            FocusTraversalOrder(
-              order: const NumericFocusOrder(stopOrderBookmark),
-              // Left back to the column: see [_crossToTheBookmark].
-              child: Focus(
-                canRequestFocus: false,
-                skipTraversal: true,
-                includeSemantics: false,
-                onKeyEvent: _onBookmarkKey,
-                child: FocusHighlighted(
-                  borderRadius: const BorderRadius.all(Radius.circular(24)),
-                  builder: (context, node) => IconButton(
-                    focusNode: node,
-                    tooltip: isInLibrary ? removeTooltip : addTooltip,
-                    isSelected: isInLibrary,
-                    icon: const Icon(Icons.bookmark_border),
-                    selectedIcon: const Icon(Icons.bookmark),
-                    onPressed: onToggleLibrary,
+          ),
+          const SizedBox(height: 8),
+          TvLadderRow(
+            level: buttonsLevel,
+            child: TvTitleButtons(
+              buttons: [
+                if (onTrailer case final onTrailer?)
+                  TvTitleButton(
+                    id: TvTitleButtons.trailer,
+                    icon: Icons.smart_display_outlined,
+                    label: TrailerButton.label,
+                    tooltip: TrailerButton.label,
+                    onPressed: onTrailer,
                   ),
+                TvTitleButton(
+                  id: TvTitleButtons.library,
+                  icon: Icons.bookmark_border,
+                  onIcon: Icons.bookmark,
+                  on: isInLibrary,
+                  label: isInLibrary
+                      ? TvTitleButtons.inLibraryLabel
+                      : TvTitleButtons.addLabel,
+                  tooltip: isInLibrary ? removeTooltip : addTooltip,
+                  onPressed: onToggleLibrary,
                 ),
-              ),
+                if ((watched, onWatched) case (
+                  final watched?,
+                  final onWatched?,
+                ))
+                  TvTitleButton(
+                    id: TvTitleButtons.watched,
+                    icon: Icons.check_circle_outline,
+                    onIcon: Icons.check_circle,
+                    on: watched,
+                    label: watched
+                        ? TvTitleButtons.watchedLabel
+                        : TvTitleButtons.markWatchedLabel,
+                    tooltip: watched
+                        ? WatchedButton.watchedTooltip
+                        : WatchedButton.markTooltip,
+                    onPressed: () => onWatched(!watched),
+                  ),
+                if (onFace case final onFace?) ...[
+                  if (FaceButtons.showsLike(face))
+                    TvTitleButton(
+                      id: TvTitleButtons.like,
+                      icon: Icons.sentiment_satisfied_outlined,
+                      onIcon: Icons.sentiment_very_satisfied,
+                      on: face == Face.like,
+                      label: TvTitleButtons.likeLabel,
+                      tooltip: face == Face.like
+                          ? FaceButtons.likedTooltip
+                          : FaceButtons.likeTooltip,
+                      onPressed: () =>
+                          onFace(FaceButtons.after(face, Face.like)),
+                    ),
+                  if (FaceButtons.showsDislike(face))
+                    TvTitleButton(
+                      id: TvTitleButtons.dislike,
+                      icon: Icons.sentiment_dissatisfied_outlined,
+                      onIcon: Icons.sentiment_very_dissatisfied,
+                      on: face == Face.dislike,
+                      label: TvTitleButtons.dislikeLabel,
+                      tooltip: face == Face.dislike
+                          ? FaceButtons.dislikedTooltip
+                          : FaceButtons.dislikeTooltip,
+                      onPressed: () =>
+                          onFace(FaceButtons.after(face, Face.dislike)),
+                    ),
+                ],
+              ],
             ),
-            // Over the backdrop as the bookmark is, so its ring rather than
-            // the floor's fill.
-            // Keyed, because one comes and goes beside the other: the face
-            // pressed keeps its element, its focus node and so the remote.
-            if ((watched, onWatched) case (final watched?, final onWatched?))
-              FocusTraversalOrder(
-                order: const NumericFocusOrder(stopOrderWatched),
-                child: Focus(
-                  canRequestFocus: false,
-                  skipTraversal: true,
-                  includeSemantics: false,
-                  onKeyEvent: _onFaceKey,
-                  child: FocusHighlighted(
-                    borderRadius: const BorderRadius.all(Radius.circular(24)),
-                    builder: (context, node) => WatchedButton.of(
-                      watched: watched,
-                      onWatched: onWatched,
-                      focusNode: node,
-                    ),
-                  ),
-                ),
-              ),
-            if (onFace case final onFace?) ...[
-              if (FaceButtons.showsLike(face))
-                FocusTraversalOrder(
-                  key: const ValueKey('face-like'),
-                  order: const NumericFocusOrder(stopOrderLike),
-                  child: Focus(
-                    canRequestFocus: false,
-                    skipTraversal: true,
-                    includeSemantics: false,
-                    onKeyEvent: _onFaceKey,
-                    child: FocusHighlighted(
-                      borderRadius: const BorderRadius.all(Radius.circular(24)),
-                      builder: (context, node) => FaceButtons.like(
-                        current: face,
-                        onFace: onFace,
-                        focusNode: node,
-                      ),
-                    ),
-                  ),
-                ),
-              if (FaceButtons.showsDislike(face))
-                FocusTraversalOrder(
-                  key: const ValueKey('face-dislike'),
-                  order: const NumericFocusOrder(stopOrderDislike),
-                  child: Focus(
-                    canRequestFocus: false,
-                    skipTraversal: true,
-                    includeSemantics: false,
-                    onKeyEvent: _onFaceKey,
-                    child: FocusHighlighted(
-                      borderRadius: const BorderRadius.all(Radius.circular(24)),
-                      builder: (context, node) => FaceButtons.dislike(
-                        current: face,
-                        onFace: onFace,
-                        focusNode: node,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ],
-        ),
+          ),
+        ],
       ),
-    );
-  }
-
-  /// Moves the remote up or down between the stops of the header's text
-  /// column: the plot and the trailer drawn under it. A press with no stop
-  /// beyond it in the column is declined, and the ladder row above then
-  /// answers it by leaving the header. A press right is
-  /// [_crossToTheBookmark]'s.
-  ///
-  /// **Without this the trailer is unreachable whenever the plot is a stop.**
-  /// The ladder takes up and down for itself, a rung per press, and left and
-  /// right go by geometry: from the plot right is the bookmark, and from the
-  /// bookmark left is the plot, level with it, never the trailer under it.
-  /// Arriving lands on the plot, the header's first stop, so there was no
-  /// D-pad path to the button at all, only Tab, which a remote does not have.
-  /// Down from the plot is where a viewer looks for the button drawn under
-  /// it.
-  ///
-  /// The column's stops are walked by where they are drawn, top first, not
-  /// by the order they attach in (the plot attaches at layout, after the
-  /// trailer: see the class). The plot's own handler runs first, deeper in
-  /// the tree, so an unfolded plot taller than the screen is still read
-  /// through before the press comes here.
-  static KeyEventResult _walkColumn(FocusNode column, KeyEvent event) {
-    if (event is KeyUpEvent) return KeyEventResult.ignored;
-    final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.arrowRight) {
-      return _crossToTheBookmark(column);
-    }
-    final up = key == LogicalKeyboardKey.arrowUp;
-    if (!up && key != LogicalKeyboardKey.arrowDown) {
-      return KeyEventResult.ignored;
-    }
-    final focused = FocusManager.instance.primaryFocus;
-    final stops = column.traversalDescendants.toList()
-      ..sort((a, b) => a.rect.top.compareTo(b.rect.top));
-    final at = focused == null ? -1 : stops.indexOf(focused);
-    final next = at + (up ? -1 : 1);
-    if (at < 0 || next < 0 || next >= stops.length) {
-      return KeyEventResult.ignored;
-    }
-    final stop = stops[next];
-    stop.requestFocus();
-    final target = stop.context;
-    if (target != null) {
-      Scrollable.ensureVisible(
-        target,
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-        alignmentPolicy: up
-            ? ScrollPositionAlignmentPolicy.keepVisibleAtStart
-            : ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      );
-    }
-    return KeyEventResult.handled;
-  }
-
-  /// Moves the remote right from a stop of the text column (the plot, the
-  /// trailer) to the bookmark. [_crossBack] takes it left again, to the stop
-  /// it came from.
-  ///
-  /// **Without these the bookmark had no press that reached it** whenever the
-  /// remote was on the trailer. Left and right go by geometry, and the
-  /// bookmark is drawn in the top corner, level with the logo rather than
-  /// with any stop beside it. A press right takes the nearest thing whose
-  /// middle is right of the trailer. That is the plot above it when the plot
-  /// is a stop, and the first rung's header below it when it is not (a short
-  /// plot, or none). Up from the trailer leaves the header for the app bar,
-  /// and down from the bar comes back to the trailer, so the bookmark was out
-  /// of reach entirely. Right from beside it is where a viewer looks for it.
-  static KeyEventResult _crossToTheBookmark(FocusNode column) {
-    final focused = FocusManager.instance.primaryFocus;
-    final bookmark = column.parent?.traversalDescendants
-        .where(_isBookmark)
-        .firstOrNull;
-    if (focused == null || bookmark == null) return KeyEventResult.ignored;
-    if (!column.traversalDescendants.contains(focused)) {
-      return KeyEventResult.ignored;
-    }
-    _cameFrom[bookmark] = focused;
-    _reveal(bookmark, up: true);
-    return KeyEventResult.handled;
-  }
-
-  /// The bookmark's keys: left back to the column ([_crossBack]), right
-  /// along the corner to the faces ([_walkCorner]).
-  static KeyEventResult _onBookmarkKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyUpEvent &&
-        event.logicalKey == LogicalKeyboardKey.arrowRight) {
-      return _walkCorner(node, right: true);
-    }
-    return _crossBack(node, event);
-  }
-
-  /// A face's keys: left and right along the corner ([_walkCorner]).
-  static KeyEventResult _onFaceKey(FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent) return KeyEventResult.ignored;
-    return switch (event.logicalKey) {
-      LogicalKeyboardKey.arrowLeft => _walkCorner(node, right: false),
-      LogicalKeyboardKey.arrowRight => _walkCorner(node, right: true),
-      _ => KeyEventResult.ignored,
-    };
-  }
-
-  /// Moves the remote one stop along the top corner (the bookmark, then the
-  /// two faces) by where they are drawn. A press right of the last one stays
-  /// in the corner.
-  ///
-  /// It is done by hand rather than by geometry, because geometry remembers.
-  /// Flutter's directional walk undoes its last move when the opposite key
-  /// follows. So a remote put back on a face some other way and pressed right
-  /// went to wherever the last left came from, rather than to the face beside
-  /// it. A header with only the bookmark leaves the press alone.
-  static KeyEventResult _walkCorner(FocusNode node, {required bool right}) {
-    final focused = FocusManager.instance.primaryFocus;
-    final corner =
-        (node.parent?.traversalDescendants ?? const <FocusNode>[])
-            .where(_isCorner)
-            .toList()
-          ..sort((a, b) => a.rect.left.compareTo(b.rect.left));
-    final at = focused == null ? -1 : corner.indexOf(focused);
-    if (at < 0 || corner.length < 2) return KeyEventResult.ignored;
-    final next = at + (right ? 1 : -1);
-    if (next < 0) return KeyEventResult.ignored;
-    if (next < corner.length) corner[next].requestFocus();
-    return KeyEventResult.handled;
-  }
-
-  /// Left from the bookmark: back to the column stop [_crossToTheBookmark]
-  /// came from, or the column's first when the remote got here another way.
-  /// A header with no stop in its column leaves the press alone.
-  static KeyEventResult _crossBack(FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent ||
-        event.logicalKey != LogicalKeyboardKey.arrowLeft) {
-      return KeyEventResult.ignored;
-    }
-    final bookmark = FocusManager.instance.primaryFocus;
-    final column =
-        (node.parent?.traversalDescendants ?? const <FocusNode>[])
-            .where((stop) => !_isCorner(stop))
-            .toList()
-          ..sort((a, b) => a.rect.top.compareTo(b.rect.top));
-    if (bookmark == null || column.isEmpty) return KeyEventResult.ignored;
-    final from = _cameFrom[bookmark];
-    _reveal(column.contains(from) ? from! : column.first, up: false);
-    return KeyEventResult.handled;
-  }
-
-  /// Which column stop the remote crossed to each bookmark from.
-  static final Expando<FocusNode> _cameFrom = Expando('came from');
-
-  /// Whether [stop] is in the top corner (the bookmark or a face), by the
-  /// order it declares: not a stop of the text column.
-  static bool _isCorner(FocusNode stop) {
-    final context = stop.context;
-    final order = context == null ? null : FocusTraversalOrder.maybeOf(context);
-    return order is NumericFocusOrder && order.order >= stopOrderBookmark;
-  }
-
-  /// Whether [stop] is the bookmark, by the order it declares.
-  static bool _isBookmark(FocusNode stop) {
-    final context = stop.context;
-    final order = context == null ? null : FocusTraversalOrder.maybeOf(context);
-    return order is NumericFocusOrder && order.order == stopOrderBookmark;
-  }
-
-  /// Focuses [stop] and brings it on screen from the side the remote came
-  /// from, only as far as needed. The bookmark is above everything in the
-  /// column, and an unfolded plot can have scrolled it off the top. Back down
-  /// from it, the trailer under that plot can be below the bottom.
-  ///
-  /// A stop taller than the screen, such as an unfolded plot, is revealed by
-  /// its first line either way, never its last: reading starts at the top of
-  /// a paragraph ([ReadableBlock.revealBlock] says why).
-  static void _reveal(FocusNode stop, {required bool up}) {
-    stop.requestFocus();
-    final target = stop.context;
-    if (target == null) return;
-    final box = target.findRenderObject();
-    final position = Scrollable.maybeOf(target)?.position;
-    final tall =
-        box is RenderBox &&
-        box.hasSize &&
-        position != null &&
-        position.hasViewportDimension &&
-        box.size.height > position.viewportDimension;
-    Scrollable.ensureVisible(
-      target,
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOut,
-      alignmentPolicy: up || tall
-          ? ScrollPositionAlignmentPolicy.keepVisibleAtStart
-          : ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
     );
   }
 
@@ -557,6 +310,253 @@ class TvMetaHeader extends StatelessWidget {
       alignment: Alignment.centerLeft,
       semanticLabel: meta.name,
       errorBuilder: (_, _, _) => name,
+    );
+  }
+}
+
+/// One button of [TvTitleButtons].
+class TvTitleButton {
+  const TvTitleButton({
+    required this.id,
+    required this.icon,
+    required this.label,
+    required this.tooltip,
+    required this.onPressed,
+    this.onIcon,
+    this.on = false,
+  });
+
+  /// Which button this is, whatever it says now: its key, so it keeps its
+  /// focus while its neighbours come and go, and its [TvLadderStopId], so
+  /// a visit finds it again.
+  final String id;
+
+  /// The icon at rest, and the filled one drawn while [on].
+  final IconData icon;
+  final IconData? onIcon;
+
+  /// Whether what the button says is so: in the library, watched, liked.
+  /// Drawn filled in the accent colour.
+  final bool on;
+
+  /// What is written beside the icon.
+  final String label;
+
+  /// The longer sentence a screen reader is given.
+  final String tooltip;
+
+  final VoidCallback onPressed;
+}
+
+/// The title's buttons on a television, in one row under the plot: an icon
+/// and a word or two each.
+///
+/// **Each says what it does.** A viewer on a sofa never sees a tooltip, so
+/// an icon alone is a guess. The row writes each button's name beside its
+/// icon when all of them fit. When they do not (a narrow panel, a large
+/// text size), the icons stand alone and the name of the one the remote is
+/// on is written after the last of them. That slot is in the row either
+/// way, so a name coming and going moves nothing. Whether the names fit is
+/// asked of every button the row can ever hold, each at its longest name.
+/// So pressing one, or a trailer arriving, never switches the row between
+/// the two, and never moves the remote ([fits]).
+///
+/// **A button keeps the remote while its neighbours change.** Pressing one
+/// face takes the other away, and pressing it again brings it back. A
+/// trailer can arrive after the row is drawn. Every button is keyed by
+/// [TvTitleButton.id], so the one the remote is on keeps its element and
+/// its focus node through all of that.
+///
+/// **Left and right walk the row and hold at both ends** ([TvRowEnds]). A
+/// press past the last button stays on it, rather than going to whatever is
+/// nearest that way on the panel.
+class TvTitleButtons extends StatefulWidget {
+  const TvTitleButtons({super.key, required this.buttons});
+
+  final List<TvTitleButton> buttons;
+
+  /// The buttons' ids ([TvTitleButton.id]), in the order they are drawn.
+  static const String trailer = 'trailer';
+  static const String library = 'library';
+  static const String watched = 'watched';
+  static const String like = 'like';
+  static const String dislike = 'dislike';
+
+  /// What each button says. The library and the watched check say what a
+  /// press does, and once it is done they say what is so. The faces say
+  /// what the viewer thought, which reads the same before and after.
+  static const String addLabel = TvMetaHeader.addTooltip;
+  static const String inLibraryLabel = 'In library';
+  static const String markWatchedLabel = WatchedButton.markTooltip;
+  static const String watchedLabel = 'Watched';
+  static const String likeLabel = FaceButtons.likeTooltip;
+  static const String dislikeLabel = FaceButtons.dislikeTooltip;
+
+  /// Every name each button can show, a list per button. [fits] measures
+  /// the longest of each.
+  static const List<List<String>> allLabels = [
+    [TrailerButton.label],
+    [addLabel, inLibraryLabel],
+    [markWatchedLabel, watchedLabel],
+    [likeLabel],
+    [dislikeLabel],
+  ];
+
+  /// Between two buttons.
+  static const double spacing = 12;
+
+  /// Each button's own room, either side of what it draws.
+  static const double padding = 16;
+  static const double iconSize = 20;
+
+  /// Between a button's icon and its name.
+  static const double labelGap = 8;
+
+  /// Whether every button the row can hold fits in [width] with its name
+  /// written, each at its longest ([allLabels]), at the text size and the
+  /// density in force at [context].
+  static bool fits(BuildContext context, double width) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.labelLarge;
+    final scaler = MediaQuery.textScalerOf(context);
+    // A button's padding grows by the density's horizontal step on either
+    // side (`ButtonStyleButton`), and the television's is a step roomier.
+    final density = math.max(0.0, theme.visualDensity.baseSizeAdjustment.dx);
+    // The outline is drawn inside the button, and the rest is rounding:
+    // a pixel or two either side, given rather than measured.
+    const slack = 4.0;
+    const chrome = 2 * padding + iconSize + labelGap + slack;
+    var needed = spacing * (allLabels.length - 1);
+    for (final labels in allLabels) {
+      var widest = 0.0;
+      for (final label in labels) {
+        final painter = TextPainter(
+          text: TextSpan(text: label, style: style),
+          textDirection: TextDirection.ltr,
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout();
+        widest = math.max(widest, painter.width);
+        painter.dispose();
+      }
+      needed += chrome + 2 * density + widest;
+    }
+    return needed <= width;
+  }
+
+  @override
+  State<TvTitleButtons> createState() => _TvTitleButtonsState();
+}
+
+class _TvTitleButtonsState extends State<TvTitleButtons> {
+  /// The button the remote is on, for the name written after the icons
+  /// when the names do not fit beside them. Null with the remote elsewhere.
+  String? _focused;
+
+  void _onFocus(String id, bool focused) {
+    if (focused) {
+      if (_focused != id) setState(() => _focused = id);
+    } else if (_focused == id) {
+      setState(() => _focused = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final named = TvTitleButtons.fits(context, constraints.maxWidth);
+        final focused = widget.buttons
+            .where((button) => button.id == _focused)
+            .firstOrNull;
+        return Row(
+          children: [
+            TvRowEnds(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: TvTitleButtons.spacing,
+                children: [
+                  for (final button in widget.buttons)
+                    TvLadderStopId(
+                      key: ValueKey(button.id),
+                      id: button.id,
+                      child: Focus(
+                        canRequestFocus: false,
+                        skipTraversal: true,
+                        includeSemantics: false,
+                        onFocusChange: (focused) =>
+                            _onFocus(button.id, focused),
+                        // Over the backdrop, so the ring rather than the
+                        // floor's fill alone: a fill of a tenth over a
+                        // darkened picture is the cue a bright room takes
+                        // away.
+                        child: FocusHighlighted(
+                          borderRadius: const BorderRadius.all(
+                            Radius.circular(24),
+                          ),
+                          builder: (context, node) => Tooltip(
+                            message: button.tooltip,
+                            child: OutlinedButton(
+                              focusNode: node,
+                              onPressed: button.onPressed,
+                              style: ButtonStyle(
+                                padding: const WidgetStatePropertyAll(
+                                  EdgeInsets.symmetric(
+                                    horizontal: TvTitleButtons.padding,
+                                  ),
+                                ),
+                                backgroundColor: button.on
+                                    ? WidgetStatePropertyAll(scheme.primary)
+                                    : null,
+                                foregroundColor: button.on
+                                    ? WidgetStatePropertyAll(scheme.onPrimary)
+                                    : null,
+                                iconColor: button.on
+                                    ? WidgetStatePropertyAll(scheme.onPrimary)
+                                    : null,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    button.on
+                                        ? button.onIcon ?? button.icon
+                                        : button.icon,
+                                    size: TvTitleButtons.iconSize,
+                                  ),
+                                  if (named) ...[
+                                    const SizedBox(
+                                      width: TvTitleButtons.labelGap,
+                                    ),
+                                    Text(button.label, maxLines: 1),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            // The name of the button the remote is on, when the names are
+            // not beside the icons. Always in the row, so it moves nothing.
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(left: 16),
+                child: Text(
+                  named ? '' : focused?.label ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/faces.dart';
 
 /// The happy face and the sad one, beside the bookmark: what the viewer
-/// thought of a title, for the For you row.
+/// thought of a title, for the For you row. A television draws them as the
+/// last two of its row of buttons under the plot (`TvTitleButtons`), with
+/// these tooltips and [after].
 ///
 /// Both are drawn unfilled at rest. Pressing one marks the title: that face
 /// is drawn filled in the accent colour and the other goes, so what is left

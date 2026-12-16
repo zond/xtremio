@@ -102,6 +102,28 @@ Future<void> walkIntoTheOpenRung(WidgetTester tester, {int limit = 8}) async {
   expect(_onARungsCard(), isTrue, reason: 'the walk down reached a card');
 }
 
+/// Walks the remote onto the details header's button whose tooltip is
+/// [tooltip], in the row under the plot ([TvTitleButtons]): down from the
+/// plot or up from the rungs into the row, to its left end, and then right
+/// until it is there.
+Future<void> standOnTitleButton(WidgetTester tester, String tooltip) async {
+  final down = focusIn<TvMetaHeader>();
+  for (var i = 0; i < 8 && !focusIn<TvTitleButtons>(); i++) {
+    await press(
+      tester,
+      down ? LogicalKeyboardKey.arrowDown : LogicalKeyboardKey.arrowUp,
+    );
+  }
+  expect(focusIn<TvTitleButtons>(), isTrue, reason: 'the row of buttons');
+  for (var i = 0; i < 6; i++) {
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+  }
+  for (var i = 0; i < 6 && focusedTooltip() != tooltip; i++) {
+    await press(tester, LogicalKeyboardKey.arrowRight);
+  }
+  expect(focusedTooltip(), tooltip);
+}
+
 /// What this app draws to say the remote is standing here.
 ///
 /// There are exactly two mechanisms and three things they draw, and every

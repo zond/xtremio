@@ -352,7 +352,7 @@ void main() {
       expect(find.byType(PlayerScreen), findsOneWidget);
     });
 
-    testWidgets('the bookmark is reachable and select toggles it', (
+    testWidgets('the library button is reachable and select toggles it', (
       tester,
     ) async {
       useScreen(tester, tvSize);
@@ -363,11 +363,11 @@ void main() {
       expect(MetaDetailsState.fromJson(fixture).isInLibrary, isFalse);
 
       final bookmark = find.byTooltip('Add to library');
-      await pressUpToTooltip(tester, 'Add to library', limit: 10);
+      await standOnTitleButton(tester, 'Add to library');
       expect(
         tester.getRect(bookmark).contains(focusedRect().center),
         isTrue,
-        reason: 'the focused button is the bookmark',
+        reason: 'the focused button is the library one',
       );
 
       await press(tester, LogicalKeyboardKey.select);

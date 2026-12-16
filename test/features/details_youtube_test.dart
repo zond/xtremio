@@ -181,8 +181,8 @@ void main() {
       expect(find.text(TrailerButton.label), findsNothing);
     });
 
-    testWidgets('on a television it is a stop under the plot, before the '
-        'bookmark, and select opens YouTube', (tester) async {
+    testWidgets('on a television it is a stop under the plot, first of the '
+        'row of buttons, and select opens YouTube', (tester) async {
       useScreen(tester, tvSize);
       final opener = await mount(
         tester,
@@ -194,7 +194,7 @@ void main() {
         await press(tester, LogicalKeyboardKey.arrowUp);
       }
       expect(focusIn<TvDescription>(), isTrue, reason: 'up lands on the plot');
-      // The header's declared order, which Tab walks: the plot, then this.
+      // Tab walks the header in reading order: the plot, then this.
       await press(tester, LogicalKeyboardKey.tab);
       expect(focusedLabel(tester), TrailerButton.label);
       expect(focusIn<TvMetaHeader>(), isTrue);
@@ -299,8 +299,8 @@ void main() {
         all,
         hasLength(6),
         reason:
-            'the plot, the trailer, the bookmark, the watched check, the '
-            'two faces',
+            'the plot, the trailer, the library button, the watched check, '
+            'the two faces',
       );
 
       for (var i = 0; i < 12 && !focusIn<TvMetaHeader>(); i++) {

@@ -99,21 +99,20 @@ extension _MetaDetailsInfo on _MetaDetailsScreenState {
       ),
       SliverToBoxAdapter(
         child: isTv
-            ? TvLadderRow(
-                key: _headerRow,
-                level: _ladderInfo,
-                child: TvMetaHeader(
-                  meta: meta,
-                  isInLibrary: state.isInLibrary,
-                  downloads: _downloads?.ofMeta(widget.id) ?? const [],
-                  onToggleLibrary: () => _toggleLibrary(state, meta),
-                  onTrailer: onTrailer,
-                  ratings: _ratings,
-                  face: _prefs?.faces.of(meta.id),
-                  onFace: (face) => _setFace(meta.id, face),
-                  watched: _filmWatched(state, meta),
-                  onWatched: (watched) => _markFilmWatched(meta, watched),
-                ),
+            ? TvMetaHeader(
+                plotLevel: _ladderInfo,
+                buttonsLevel: _ladderTitleButtons,
+                plotRowKey: _headerRow,
+                meta: meta,
+                isInLibrary: state.isInLibrary,
+                downloads: _downloads?.ofMeta(widget.id) ?? const [],
+                onToggleLibrary: () => _toggleLibrary(state, meta),
+                onTrailer: onTrailer,
+                ratings: _ratings,
+                face: _prefs?.faces.of(meta.id),
+                onFace: (face) => _setFace(meta.id, face),
+                watched: _filmWatched(state, meta),
+                onWatched: (watched) => _markFilmWatched(meta, watched),
               )
             : DetailsMetaHeader(
                 meta: meta,

@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 /// Whether a film is watched, and the way to say it is or is not: a check
-/// beside the bookmark on the details page, before the faces.
+/// beside the bookmark on the details page, before the faces. A television
+/// draws it in its row of buttons under the plot (`TvTitleButtons`), with
+/// these tooltips.
 ///
 /// Films only. A series' watched state is which episodes, and its episode
 /// list is where that is seen and changed.

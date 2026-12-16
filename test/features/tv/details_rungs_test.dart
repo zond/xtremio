@@ -295,39 +295,22 @@ Map<String, dynamic> headed(
   return fixture;
 }
 
-/// The header's focus stops, the plot and the trailer of its text column
-/// top first, and the bookmark last; the faces beside it are neither.
-({List<FocusNode> column, FocusNode bookmark}) headerStops(
-  WidgetTester tester,
-) {
-  bool inHeader(FocusNode node) =>
-      node.context?.findAncestorWidgetOfExactType<TvMetaHeader>() != null;
-  final stops = [
+/// The tooltips of the header's row of buttons, left to right, as they
+/// are drawn now.
+List<String> titleButtons(WidgetTester tester) {
+  final buttons = [
     for (final node in FocusManager.instance.rootScope.descendants)
-      if (inHeader(node) &&
+      if (node.context?.findAncestorWidgetOfExactType<TvTitleButtons>() !=
+              null &&
           node.canRequestFocus &&
           !node.skipTraversal &&
           node is! FocusScopeNode)
         node,
+  ]..sort((a, b) => a.rect.left.compareTo(b.rect.left));
+  return [
+    for (final node in buttons)
+      node.context!.findAncestorWidgetOfExactType<Tooltip>()!.message!,
   ];
-  final bookmark = stops.singleWhere(
-    (node) =>
-        node.context?.findAncestorWidgetOfExactType<Tooltip>()?.message ==
-        TvMetaHeader.addTooltip,
-  );
-  // The watched check and the faces stand right of the bookmark, in the
-  // corner and not the column (`details_faces_test.dart` walks them).
-  bool isFace(FocusNode node) => {
-    FaceButtons.likeTooltip,
-    FaceButtons.dislikeTooltip,
-    WatchedButton.markTooltip,
-    WatchedButton.watchedTooltip,
-  }.contains(node.context?.findAncestorWidgetOfExactType<Tooltip>()?.message);
-  return (
-    column: stops.where((node) => node != bookmark && !isFace(node)).toList()
-      ..sort((a, b) => a.rect.top.compareTo(b.rect.top)),
-    bookmark: bookmark,
-  );
 }
 
 /// The button on the screen [mount] pushes the details screen from.
@@ -657,13 +640,12 @@ void main() {
         reason: 'and back over the same stops, none skipped, none stranded',
       );
       // Up does not stop at the top rung: above it is the title's own
-      // header, which hands the remote back to the trailer the walk down
-      // left it from, then the plot over it, and then the bookmark, which
-      // has no text of its own.
+      // header, whose row of buttons hands the remote back to the trailer
+      // the walk down left it from, and then the plot over them. That is
+      // the top of the walk: this screen has nothing in its app bar.
       expect(up.skip(down.length), [
         TrailerButton.label,
         tester.widget<TvDescription>(find.byType(TvDescription)).text,
-        '(nothing focused)',
       ]);
       expect(focusIn<TvMetaHeader>(), isTrue);
       // And nothing the rung holds is stranded off the walk: every pill
@@ -718,29 +700,25 @@ void main() {
       );
 
       // And back up, by hand at the top: what the rungs know nothing about
-      // is the header's own three stops, and the walk has to reach them
-      // all and leave again.
+      // is the header's own two rows, and the walk has to reach them both
+      // and leave again.
       await stepUpToRung(tester, kEpisodesLabel);
       await press(tester, LogicalKeyboardKey.arrowUp);
       expect(
         focusedLabel(tester),
         TrailerButton.label,
         reason:
-            'above the top rung is the trailer the walk left the header '
-            'from, under the plot',
+            'above the top rung is the row of buttons, on the trailer the '
+            'walk left the header from',
       );
       await press(tester, LogicalKeyboardKey.arrowUp);
       expect(
         focusIn<TvDescription>(),
         isTrue,
-        reason: 'and above the trailer the plot',
+        reason: 'and above the buttons the plot, the top of the walk',
       );
-      await press(tester, LogicalKeyboardKey.arrowUp);
-      expect(
-        focusedTooltip(),
-        TvMetaHeader.addTooltip,
-        reason: 'and above that the bookmark, which is the top of the walk',
-      );
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusedLabel(tester), TrailerButton.label);
       await press(tester, LogicalKeyboardKey.arrowDown);
       expect(
         focusedLabel(tester),
@@ -926,11 +904,11 @@ void main() {
   });
 
   /// The app bar sits above the ladder without being part of it, so a
-  /// press down out of it reaches the header by declared order rather
-  /// than by distance: unguided, the downloads button at the right of the
-  /// bar would land on the bookmark at the right of the header, past the
-  /// plot block that stops well short of both, needing a press left to
-  /// Back and then down just to reach it.
+  /// press down out of it reaches the header by the ladder rather than by
+  /// distance: unguided, the downloads button at the right of the bar
+  /// would land on whatever is nearest under it, past the plot block that
+  /// stops well short of it, needing a press left to Back and then down
+  /// just to reach the plot.
   ///
   /// These press the real bar, which means the screen has to be pushed
   /// over another one -- Back is drawn only where there is something to go
@@ -945,8 +923,8 @@ void main() {
       walkIn: false,
     );
 
-    testWidgets('lands on the plot from the downloads button, which is the '
-        'press that landed on the bookmark', (tester) async {
+    testWidgets('lands on the plot from the downloads button, which is far '
+        'right of it', (tester) async {
       await mountUnderTheBar(tester);
       await standOn(tester, kDownloadsScreenTooltip);
 
@@ -965,36 +943,36 @@ void main() {
       expect(focusIn<TvDescription>(), isTrue);
     });
 
-    testWidgets('and the bookmark is one press right of the plot, and one '
-        'press under the button it sits below', (tester) async {
+    testWidgets('and the buttons are one press under the plot, which is one '
+        'press under the bar, from either end of it', (tester) async {
       await mountUnderTheBar(tester);
       await standOn(tester, kBackTooltip);
       await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusIn<TvDescription>(), isTrue);
 
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusedLabel(tester), TrailerButton.label, reason: 'the first');
       await press(tester, LogicalKeyboardKey.arrowRight);
       expect(focusedTooltip(), TvMetaHeader.addTooltip);
       await press(tester, LogicalKeyboardKey.arrowUp);
-      expect(
-        focusedTooltip(),
-        kDownloadsScreenTooltip,
-        reason: 'and the way back to the bar from there is one press too',
-      );
-      // And the header hands the remote back where it left it, the way
-      // every other row of the ladder does: a viewer who went to the
-      // bookmark does not pay for it twice, from either end of the bar.
+      expect(focusIn<TvDescription>(), isTrue, reason: 'up is the plot');
+      // And the row hands the remote back where it left it, the way every
+      // other row of the ladder does: a viewer who went to the library
+      // button does not pay for it twice, from either end of the bar.
       await press(tester, LogicalKeyboardKey.arrowDown);
       expect(focusedTooltip(), TvMetaHeader.addTooltip);
-      await standOn(tester, kBackTooltip);
+      await standOn(tester, kDownloadsScreenTooltip);
+      await press(tester, LogicalKeyboardKey.arrowDown);
       await press(tester, LogicalKeyboardKey.arrowDown);
       expect(focusedTooltip(), TvMetaHeader.addTooltip);
     });
 
-    testWidgets('and Tab walks the header the same way, because it is one '
-        'declared order and not two', (tester) async {
-      // Tab rather than the D-pad, which is the point: the header states
-      // its order once and both walks read the statement. Two walks that
-      // agree by luck are two answers to the same question, and the one
-      // that is wrong is wrong quietly.
+    testWidgets('and Tab walks the header in the order the D-pad does', (
+      tester,
+    ) async {
+      // Tab rather than the D-pad, which is the point: two walks of one
+      // header that disagree are two answers to the same question, and the
+      // one that is wrong is wrong quietly.
       await mountUnderTheBar(tester);
       await standOn(tester, kBackTooltip);
       await press(tester, LogicalKeyboardKey.arrowDown);
@@ -1057,17 +1035,14 @@ void main() {
     });
   });
 
-  /// The bookmark is the one stop of the header outside its text column,
-  /// drawn in the top corner, level with the logo rather than with any
-  /// stop beside it -- so a press right out of the trailer went wherever
-  /// geometry found the nearest thing: the plot above it, or with no plot
-  /// to stop on, the first rung's header below it. The bookmark had no
-  /// press that reached it from there. Right from any stop of the column
-  /// is the bookmark, and left from the bookmark is the stop it was
-  /// reached from, in every shape the header comes in -- on the panel
-  /// these tests are written for and on a Chromecast's, which is 960 by
-  /// 540 logical pixels.
-  group('the bookmark', () {
+  /// The title's buttons are one row under the plot: one press down from
+  /// it, one press up from the first rung, walked sideways to both ends
+  /// and holding there. They used to sit in the top corner, level with the
+  /// logo rather than with any stop, so the remote reached them only by a
+  /// press right from the plot or the trailer. Every shape the header
+  /// comes in, on the panel these tests are written for and on a
+  /// Chromecast's, which is 960 by 540 logical pixels.
+  group('the row of buttons', () {
     final shapes = [
       for (final size in [tvSize, const Size(960, 540)])
         for (final series in [false, true])
@@ -1086,8 +1061,8 @@ void main() {
         },
         trailer ? 'a trailer' : 'no trailer',
       ].join(', ');
-      testWidgets('is right of every stop of the column, and left of it is '
-          'where the remote came from: $shape', (tester) async {
+      testWidgets('is a press under the plot and a press over the first '
+          'rung, and holds at both ends: $shape', (tester) async {
         await mount(
           tester,
           headed(
@@ -1102,33 +1077,63 @@ void main() {
           downloads: FakeDownloadsClient(),
           walkIn: false,
         );
-        final (:column, :bookmark) = headerStops(tester);
-        expect(
-          column,
-          hasLength((plot == longPlot ? 1 : 0) + (trailer ? 1 : 0)),
-          reason: 'a plot that fits is words, not a stop',
-        );
-        expect(focusIn<TvMetaHeader>(), isTrue, reason: 'the arrival');
-        if (column.isEmpty) {
+        final buttons = [
+          if (trailer) TrailerButton.label,
+          TvMetaHeader.addTooltip,
+          if (!series) WatchedButton.markTooltip,
+          FaceButtons.likeTooltip,
+          FaceButtons.dislikeTooltip,
+        ];
+        expect(titleButtons(tester), buttons, reason: 'left to right');
+        final plotStops = plot == longPlot;
+
+        // Where the screen opens: the plot when it is a stop, else the
+        // first button.
+        if (plotStops) {
+          expect(focusIn<TvDescription>(), isTrue, reason: 'the arrival');
+          await press(tester, LogicalKeyboardKey.arrowDown);
+        }
+        expect(focusedTooltip(), buttons.first, reason: 'the first button');
+
+        // Up is the plot, or the app bar when the plot is no stop.
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        if (plotStops) {
+          expect(focusIn<TvDescription>(), isTrue, reason: 'up to the plot');
+          await press(tester, LogicalKeyboardKey.arrowDown);
+        } else {
           expect(
-            FocusManager.instance.primaryFocus,
-            bookmark,
-            reason: 'the only stop is where the screen opens',
+            focusedTooltip(),
+            anyOf(kBackTooltip, kDownloadsScreenTooltip),
+            reason: 'up to the app bar',
           );
+          await press(tester, LogicalKeyboardKey.arrowDown);
         }
-        for (final stop in column) {
-          stop.requestFocus();
-          await tester.pumpAndSettle();
+        expect(focusedTooltip(), buttons.first, reason: 'and back down');
+
+        // Left holds at the first; right walks them all and holds at the
+        // last.
+        await press(tester, LogicalKeyboardKey.arrowLeft);
+        expect(focusedTooltip(), buttons.first, reason: 'the left end holds');
+        final walked = [focusedTooltip()];
+        for (var i = 1; i < buttons.length + 1; i++) {
           await press(tester, LogicalKeyboardKey.arrowRight);
-          expect(FocusManager.instance.primaryFocus, bookmark);
-          await press(tester, LogicalKeyboardKey.arrowLeft);
-          expect(FocusManager.instance.primaryFocus, stop);
+          walked.add(focusedTooltip());
         }
+        expect(walked, [...buttons, buttons.last], reason: 'the right end');
+        await press(tester, LogicalKeyboardKey.arrowLeft);
+        expect(focusedTooltip(), FaceButtons.likeTooltip);
+
+        // Down is the first rung, and up from it is this row, on the
+        // button the remote left it from.
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(focusedLabel(tester), rungs(tester).first);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        expect(focusedTooltip(), FaceButtons.likeTooltip);
       });
     }
 
-    testWidgets('is a press right of an unfolded plot read down to its '
-        'end, and on the panel when the remote gets there', (tester) async {
+    testWidgets('is a press under an unfolded plot read down to its end, '
+        'and on the panel when the remote gets there', (tester) async {
       await mount(
         tester,
         headed(
@@ -1142,47 +1147,23 @@ void main() {
       );
       expect(focusIn<TvDescription>(), isTrue);
       await press(tester, LogicalKeyboardKey.select);
-      for (
-        var i = 0;
-        i < 12 && focusedLabel(tester) != TrailerButton.label;
-        i++
-      ) {
+      for (var i = 0; i < 12 && focusIn<TvDescription>(); i++) {
         await press(tester, LogicalKeyboardKey.arrowDown);
       }
       expect(focusedLabel(tester), TrailerButton.label);
       expect(pageScrollOffset(tester), greaterThan(0), reason: 'read down');
-
-      await press(tester, LogicalKeyboardKey.arrowRight);
-      expect(focusedTooltip(), TvMetaHeader.addTooltip);
-      final bookmark = tester.getRect(find.byTooltip(TvMetaHeader.addTooltip));
-      // Its middle rather than its edge: it is revealed at its resting
-      // size, and the focus zoom then grows it a little past that.
-      expect(bookmark.center.dy, greaterThan(0), reason: 'on the panel');
-      await press(tester, LogicalKeyboardKey.arrowLeft);
-      expect(focusedLabel(tester), TrailerButton.label);
       final trailer = tester.getRect(
         find.widgetWithText(OutlinedButton, TrailerButton.label),
       );
+      // Its middle rather than its edge: it is revealed at its resting
+      // size, and the focus zoom then grows it a little past that.
       expect(trailer.center.dy, lessThanOrEqualTo(tvSize.height));
-    });
-
-    testWidgets('is a press right of where up out of the first rung lands', (
-      tester,
-    ) async {
-      await mount(
-        tester,
-        plotted(series()),
-        type: 'series',
-        id: seriesId,
-        overRoute: true,
-        downloads: FakeDownloadsClient(),
-      );
-      await stepUpToRung(tester, kEpisodesLabel);
-      await press(tester, LogicalKeyboardKey.arrowUp);
-      expect(focusIn<TvMetaHeader>(), isTrue);
 
       await press(tester, LogicalKeyboardKey.arrowRight);
       expect(focusedTooltip(), TvMetaHeader.addTooltip);
+      final library = tester.getRect(find.byTooltip(TvMetaHeader.addTooltip));
+      expect(library.center.dy, lessThanOrEqualTo(tvSize.height));
+      expect(library.center.dy, greaterThan(0), reason: 'on the panel');
     });
   });
 
@@ -1204,7 +1185,7 @@ void main() {
           matching: find.byType(FocusTraversalOrder),
         ),
         findsNothing,
-        reason: 'the order is the television header\'s and nobody else\'s',
+        reason: 'a phone walks its page in reading order',
       );
       // And nothing stands between the press and the button: the bar's
       // Back still leaves the screen.
@@ -1234,7 +1215,10 @@ Future<void> standOn(WidgetTester tester, String tooltip) async {
     await press(tester, LogicalKeyboardKey.arrowUp);
   }
   expect(focusIn<TvMetaHeader>(), isTrue, reason: 'the top of the ladder');
-  await press(tester, LogicalKeyboardKey.arrowUp);
+  // The header is two rows, the buttons under the plot.
+  for (var i = 0; i < 3 && focusIn<TvMetaHeader>(); i++) {
+    await press(tester, LogicalKeyboardKey.arrowUp);
+  }
   expect(
     focusedTooltip(),
     anyOf(kBackTooltip, kDownloadsScreenTooltip),

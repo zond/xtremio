@@ -121,24 +121,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Walks up the ladder into the header, and then left onto the
-  /// description.
+  /// Walks up the ladder onto the description.
   ///
-  /// Up lands on the bookmark: the row hands the remote to its first stop
-  /// in reading order, and the bookmark is drawn at the top of it. The
-  /// description is the wide block under the facts, so it is the
-  /// bookmark's left-hand neighbour.
+  /// The screen opens on it. A test that has walked away comes back up the
+  /// rungs to the row of buttons, and the plot is the stop above that.
   Future<void> upToTheDescription(WidgetTester tester) async {
-    for (var i = 0; i < 8 && !focusIn<TvMetaHeader>(); i++) {
+    for (var i = 0; i < 8 && !focusIn<TvDescription>(); i++) {
       await press(tester, LogicalKeyboardKey.arrowUp);
-    }
-    expect(
-      focusIn<TvMetaHeader>(),
-      isTrue,
-      reason: 'the remote never reached the header',
-    );
-    if (!focusIn<TvDescription>()) {
-      await press(tester, LogicalKeyboardKey.arrowLeft);
     }
     expect(
       focusIn<TvDescription>(),
@@ -205,17 +194,17 @@ void main() {
           'remote it is also a press spent walking past it',
     );
 
-    // Up from the rungs lands in the header on its buttons -- the trailer
-    // and the bookmark -- and a walk across them never reaches the plot.
+    // Up from the rungs lands in the header on its row of buttons, and
+    // neither a walk across them nor a press up from them reaches the plot.
     for (var i = 0; i < 8 && !focusIn<TvMetaHeader>(); i++) {
       await press(tester, LogicalKeyboardKey.arrowUp);
     }
-    expect(focusIn<TvMetaHeader>(), isTrue);
-    expect(focusIn<TvDescription>(), isFalse);
+    expect(focusIn<TvTitleButtons>(), isTrue);
     for (final key in [
       LogicalKeyboardKey.arrowLeft,
       LogicalKeyboardKey.arrowRight,
       LogicalKeyboardKey.arrowLeft,
+      LogicalKeyboardKey.arrowUp,
     ]) {
       await press(tester, key);
       expect(focusIn<TvDescription>(), isFalse);
@@ -365,43 +354,40 @@ void main() {
     expect(folded.bottom, lessThanOrEqualTo(tvSize.height + 0.5));
   });
 
-  testWidgets('and coming back to it sideways starts at its first line', (
+  testWidgets('and coming back up to it starts at its first line', (
     tester,
   ) async {
-    // The bookmark is a press to the right whether or not it is on the
-    // screen, and the press back reveals the stop it came from -- which,
-    // for a block this tall, must be its first line and not its last.
-    // Reading starts at the top of a paragraph whichever way the remote
-    // came.
+    // Read to its end, the plot hands the remote down to the buttons under
+    // it, and the press back up reveals the plot -- which, for a block this
+    // tall, must be its first line and not its last. Reading starts at the
+    // top of a paragraph whichever way the remote came.
     await pump(tester, tallPlot);
     await upToTheDescription(tester);
     await press(tester, LogicalKeyboardKey.select);
-    await press(tester, LogicalKeyboardKey.arrowDown);
-    await press(tester, LogicalKeyboardKey.arrowDown);
     final block = find.byType(TvDescription);
+    for (var i = 0; i < 8 && focusIn<TvDescription>(); i++) {
+      await press(tester, LogicalKeyboardKey.arrowDown);
+    }
+    expect(focusIn<TvTitleButtons>(), isTrue);
     expect(tester.getRect(block).top, lessThan(0));
 
-    await press(tester, LogicalKeyboardKey.arrowRight);
-    expect(focusedTooltip(), TvMetaHeader.addTooltip);
-    await press(tester, LogicalKeyboardKey.arrowLeft);
+    await press(tester, LogicalKeyboardKey.arrowUp);
 
     expect(focusIn<TvDescription>(), isTrue);
     expect(tester.getRect(block).top, greaterThanOrEqualTo(-0.5));
   });
 
-  testWidgets('the header has two stops, and they are side by side', (
-    tester,
-  ) async {
-    // The bookmark is what a press up from the rungs lands on; the
-    // description is beside it. Both directions, because a stop reachable
-    // one way only is a stop half the walk falls off.
+  testWidgets('the buttons are one press under the plot, and the plot one '
+      'press over them', (tester) async {
+    // Both directions, because a stop reachable one way only is a stop half
+    // the walk falls off.
     await pump(tester, longPlot);
     await upToTheDescription(tester);
 
-    await press(tester, LogicalKeyboardKey.arrowRight);
-    expect(focusedTooltip(), TvMetaHeader.addTooltip);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusIn<TvTitleButtons>(), isTrue);
 
-    await press(tester, LogicalKeyboardKey.arrowLeft);
+    await press(tester, LogicalKeyboardKey.arrowUp);
     expect(focusIn<TvDescription>(), isTrue);
   });
 

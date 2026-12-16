@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:xtremio/core/core.dart';
 import 'package:xtremio/features/details/meta_details_screen.dart';
 import 'package:xtremio/features/details/credits_row.dart';
+import 'package:xtremio/features/details/face_buttons.dart';
 import 'package:xtremio/features/details/similar_row.dart';
 import 'package:xtremio/features/details/tv_episode_row.dart';
 import 'package:xtremio/features/details/tv_meta_header.dart';
@@ -606,6 +607,83 @@ void main() {
       expect(find.text(kCastAndCrewLabel), findsNothing);
       expect(find.text(kMoreLikeThisLabel), findsOneWidget);
       expectAtTheTop(tester);
+    });
+  });
+
+  group('a button it was left on', () {
+    /// A plot past the header's two lines, so it is a stop of its own.
+    final longPlot = List.filled(
+      8,
+      'The dead walk, the radio repeats itself, and the farmhouse holds.',
+    ).join(' ');
+
+    /// The film with its description set to [plot].
+    Map<String, dynamic> plotted(String plot) {
+      final fixture = film();
+      final content =
+          ((fixture['metaItems'] as List<dynamic>).first
+                  as Map<String, dynamic>)['content']['content']
+              as Map<String, dynamic>;
+      content['description'] = plot;
+      return fixture;
+    }
+
+    testWidgets('is where the screen opens the next time, found by which '
+        'button it is', (tester) async {
+      final (prefs, _) = await freshPrefs();
+      await open(tester, film(), prefs: prefs);
+      await standOnTitleButton(tester, FaceButtons.likeTooltip);
+      await leave(tester);
+
+      final remote = prefs.detailsVisits.forMeta(movieId)!.remote!;
+      expect(remote.row, 'buttons');
+      expect(remote.id, TvTitleButtons.like);
+
+      await open(tester, film(), prefs: prefs);
+      expect(focusedTooltip(), FaceButtons.likeTooltip);
+    });
+
+    for (final (plot, index, stop) in [
+      // The plot was the header row's first stop, the trailer its second,
+      // the bookmark its third.
+      (longPlot, 2, 'a long plot'),
+      // With the plot no stop, the trailer was the first.
+      ('Short.', 1, 'a plot that fits'),
+    ]) {
+      testWidgets('and a visit written while the buttons were stops of the '
+          'header finds the same button: $stop', (tester) async {
+        final (prefs, _) = await freshPrefs();
+        await prefs.setDetailsVisits(
+          prefs.detailsVisits.withVisit(
+            DetailsVisit(
+              meta: movieId,
+              at: DateTime.utc(2026, 9, 1),
+              remote: DetailsRemote(row: 'header', index: index),
+            ),
+          ),
+        );
+
+        await open(tester, plotted(plot), prefs: prefs);
+
+        expect(focusedTooltip(), TvMetaHeader.addTooltip);
+      });
+    }
+
+    testWidgets('and a visit on the plot is still the plot', (tester) async {
+      final (prefs, _) = await freshPrefs();
+      await prefs.setDetailsVisits(
+        prefs.detailsVisits.withVisit(
+          DetailsVisit(
+            meta: movieId,
+            at: DateTime.utc(2026, 9, 1),
+            remote: const DetailsRemote(row: 'header'),
+          ),
+        ),
+      );
+
+      await open(tester, plotted(longPlot), prefs: prefs);
+
+      expect(focusIn<TvDescription>(), isTrue);
     });
   });
 

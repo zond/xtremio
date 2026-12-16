@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xtremio/app.dart';
 import 'package:xtremio/core/core.dart';
+import 'package:xtremio/features/details/details_header.dart'
+    show TrailerButton;
 import 'package:xtremio/features/details/face_buttons.dart';
 import 'package:xtremio/features/details/meta_details_screen.dart';
 import 'package:xtremio/features/details/tv_meta_header.dart';
@@ -22,7 +24,7 @@ import '../support/tv.dart';
 /// The happy and sad faces beside the bookmark: one replaces the other,
 /// pressing the one that is on takes it off, the mark is kept on the device
 /// and, where the app has an account to sync with, sent to it -- and on a
-/// television both are stops the remote reaches from the bookmark.
+/// television both are stops of the row of buttons under the plot.
 void main() {
   const movieId = 'tt0063350';
   const key = 'stremio-session-key-abcdef0123456789';
@@ -182,20 +184,13 @@ void main() {
     expect(store.byUser['user-a']!.of(movieId), Face.dislike);
   });
 
-  testWidgets('on a television both faces are stops right of the bookmark, '
-      'and the remote stays on the pressed face as the other goes and comes '
-      'back', (tester) async {
+  testWidgets('on a television both faces are stops of the row under the '
+      'plot, and the remote stays on the pressed face as the other goes and '
+      'comes back', (tester) async {
     await mount(tester, device: tv);
-    for (var i = 0; i < 8 && !focusIn<TvMetaHeader>(); i++) {
-      await press(tester, LogicalKeyboardKey.arrowUp);
-    }
-    // Onto the bookmark, from wherever the header put the remote.
-    for (var i = 0; i < 3 && focusedTooltip() != TvMetaHeader.addTooltip; i++) {
-      await press(tester, LogicalKeyboardKey.arrowRight);
-    }
-    expect(focusedTooltip(), TvMetaHeader.addTooltip);
+    await standOnTitleButton(tester, TvMetaHeader.addTooltip);
 
-    // The watched check stands between the bookmark and the faces.
+    // The watched check stands between the library button and the faces.
     await press(tester, LogicalKeyboardKey.arrowRight);
     expect(focusedTooltip(), WatchedButton.markTooltip);
     await press(tester, LogicalKeyboardKey.arrowRight);
@@ -208,7 +203,7 @@ void main() {
     expect(prefs.faces.of(movieId), Face.dislike);
     expect(button(FaceButtons.likeTooltip), findsNothing);
     expect(focusedTooltip(), FaceButtons.dislikedTooltip);
-    // The corner is the bookmark, the check and the one face now.
+    // The row is the trailer, the library, the check and the one face now.
     await press(tester, LogicalKeyboardKey.arrowLeft);
     expect(focusedTooltip(), WatchedButton.markTooltip);
     await press(tester, LogicalKeyboardKey.arrowRight);
@@ -224,38 +219,19 @@ void main() {
     await press(tester, LogicalKeyboardKey.arrowLeft);
     expect(focusedTooltip(), FaceButtons.likeTooltip);
     await press(tester, LogicalKeyboardKey.select);
+    expect(prefs.faces.of(movieId), Face.like);
+    expect(button(FaceButtons.dislikeTooltip), findsNothing);
     expect(focusedTooltip(), FaceButtons.likedTooltip);
     await press(tester, LogicalKeyboardKey.select);
+    expect(prefs.faces.of(movieId), isNull);
     expect(focusedTooltip(), FaceButtons.likeTooltip);
 
     await press(tester, LogicalKeyboardKey.arrowLeft);
     expect(focusedTooltip(), WatchedButton.markTooltip);
     await press(tester, LogicalKeyboardKey.arrowLeft);
     expect(focusedTooltip(), TvMetaHeader.addTooltip);
-    // And left again is the text column, as it always was.
     await press(tester, LogicalKeyboardKey.arrowLeft);
-    expect(focusIn<TvMetaHeader>(), isTrue);
-    expect(focusedTooltip(), isNot(FaceButtons.likeTooltip));
-    expect(focusedTooltip(), isNot(TvMetaHeader.addTooltip));
-  });
-
-  testWidgets('left from a bookmark the remote was put on goes to the '
-      'column, never to a face', (tester) async {
-    await mount(tester, device: tv);
-    final bookmark = FocusManager.instance.rootScope.descendants.firstWhere(
-      (node) =>
-          node.context?.findAncestorWidgetOfExactType<Tooltip>()?.message ==
-          TvMetaHeader.addTooltip,
-    );
-    bookmark.requestFocus();
-    await tester.pumpAndSettle();
-    await press(tester, LogicalKeyboardKey.arrowLeft);
-    expect(focusIn<TvMetaHeader>(), isTrue);
-    expect(
-      focusedTooltip(),
-      isNot(anyOf(FaceButtons.likeTooltip, FaceButtons.dislikeTooltip)),
-    );
-    expect(focusedTooltip(), isNot(TvMetaHeader.addTooltip));
+    expect(focusedTooltip(), TrailerButton.label);
   });
 
   test('pressing the face that is on clears it; the other replaces it', () {

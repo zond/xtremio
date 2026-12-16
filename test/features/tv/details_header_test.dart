@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xtremio/core/core.dart';
 import 'package:xtremio/features/details/meta_details_screen.dart';
@@ -220,38 +219,29 @@ void main() {
       expect(find.byType(PosterImage), findsNothing);
     });
 
-    testWidgets('keeps the bookmark, which the remote has to reach', (
+    testWidgets('keeps the library button, which the remote has to reach', (
       tester,
     ) async {
       await pump(tester, movieWith({}));
 
       expect(
         find.descendant(
-          of: find.byType(TvMetaHeader),
+          of: find.byType(TvTitleButtons),
           matching: find.byTooltip(TvMetaHeader.addTooltip),
         ),
         findsOneWidget,
       );
     });
 
-    testWidgets('and the bookmark wears the ring when the remote is on it', (
-      tester,
-    ) async {
-      // Material gives a focused icon button a circular tint of about a
-      // tenth, which over a darkened backdrop on somebody else's panel is
-      // the one cue a bright room takes away. Every other focusable thing
-      // on a television wears the two-stroke ring; a control the remote
-      // can land on and nobody can find is worse than one that is not
-      // there.
+    testWidgets('and the library button wears the ring when the remote is on '
+        'it', (tester) async {
+      // Material gives a focused button a tint of about a tenth, which over
+      // a darkened backdrop on somebody else's panel is the one cue a bright
+      // room takes away. Every other focusable thing on a television wears
+      // the two-stroke ring; a control the remote can land on and nobody
+      // can find is worse than one that is not there.
       await pump(tester, movieWith({}));
-      for (
-        var i = 0;
-        i < 8 && focusedTooltip() != TvMetaHeader.addTooltip;
-        i++
-      ) {
-        await press(tester, LogicalKeyboardKey.arrowUp);
-      }
-      expect(focusedTooltip(), TvMetaHeader.addTooltip);
+      await standOnTitleButton(tester, TvMetaHeader.addTooltip);
 
       final rings = tester.widgetList<FocusRing>(
         find.descendant(

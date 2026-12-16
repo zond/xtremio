@@ -155,16 +155,12 @@ void main() {
     expect(find.byTooltip(WatchedButton.watchedTooltip), findsNothing);
   });
 
-  testWidgets('on a television the check is the stop between the bookmark '
-      'and the faces, and keeps the remote across a toggle', (tester) async {
+  testWidgets('on a television the check is the stop between the library '
+      'button and the faces, and keeps the remote across a toggle', (
+    tester,
+  ) async {
     await mount(tester, film(), device: tv);
-    for (var i = 0; i < 8 && !focusIn<TvMetaHeader>(); i++) {
-      await press(tester, LogicalKeyboardKey.arrowUp);
-    }
-    for (var i = 0; i < 3 && focusedTooltip() != TvMetaHeader.addTooltip; i++) {
-      await press(tester, LogicalKeyboardKey.arrowRight);
-    }
-    expect(focusedTooltip(), TvMetaHeader.addTooltip);
+    await standOnTitleButton(tester, TvMetaHeader.addTooltip);
     await press(tester, LogicalKeyboardKey.arrowRight);
     expect(focusedTooltip(), WatchedButton.markTooltip);
 
