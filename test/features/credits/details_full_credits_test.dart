@@ -943,6 +943,26 @@ void main() {
       expect(focusedLabel(tester), 'Bryan Cranston');
     });
 
+    testWidgets('Back from the page of the person on the first card before '
+        'the list lands is to that person, and stays when it lands', (
+      tester,
+    ) async {
+      final answer = await enterBeforeTheList(tester);
+      expect(focusedLabel(tester), 'Bryan Cranston');
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(SearchScreen), findsOneWidget, reason: 'no id yet');
+      await systemBack(tester);
+      await tester.pumpAndSettle();
+      expect(focusedLabel(tester), 'Bryan Cranston');
+
+      answer.complete(seriesFull);
+      await tester.pumpAndSettle();
+
+      expect(focusedLabel(tester), 'Bryan Cranston');
+    });
+
     testWidgets('a film: the list landing with who made it first leaves '
         'the remote on them, the first card', (tester) async {
       final answer = await enterBeforeTheList(tester, series: false);

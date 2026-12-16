@@ -293,7 +293,12 @@ class _CreditsRowState extends State<CreditsRow> {
                   width: width,
                   child: _CreditCard(
                     credit: credit,
-                    onOpen: () => widget.onOpen(credit),
+                    onOpen: () {
+                      // Opened: Back from their page is to them, whatever
+                      // list lands after.
+                      _chosen = true;
+                      widget.onOpen(credit);
+                    },
                     face: faces,
                     wordsHeight: wordsHeight,
                     // Its left edge, less the gaps between the cards: a

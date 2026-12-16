@@ -562,8 +562,8 @@ unless it says otherwise.
   had landed (`details_full_credits_test.dart`). A remote that entered
   that row and has not walked along it is on "the first card", not on a
   person: a list that lands with somebody else first takes it there. Once
-  it has walked, or select is down, or it arrived on a card that is not
-  the first (a stored visit, the ladder's memory, Back from a person), it
+  it has walked, opened a card, or select is down, or it arrived on a
+  card that is not the first (a stored visit, the ladder's memory), it
   stays on the person (`_CreditsRowState._chosen`). Up from the first row is the band control the
   remote was last on (`TvLadderController.returnFromBelow`), and the
   nearest one before it has been on any. Search's rows forget with the
