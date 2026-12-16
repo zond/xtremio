@@ -610,6 +610,50 @@ void main() {
     });
   });
 
+  testWidgets('up from the sources lands on the group pill they came from, '
+      'when another addon answers ahead of it meanwhile', (tester) async {
+    // The ladder remembers the pill by its label as well as by its place:
+    // a pill arriving to its left moves the place onto another addon.
+    final (prefs, _) = await freshPrefs();
+    final core = await open(tester, film(), prefs: prefs);
+    await walkIntoTheOpenRung(tester);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(focusedLabel(tester), 'beta.example');
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusIn<TvSourceCard>(), isTrue);
+    expect(focusedLabel(tester), contains('Beta 11'));
+
+    core.setState(CoreField.metaDetails, film(gammaBetween: true));
+    await tester.pumpAndSettle();
+    expect(focusedLabel(tester), contains('Beta 11'), reason: 'unmoved');
+
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(focusedLabel(tester), 'beta.example');
+  });
+
+  testWidgets('and on the place it was left at when that pill has gone', (
+    tester,
+  ) async {
+    final (prefs, _) = await freshPrefs();
+    final core = await open(tester, film(gamma: true), prefs: prefs);
+    await walkIntoTheOpenRung(tester);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(focusedLabel(tester), 'gamma.example');
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusIn<TvSourceGroupPill>(), isFalse);
+    expect(focusIn<TvSourceCard>(), isFalse);
+
+    // Gamma is gone, and with it the row of its sources.
+    core.setState(CoreField.metaDetails, film());
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 4 && !focusIn<TvSourceGroupPill>(); i++) {
+      await press(tester, LogicalKeyboardKey.arrowUp);
+    }
+    expect(focusedLabel(tester), 'beta.example', reason: 'the last place');
+  });
+
   group('a button it was left on', () {
     /// A plot past the header's two lines, so it is a stop of its own.
     final longPlot = List.filled(

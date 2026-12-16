@@ -121,6 +121,13 @@ class TvLadderController {
   /// for the walk itself.
   final Map<int, int> _remembered = {};
 
+  /// The [TvLadderStopId] of that stop, by level, where it was drawn under
+  /// one. A place in a row names whatever stop is there now. A stop that
+  /// arrives or leaves while the remote is on another row moves every stop
+  /// after it, and the place then names a neighbour. The id finds the stop
+  /// itself ([TvLadderRowState.focusRemembered]).
+  final Map<int, String> _rememberedIds = {};
+
   /// The rung header select was pressed on since the last frame was drawn
   /// ([rungSelected]). Null once that frame has been.
   int? _selected;
@@ -228,7 +235,13 @@ class TvLadderController {
       if (at < 0) return false;
       index = at;
     }
+    // The place, and the stop at it now. A row with no stops yet keeps the
+    // place alone, for when they arrive.
+    final stops = row._stops;
     row._remembered = index;
+    row._rememberId(
+      stops.isEmpty ? null : row._idOf(stops[index.clamp(0, stops.length - 1)]),
+    );
     return row.focusRemembered();
   }
 
@@ -330,6 +343,24 @@ class TvLadderRowState extends State<TvLadderRow> {
   /// The same, for a row with no ladder above it to keep it.
   int _ownMemory = 0;
 
+  /// The [TvLadderStopId] of the stop the remote was last on, null when
+  /// it was drawn under none. Kept by the ladder under this row's level,
+  /// beside the place ([TvLadderController._rememberedIds]).
+  String? get _rememberedId =>
+      _ladder == null ? _ownId : _ladder!._rememberedIds[widget.level];
+
+  /// The same, for a row with no ladder above it to keep it.
+  String? _ownId;
+
+  void _rememberId(String? id) {
+    _ownId = id;
+    if (id == null) {
+      _ladder?._rememberedIds.remove(widget.level);
+    } else {
+      _ladder?._rememberedIds[widget.level] = id;
+    }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -391,6 +422,10 @@ class TvLadderRowState extends State<TvLadderRow> {
   }
 
   /// Puts the remote back where it was in this row, or on its first card.
+  /// "Where it was" is the stop drawn under the same [TvLadderStopId] when
+  /// the row names its stops, wherever that stop is drawn now, and the same
+  /// place otherwise or when that stop has gone.
+  ///
   /// False when the row has nothing to take it (a season with no episodes,
   /// a group whose sources have not arrived), so the press can be offered
   /// to the row beyond it.
@@ -407,8 +442,13 @@ class TvLadderRowState extends State<TvLadderRow> {
     if (arrive != null) return arrive(up: up);
     final stops = _stops;
     if (stops.isEmpty) return false;
+    // The home, else the stop last left by its id, else by its place.
+    final id = _rememberedId;
     final stop =
         stops.where(_isHome).firstOrNull ??
+        (id == null
+            ? null
+            : stops.where((stop) => _idOf(stop) == id).firstOrNull) ??
         stops[_remembered.clamp(0, stops.length - 1)];
     stop.requestFocus();
     final target = stop.context;
@@ -464,7 +504,10 @@ class TvLadderRowState extends State<TvLadderRow> {
     if (!hasFocus) return;
     final focused = FocusManager.instance.primaryFocus;
     final index = focused == null ? -1 : _stops.indexOf(focused);
-    if (index >= 0) _remembered = index;
+    if (index >= 0) {
+      _remembered = index;
+      _rememberId(_idOf(focused!));
+    }
   }
 
   /// Moves the remote down a row once the frame the card's own action

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart' show SemanticsNode;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xtremio/app.dart';
@@ -233,6 +234,98 @@ void main() {
     }
   });
 
+  group('each button is named once', () {
+    /// Every name the semantics tree carries, from the root down: each
+    /// node's label and its tooltip, as a screen reader is handed them.
+    List<String> spoken(WidgetTester tester) {
+      final names = <String>[];
+      void visit(SemanticsNode node) {
+        if (node.label.isNotEmpty) names.add(node.label);
+        if (node.tooltip.isNotEmpty) names.add(node.tooltip);
+        node.visitChildren((child) {
+          visit(child);
+          return true;
+        });
+      }
+
+      for (final view in tester.binding.renderViews) {
+        visit(view.owner!.semanticsOwner!.rootSemanticsNode!);
+      }
+      return names;
+    }
+
+    /// How many times each of the row's names is carried, by any node.
+    Map<String, int> counts(WidgetTester tester, List<String> names) => {
+      for (final name in names)
+        name: spoken(tester).where((spoken) => spoken == name).length,
+    };
+
+    // Each button's tooltip, the fuller sentence where it differs from the
+    // words drawn beside the icon. A liked title has no dislike button.
+    const liked = [
+      TrailerButton.label,
+      TvMetaHeader.removeTooltip,
+      WatchedButton.watchedTooltip,
+      FaceButtons.likedTooltip,
+    ];
+
+    Map<String, dynamic> likedFilm() {
+      final fixture = film();
+      final item = fixture['libraryItem'] as Map<String, dynamic>;
+      item['removed'] = false;
+      (item['state'] as Map<String, dynamic>)['timesWatched'] = 1;
+      return fixture;
+    }
+
+    Future<void> like(WidgetTester tester) async {
+      await standOnTitleButton(tester, FaceButtons.likeTooltip);
+      await press(tester, LogicalKeyboardKey.select);
+      expect(focusedTooltip(), FaceButtons.likedTooltip);
+    }
+
+    testWidgets('with the names beside the icons', (tester) async {
+      final handle = tester.ensureSemantics();
+      await mount(tester, likedFilm());
+      expect(written(tester), hasLength(5), reason: 'the names are drawn');
+      // A button whose name and words are the same.
+      expect(counts(tester, [FaceButtons.dislikeTooltip]), {
+        FaceButtons.dislikeTooltip: 1,
+      });
+
+      await like(tester);
+
+      expect(counts(tester, liked), {for (final name in liked) name: 1});
+      // And the shorter words drawn are not a second name.
+      for (final drawn in [
+        TvTitleButtons.inLibraryLabel,
+        TvTitleButtons.watchedLabel,
+        TvTitleButtons.likeLabel,
+      ]) {
+        expect(spoken(tester), isNot(contains(drawn)));
+      }
+      handle.dispose();
+    });
+
+    testWidgets('with the icons alone and the focused name after them', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await mount(tester, likedFilm(), textScale: 2);
+      // On a button whose name and words are the same.
+      await standOnTitleButton(tester, FaceButtons.dislikeTooltip);
+      expect(written(tester), [TvTitleButtons.dislikeLabel]);
+      expect(counts(tester, [FaceButtons.dislikeTooltip]), {
+        FaceButtons.dislikeTooltip: 1,
+      });
+
+      await like(tester);
+      expect(written(tester), [TvTitleButtons.likeLabel]);
+      expect(counts(tester, liked), {for (final name in liked) name: 1});
+      expect(spoken(tester), isNot(contains(TvTitleButtons.likeLabel)));
+      handle.dispose();
+    });
+  });
+
   group('the remote stays on its button', () {
     testWidgets('when a trailer arrives beside it', (tester) async {
       await mount(tester, film(trailer: false));
@@ -246,6 +339,21 @@ void main() {
       expect(focusedTooltip(), TvMetaHeader.addTooltip);
       await press(tester, LogicalKeyboardKey.arrowLeft);
       expect(focusedTooltip(), TrailerButton.label, reason: 'drawn first');
+    });
+
+    testWidgets('when a trailer arrives while it is on a row below', (
+      tester,
+    ) async {
+      await mount(tester, film(trailer: false));
+      await standOnTitleButton(tester, FaceButtons.likeTooltip);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusIn<TvTitleButtons>(), isFalse);
+
+      core.setState(CoreField.metaDetails, film());
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.arrowUp);
+
+      expect(focusedTooltip(), FaceButtons.likeTooltip);
     });
 
     testWidgets('when the film is marked watched from elsewhere', (

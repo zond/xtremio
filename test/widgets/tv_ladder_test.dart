@@ -32,6 +32,9 @@ Widget _harness(
   DeviceProfile profile = tv,
   Set<String>? homes,
   bool homeAroundLadder = false,
+  // Each card drawn under a [TvLadderStopId] of its label.
+  bool ids = false,
+  TvLadderController? controller,
 }) => DeviceScope(
   profile: profile,
   child: MaterialApp(
@@ -44,6 +47,7 @@ Widget _harness(
         body: TvLadderHome(
           isHome: homeAroundLadder,
           child: TvLadder(
+            controller: controller,
             child: Column(
               children: [
                 for (final row in rows.entries)
@@ -52,7 +56,13 @@ Widget _harness(
                     child: Row(
                       children: [
                         for (final l in row.value)
-                          homes == null
+                          ids
+                              ? TvLadderStopId(
+                                  key: ValueKey(l),
+                                  id: l,
+                                  child: _card(l),
+                                )
+                              : homes == null
                               ? _card(l)
                               : TvLadderHome(
                                   isHome: homes.contains(l),
@@ -124,6 +134,145 @@ void main() {
       'd',
       reason: 'the card the remote left, not the first of the row',
     );
+  });
+
+  testWidgets('a row hands back the stop it was left on by its id, when a '
+      'stop arrives ahead of it', (tester) async {
+    useScreen(tester, tvSize);
+    final loose = <KeyEvent>[];
+    await tester.pumpWidget(
+      _harness(
+        {
+          0: ['a', 'b'],
+          20: ['c', 'd'],
+        },
+        loose: loose,
+        ids: true,
+      ),
+    );
+    _nodeFor('b').requestFocus();
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(_focused(), 'c');
+
+    // A card arrives at the front of the row above while the remote is
+    // below it: the place the remote left is now 'a'.
+    await tester.pumpWidget(
+      _harness(
+        {
+          0: ['x', 'a', 'b'],
+          20: ['c', 'd'],
+        },
+        loose: loose,
+        ids: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.arrowUp);
+
+    expect(_focused(), 'b');
+  });
+
+  testWidgets('and on the place it was left at when that stop has gone', (
+    tester,
+  ) async {
+    useScreen(tester, tvSize);
+    final loose = <KeyEvent>[];
+    await tester.pumpWidget(
+      _harness(
+        {
+          0: ['a', 'b', 'e'],
+          20: ['c', 'd'],
+        },
+        loose: loose,
+        ids: true,
+      ),
+    );
+    _nodeFor('b').requestFocus();
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.arrowDown);
+
+    await tester.pumpWidget(
+      _harness(
+        {
+          0: ['a', 'e'],
+          20: ['c', 'd'],
+        },
+        loose: loose,
+        ids: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.arrowUp);
+
+    expect(_focused(), 'e', reason: 'the second card, where b was');
+  });
+
+  testWidgets('a stop put down by its place is that stop, whatever the row '
+      'remembered, and is then remembered by its id', (tester) async {
+    useScreen(tester, tvSize);
+    final loose = <KeyEvent>[];
+    final controller = TvLadderController();
+    await tester.pumpWidget(
+      _harness(
+        {
+          0: ['a', 'b'],
+          20: ['c', 'd'],
+        },
+        loose: loose,
+        ids: true,
+        controller: controller,
+      ),
+    );
+    // The row above remembers 'a', by its place and by its id.
+    _nodeFor('a').requestFocus();
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(_focused(), 'c');
+    // Put down by its place on another stop of that row, which is what a
+    // stored visit does, then walked away from.
+    expect(controller.focusStop(0, index: 1), isTrue);
+    await tester.pumpAndSettle();
+    expect(_focused(), 'b');
+    _nodeFor('c').requestFocus();
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(
+      _harness(
+        {
+          0: ['x', 'a', 'b'],
+          20: ['c', 'd'],
+        },
+        loose: loose,
+        ids: true,
+        controller: controller,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.arrowUp);
+
+    expect(_focused(), 'b');
+  });
+
+  testWidgets('a stop asked of a row with none is refused, not thrown over', (
+    tester,
+  ) async {
+    useScreen(tester, tvSize);
+    final controller = TvLadderController();
+    await tester.pumpWidget(
+      _harness(
+        {
+          0: <String>[],
+          20: ['c'],
+        },
+        loose: [],
+        ids: true,
+        controller: controller,
+      ),
+    );
+
+    expect(controller.focusStop(0, index: 2), isFalse);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a row with a home lands there, whatever it remembers', (

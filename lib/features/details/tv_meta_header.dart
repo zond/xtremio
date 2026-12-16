@@ -495,6 +495,10 @@ class _TvTitleButtonsState extends State<TvTitleButtons> {
                           borderRadius: const BorderRadius.all(
                             Radius.circular(24),
                           ),
+                          // The tooltip is the button's one name for a
+                          // screen reader, in either layout: the fuller
+                          // sentence where the two differ ("Liked, press
+                          // to clear"), and the words drawn are left out.
                           builder: (context, node) => Tooltip(
                             message: button.tooltip,
                             child: OutlinedButton(
@@ -529,7 +533,9 @@ class _TvTitleButtonsState extends State<TvTitleButtons> {
                                     const SizedBox(
                                       width: TvTitleButtons.labelGap,
                                     ),
-                                    Text(button.label, maxLines: 1),
+                                    ExcludeSemantics(
+                                      child: Text(button.label, maxLines: 1),
+                                    ),
                                   ],
                                 ],
                               ),
@@ -543,14 +549,17 @@ class _TvTitleButtonsState extends State<TvTitleButtons> {
             ),
             // The name of the button the remote is on, when the names are
             // not beside the icons. Always in the row, so it moves nothing.
+            // Drawn for the eye alone: the button itself already says it.
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.only(left: 16),
-                child: Text(
-                  named ? '' : focused?.label ?? '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleSmall,
+                child: ExcludeSemantics(
+                  child: Text(
+                    named ? '' : focused?.label ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
                 ),
               ),
             ),
