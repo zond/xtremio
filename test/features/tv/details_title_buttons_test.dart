@@ -169,7 +169,7 @@ void main() {
       Color? fill(String tooltip) => tester
           .widget<OutlinedButton>(
             find.descendant(
-              of: find.byTooltip(tooltip),
+              of: byTooltipMessage(tooltip),
               matching: find.byType(OutlinedButton),
             ),
           )
@@ -235,13 +235,12 @@ void main() {
   });
 
   group('each button is named once', () {
-    /// Every name the semantics tree carries, from the root down: each
-    /// node's label and its tooltip, as a screen reader is handed them.
-    List<String> spoken(WidgetTester tester) {
-      final names = <String>[];
+    /// Every node of the semantics tree that carries [name], as its label
+    /// or its tooltip.
+    List<SemanticsNode> naming(WidgetTester tester, String name) {
+      final nodes = <SemanticsNode>[];
       void visit(SemanticsNode node) {
-        if (node.label.isNotEmpty) names.add(node.label);
-        if (node.tooltip.isNotEmpty) names.add(node.tooltip);
+        if (node.label == name || node.tooltip == name) nodes.add(node);
         node.visitChildren((child) {
           visit(child);
           return true;
@@ -251,23 +250,41 @@ void main() {
       for (final view in tester.binding.renderViews) {
         visit(view.owner!.semanticsOwner!.rootSemanticsNode!);
       }
-      return names;
+      return nodes;
     }
 
-    /// How many times each of the row's names is carried, by any node.
-    Map<String, int> counts(WidgetTester tester, List<String> names) => {
-      for (final name in names)
-        name: spoken(tester).where((spoken) => spoken == name).length,
-    };
-
-    // Each button's tooltip, the fuller sentence where it differs from the
-    // words drawn beside the icon. A liked title has no dislike button.
-    const liked = [
-      TrailerButton.label,
-      TvMetaHeader.removeTooltip,
-      WatchedButton.watchedTooltip,
-      FaceButtons.likedTooltip,
-    ];
+    /// Each button, left to right, as a screen reader is handed it: the
+    /// node that takes the press is the one node with its name, and says
+    /// whether what it turns on is on.
+    void expectNamed(
+      WidgetTester tester,
+      List<({String name, bool? on})> buttons,
+    ) {
+      final found = find.descendant(
+        of: find.byType(TvTitleButtons),
+        matching: find.byType(OutlinedButton),
+      );
+      final ordered =
+          [for (var i = 0; i < found.evaluate().length; i++) found.at(i)]..sort(
+            (a, b) => tester.getRect(a).left.compareTo(tester.getRect(b).left),
+          );
+      expect(ordered, hasLength(buttons.length));
+      for (final (i, button) in buttons.indexed) {
+        final node = tester.getSemantics(ordered[i]);
+        expect(
+          node,
+          isSemantics(
+            label: button.name,
+            isButton: true,
+            hasTapAction: true,
+            hasToggledState: button.on != null,
+            isToggled: button.on ?? false,
+          ),
+          reason: button.name,
+        );
+        expect(naming(tester, button.name), [same(node)], reason: button.name);
+      }
+    }
 
     Map<String, dynamic> likedFilm() {
       final fixture = film();
@@ -276,6 +293,23 @@ void main() {
       (item['state'] as Map<String, dynamic>)['timesWatched'] = 1;
       return fixture;
     }
+
+    // In the library and watched, neither liked nor disliked: the dislike
+    // button's name is the same as its words.
+    const before = [
+      (name: TrailerButton.label, on: null),
+      (name: TvMetaHeader.removeTooltip, on: true),
+      (name: WatchedButton.watchedTooltip, on: true),
+      (name: FaceButtons.likeTooltip, on: false),
+      (name: FaceButtons.dislikeTooltip, on: false),
+    ];
+    // Liked: the fuller sentence, and no dislike button.
+    const liked = [
+      (name: TrailerButton.label, on: null),
+      (name: TvMetaHeader.removeTooltip, on: true),
+      (name: WatchedButton.watchedTooltip, on: true),
+      (name: FaceButtons.likedTooltip, on: true),
+    ];
 
     Future<void> like(WidgetTester tester) async {
       await standOnTitleButton(tester, FaceButtons.likeTooltip);
@@ -287,21 +321,18 @@ void main() {
       final handle = tester.ensureSemantics();
       await mount(tester, likedFilm());
       expect(written(tester), hasLength(5), reason: 'the names are drawn');
-      // A button whose name and words are the same.
-      expect(counts(tester, [FaceButtons.dislikeTooltip]), {
-        FaceButtons.dislikeTooltip: 1,
-      });
+      expectNamed(tester, before);
 
       await like(tester);
 
-      expect(counts(tester, liked), {for (final name in liked) name: 1});
-      // And the shorter words drawn are not a second name.
+      expectNamed(tester, liked);
+      // And the shorter words drawn are no name at all.
       for (final drawn in [
         TvTitleButtons.inLibraryLabel,
         TvTitleButtons.watchedLabel,
         TvTitleButtons.likeLabel,
       ]) {
-        expect(spoken(tester), isNot(contains(drawn)));
+        expect(naming(tester, drawn), isEmpty, reason: drawn);
       }
       handle.dispose();
     });
@@ -311,17 +342,14 @@ void main() {
     ) async {
       final handle = tester.ensureSemantics();
       await mount(tester, likedFilm(), textScale: 2);
-      // On a button whose name and words are the same.
       await standOnTitleButton(tester, FaceButtons.dislikeTooltip);
       expect(written(tester), [TvTitleButtons.dislikeLabel]);
-      expect(counts(tester, [FaceButtons.dislikeTooltip]), {
-        FaceButtons.dislikeTooltip: 1,
-      });
+      expectNamed(tester, before);
 
       await like(tester);
       expect(written(tester), [TvTitleButtons.likeLabel]);
-      expect(counts(tester, liked), {for (final name in liked) name: 1});
-      expect(spoken(tester), isNot(contains(TvTitleButtons.likeLabel)));
+      expectNamed(tester, liked);
+      expect(naming(tester, TvTitleButtons.likeLabel), isEmpty);
       handle.dispose();
     });
   });
@@ -370,7 +398,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.byTooltip(WatchedButton.watchedTooltip),
+        byTooltipMessage(WatchedButton.watchedTooltip),
         findsOneWidget,
         reason: 'the check is filled',
       );

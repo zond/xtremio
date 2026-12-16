@@ -90,7 +90,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder button(String tooltip) => find.byTooltip(tooltip);
+  Finder button(String tooltip) => byTooltipMessage(tooltip);
 
   bool isOn(WidgetTester tester, String tooltip) =>
       tester

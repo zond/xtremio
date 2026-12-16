@@ -362,7 +362,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(MetaDetailsState.fromJson(fixture).isInLibrary, isFalse);
 
-      final bookmark = find.byTooltip('Add to library');
+      final bookmark = byTooltipMessage('Add to library');
       await standOnTitleButton(tester, 'Add to library');
       expect(
         tester.getRect(bookmark).contains(focusedRect().center),

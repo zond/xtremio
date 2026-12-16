@@ -295,6 +295,15 @@ String? focusedTileName(WidgetTester tester) {
   return tester.widget<Text>(texts.first).data;
 }
 
+/// The [Tooltip] whose message is [message], whatever it gives a screen
+/// reader. [CommonFinders.byTooltip] reads the semantics tooltip, and a
+/// television title button's tooltip gives none: its sentence is the
+/// button's own name ([TvTitleButtons]).
+Finder byTooltipMessage(String message) => find.byWidgetPredicate(
+  (widget) => widget is Tooltip && widget.message == message,
+  description: 'Tooltip "$message"',
+);
+
 /// The message of the [Tooltip] around the widget holding primary focus (an
 /// icon button's label), null when it has none.
 String? focusedTooltip() =>

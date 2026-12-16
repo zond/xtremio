@@ -1161,7 +1161,7 @@ void main() {
 
       await press(tester, LogicalKeyboardKey.arrowRight);
       expect(focusedTooltip(), TvMetaHeader.addTooltip);
-      final library = tester.getRect(find.byTooltip(TvMetaHeader.addTooltip));
+      final library = tester.getRect(byTooltipMessage(TvMetaHeader.addTooltip));
       expect(library.center.dy, lessThanOrEqualTo(tvSize.height));
       expect(library.center.dy, greaterThan(0), reason: 'on the panel');
     });

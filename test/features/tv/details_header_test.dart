@@ -227,7 +227,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(TvTitleButtons),
-          matching: find.byTooltip(TvMetaHeader.addTooltip),
+          matching: byTooltipMessage(TvMetaHeader.addTooltip),
         ),
         findsOneWidget,
       );

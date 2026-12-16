@@ -345,6 +345,10 @@ class TvTitleButton {
   /// The longer sentence a screen reader is given.
   final String tooltip;
 
+  /// Whether the button turns something on and off (everything but the
+  /// trailer), so a screen reader is told which it is now.
+  bool get toggles => onIcon != null;
+
   final VoidCallback onPressed;
 }
 
@@ -495,12 +499,16 @@ class _TvTitleButtonsState extends State<TvTitleButtons> {
                           borderRadius: const BorderRadius.all(
                             Radius.circular(24),
                           ),
-                          // The tooltip is the button's one name for a
-                          // screen reader, in either layout: the fuller
-                          // sentence where the two differ ("Liked, press
-                          // to clear"), and the words drawn are left out.
+                          // The tooltip's sentence is the button's one
+                          // name for a screen reader, in either layout: the
+                          // fuller one where the two differ ("Liked, press
+                          // to clear"). It goes on the button's own node,
+                          // the one that takes the press, so the tooltip
+                          // around the button names nothing and the words
+                          // drawn are left out.
                           builder: (context, node) => Tooltip(
                             message: button.tooltip,
+                            excludeFromSemantics: true,
                             child: OutlinedButton(
                               focusNode: node,
                               onPressed: button.onPressed,
@@ -520,24 +528,28 @@ class _TvTitleButtonsState extends State<TvTitleButtons> {
                                     ? WidgetStatePropertyAll(scheme.onPrimary)
                                     : null,
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    button.on
-                                        ? button.onIcon ?? button.icon
-                                        : button.icon,
-                                    size: TvTitleButtons.iconSize,
-                                  ),
-                                  if (named) ...[
-                                    const SizedBox(
-                                      width: TvTitleButtons.labelGap,
+                              child: Semantics(
+                                label: button.tooltip,
+                                toggled: button.toggles ? button.on : null,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      button.on
+                                          ? button.onIcon ?? button.icon
+                                          : button.icon,
+                                      size: TvTitleButtons.iconSize,
                                     ),
-                                    ExcludeSemantics(
-                                      child: Text(button.label, maxLines: 1),
-                                    ),
+                                    if (named) ...[
+                                      const SizedBox(
+                                        width: TvTitleButtons.labelGap,
+                                      ),
+                                      ExcludeSemantics(
+                                        child: Text(button.label, maxLines: 1),
+                                      ),
+                                    ],
                                   ],
-                                ],
+                                ),
                               ),
                             ),
                           ),
