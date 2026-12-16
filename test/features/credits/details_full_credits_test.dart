@@ -106,12 +106,16 @@ void main() {
     FakeCreditsProvider credits, {
     bool onTv = false,
     bool series = false,
+    DetailsVisit? visit,
   }) async {
     // Taller than a television's 720, so the ladder's last rung is built.
     useScreen(tester, onTv ? const Size(1280, 900) : const Size(600, 1600));
     final prefs = AppPrefs(client: FakePrefsClient());
     addTearDown(prefs.dispose);
     await prefs.load();
+    if (visit != null) {
+      await prefs.setDetailsVisits(DetailsVisitMemory.empty.withVisit(visit));
+    }
     final core = FakeCoreClient(
       state: {
         CoreField.metaDetails: series
@@ -870,6 +874,73 @@ void main() {
       expect(namesInTheRow(tester).first, 'Somebody Else');
       expect(namesInTheRow(tester), contains('Somebody New'));
       expect(focusedLabel(tester), 'Somebody Else');
+    });
+
+    testWidgets('a visit that puts the remote back on a card further along '
+        'keeps it on that person when the list lands', (tester) async {
+      final answer = Completer<List<Credit>>();
+      await mount(
+        tester,
+        FakeCreditsProvider(answer: answer),
+        onTv: true,
+        series: true,
+        visit: DetailsVisit(
+          meta: seriesId,
+          at: DateTime.utc(2026, 9, 1),
+          remote: const DetailsRemote(
+            row: 'credits',
+            index: 2,
+            rung: 'castAndCrew',
+          ),
+        ),
+      );
+      expect(focusedLabel(tester), 'Anna Gunn');
+
+      answer.complete(seriesFull);
+      await tester.pumpAndSettle();
+
+      expect(namesInTheRow(tester).indexOf('Anna Gunn'), 3);
+      expect(focusedLabel(tester), 'Anna Gunn');
+    });
+
+    testWidgets('a row walked, shut and opened again lands on the person '
+        'left, and stays there when the list lands', (tester) async {
+      final answer = await enterBeforeTheList(tester);
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusedLabel(tester), 'Aaron Paul');
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      await press(tester, LogicalKeyboardKey.select);
+      expect(find.byType(CreditsRow), findsNothing, reason: 'shut');
+      await press(tester, LogicalKeyboardKey.select);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusedLabel(tester), 'Aaron Paul');
+
+      answer.complete(seriesFull);
+      await tester.pumpAndSettle();
+
+      expect(focusedLabel(tester), 'Aaron Paul');
+    });
+
+    testWidgets('Back from the page of the person on the first card is to '
+        'that person, the list having landed meanwhile or after', (
+      tester,
+    ) async {
+      final answer = await enterBeforeTheList(tester);
+      expect(focusedLabel(tester), 'Bryan Cranston');
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(SearchScreen), findsOneWidget, reason: 'no id yet');
+
+      // The list lands while their page is up.
+      answer.complete(seriesFull);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await systemBack(tester);
+      await tester.pumpAndSettle();
+
+      expect(namesInTheRow(tester).indexOf('Bryan Cranston'), 1);
+      expect(focusedLabel(tester), 'Bryan Cranston');
     });
 
     testWidgets('a film: the list landing with who made it first leaves '

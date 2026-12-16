@@ -119,10 +119,12 @@ class _CreditsRowState extends State<CreditsRow> {
   /// The card the remote is on, while it is in this row.
   FocusNode? _on;
 
-  /// The viewer has walked the remote along the row, or pressed select on
-  /// a card: they are on somebody they chose. Until then they are on "the
-  /// first card", whoever that is, and a list that lands with somebody
-  /// else first moves the remote to them ([didUpdateWidget]).
+  /// The viewer has walked the remote along the row, pressed select on a
+  /// card, or the remote arrived on a card that is not the first (a visit
+  /// the screen put back, a place the ladder remembered, Back from a
+  /// person's page): they are on somebody chosen. Until then they are on
+  /// "the first card", whoever that is, and a list that lands with
+  /// somebody else first moves the remote to them ([didUpdateWidget]).
   ///
   /// Measured on a television: a series' own names start with its cast,
   /// and the whole list with who created it. Down, made as the rung
@@ -150,7 +152,9 @@ class _CreditsRowState extends State<CreditsRow> {
   }
 
   /// Tells a move along the row (a choice) from the remote arriving in it
-  /// or leaving it (not one).
+  /// on its first card or leaving it (not one). Arriving anywhere else is
+  /// a choice made before: a walk the ladder remembers, or a visit the
+  /// screen puts back.
   void _onFocus() {
     final focused = FocusManager.instance.primaryFocus;
     if (focused == null || !focused.ancestors.contains(_cards)) {
@@ -160,6 +164,8 @@ class _CreditsRowState extends State<CreditsRow> {
     if (identical(focused, _placing)) {
       _placing = null;
     } else if (_on != null && !identical(_on, focused)) {
+      _chosen = true;
+    } else if (_on == null && !identical(_stops.firstOrNull, focused)) {
       _chosen = true;
     }
     _on = focused;
