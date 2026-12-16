@@ -270,14 +270,14 @@ class TvLadderController {
   }
 }
 
-/// One row of a [TvLadder]: it remembers where the remote was and answers
-/// up and down presses made inside it.
-///
-/// Off a television this is its child and nothing else.
 /// Where a ladder keeps one row's memory: its level, and the list it is
 /// showing ([TvLadderRow.contents]).
 typedef _Memory = (int level, Object? contents);
 
+/// One row of a [TvLadder]: it remembers where the remote was and answers
+/// up and down presses made inside it.
+///
+/// Off a television this is its child and nothing else.
 class TvLadderRow extends StatefulWidget {
   const TvLadderRow({
     super.key,
